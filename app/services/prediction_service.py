@@ -258,7 +258,7 @@ def get_prediction(
         lower = float(latest["yhat_lower"])
         upper = float(latest["yhat_upper"])
     except Exception as exc:
-        print(f"Failed to load local Prophet model ({exc}), falling back to regional model.")
+        print(f"Failed to load local forecast model ({exc}), falling back to regional model.")
         return get_fallback_prediction(
             crop=clean_crop,
             region=canonical_region,

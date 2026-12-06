@@ -4,7 +4,6 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
-from prophet import Prophet
 
 from app.database import Base, SessionLocal, engine
 import app.models  # noqa: F401
@@ -14,7 +13,7 @@ from app.models.model_metadata import ModelMetadata
 from app.models.processed_dataset import ProcessedDataset
 from app.models.region import Region
 from app.services.feature_engineering import prepare_yield_features
-from app.services.model_evaluation import evaluate_prophet_model
+from app.services.model_evaluation import evaluate_prophet_model, fit_forecast
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = str(BASE_DIR / "app" / "data")
@@ -116,7 +115,8 @@ def train_models() -> None:
                 "Run app/scripts/load_data.py first."
             )
 
-        model_version = "prophet-" + datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+        run_id = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+        use_prophet = os.environ.get("FIELD_MODEL", "auto").lower() != "regression"
         grouped = raw_data.groupby(["crop", "region"])
         trained_count = 0
 
@@ -128,24 +128,28 @@ def train_models() -> None:
 
             save_processed_dataset(db, crop, region, features)
 
-            evaluation = evaluate_prophet_model(features, apply_recent_anomaly_weighting)
             weighted_data = apply_recent_anomaly_weighting(features)
-
-            model = Prophet(yearly_seasonality=False)
-            if "rainfall" in weighted_data.columns and weighted_data["rainfall"].notna().all():
-                model.add_regressor("rainfall")
-                model.fit(weighted_data[["ds", "y", "rainfall"]])
-            else:
-                model.fit(weighted_data[["ds", "y"]])
+            try:
+                evaluation = evaluate_prophet_model(features, apply_recent_anomaly_weighting, use_prophet)
+                model = fit_forecast(weighted_data, use_prophet)
+            except Exception as exc:
+                if not use_prophet or not any(token in str(exc).lower() for token in ("4551", "application control policy")):
+                    raise
+                print("Prophet blocked by Windows; using regression for remaining models.")
+                use_prophet = False
+                evaluation = evaluate_prophet_model(features, apply_recent_anomaly_weighting, False)
+                model = fit_forecast(weighted_data, False)
+            model_version = ("prophet-" if use_prophet else "regression-") + run_id
 
             filename = make_model_filename(crop, region)
+            filename = filename[:-4] + "__" + model_version + ".pkl"
             model_path = os.path.join(MODEL_DIR, filename)
             joblib.dump(model, model_path)
 
             relative_model_path = os.path.relpath(model_path, BASE_DIR)
 
             metadata = ModelMetadata(
-                model_name="Prophet Yield Forecast",
+                model_name="Prophet Yield Forecast" if use_prophet else "Regression Yield Forecast",
                 model_version=model_version,
                 crop=crop,
                 region=region,
@@ -158,7 +162,7 @@ def train_models() -> None:
             )
             db.add(metadata)
             trained_count += 1
-            print(f"Trained model for {crop} / {region}")
+            print(f"Trained {model_version} for {crop} / {region}")
 
         db.commit()
         print(f"Training completed for {trained_count} crop-region models.")
