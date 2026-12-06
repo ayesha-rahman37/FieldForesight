@@ -77,11 +77,11 @@ def generate_bangla_advisory_groq(
     temperature_adjustment_percent: float = 0.0,
 ) -> Dict[str, Any]:
     """
-    Calls Groq API (Llama-3.3-70b-versatile) to generate contextual agricultural Bangla advisory.
+    Calls Groq API (GPT-OSS 120B) to generate contextual agricultural Bangla advisory.
     Falls back gracefully to expert agronomic rules if key is missing or request fails.
     """
     api_key = _get_env_fallback("GROQ_API_KEY", "")
-    default_model = _get_env_fallback("GROQ_MODEL", "llama-3.3-70b-versatile")
+    default_model = _get_env_fallback("GROQ_MODEL", "openai/gpt-oss-120b")
     risk_desc = ", ".join(risk_factors) if risk_factors else "স্বাভাবিক অবস্থা"
     ndvi_info = ndvi_status if ndvi_status else "সন্তোষজনক উপগ্রহ চিত্র"
     temp_shift_c = temperature_adjustment_percent / 10.0
@@ -207,8 +207,8 @@ def generate_bangla_advisory_groq(
 
         candidate_models = [
             default_model,
-            "llama-3.3-70b-versatile",
-            "llama-3.1-8b-instant",
+            "qwen/qwen3.8-27b",
+            "openai/gpt-oss-20b",
         ]
         seen = set()
         models_to_try = [m for m in candidate_models if m and not (m in seen or seen.add(m))]
@@ -369,8 +369,8 @@ def stream_completion(
     """
     selected_model = (
         model
-        or _get_env_fallback("GROQ_MODEL", "qwen/qwen3.8-27b")
-        or "qwen/qwen3.8-27b"
+        or _get_env_fallback("GROQ_MODEL", "openai/gpt-oss-120b")
+        or "openai/gpt-oss-120b"
     )
     prompt_tokens = estimate_tokens(str(messages))
     mode = get_current_mode()
@@ -431,8 +431,8 @@ def stream_completion(
     candidate_models = [
         selected_model,
         "qwen/qwen3.8-27b",
-        "llama-3.3-70b-versatile",
-        "llama-3.1-8b-instant",
+        "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
     ]
     seen = set()
     models_to_try = [m for m in candidate_models if m and not (m in seen or seen.add(m))]

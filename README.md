@@ -1,17 +1,17 @@
 # FieldForesight
 ### AI-Powered Agricultural Yield Prediction and Decision Support System
 
-FieldForesight is an academic agricultural decision-support platform that combines crop-yield forecasting, historical agricultural data, and an AI-assisted agricultural chatbot in a web application. It uses a React frontend and a FastAPI backend, with Prophet for time-series forecasting and a LangGraph/Groq-powered assistant supported by retrieval-augmented generation (RAG).
+FieldForesight is an academic agricultural decision-support platform that combines crop-yield forecasting, historical agricultural data, and an AI-assisted agricultural chatbot in a web application. It uses a React frontend and a FastAPI backend, with Prophet and Ridge Regression for time-series forecasting and a LangGraph/Groq-powered assistant supported by retrieval-augmented generation (RAG).
 
 > **Important:** This is an academic prototype. Forecasts and chatbot responses should be independently checked before being used for real farming decisions.
 
 ## Features
 
-- **Crop yield forecasting:** Time-series forecasts generated with trained Prophet models.
+- **Crop yield forecasting:** Time-series forecasts generated with Prophet or Ridge Regression models, including a regression fallback when Prophet execution is blocked.
 - **Crop and region coverage:** The local training dataset was reported to cover 26 crop-region combinations.
 - **Historical yield records:** Historical agricultural data is loaded and exposed through backend APIs.
 - **Prediction history:** Previously generated prediction records can be viewed in the application.
-- **Agricultural chatbot:** A LangGraph agent uses a Groq-hosted language model to answer user questions.
+- **Agricultural chatbot:** A LangGraph agent uses a Groq-hosted language model (GPT-OSS 120B configured as the primary model) to answer user questions.
 - **RAG-based knowledge retrieval:** ChromaDB stores indexed agricultural knowledge chunks represented using a character n-gram HashingVectorizer.
 - **Web dashboard:** React interface for accessing prediction and agricultural information.
 - **REST API:** FastAPI endpoints with interactive API documentation.
@@ -22,9 +22,9 @@ FieldForesight is an academic agricultural decision-support platform that combin
 |---|---|
 | Frontend | React 19, TypeScript, Vite |
 | Backend | Python, FastAPI, SQLAlchemy |
-| Forecasting | Prophet |
+| Forecasting | Prophet, NumPy-based Ridge Regression |
 | Agent orchestration | LangGraph, LangChain |
-| LLM provider | Groq API |
+| LLM provider | Groq API (GPT-OSS 120B; optional fallback models) |
 | Retrieval | ChromaDB, scikit-learn HashingVectorizer |
 | Database | SQLite by default; PostgreSQL can be configured through `DATABASE_URL` |
 | Optional graph integration | Neo4j |
@@ -33,7 +33,7 @@ FieldForesight is an academic agricultural decision-support platform that combin
 
 1. The React frontend sends HTTP requests to the FastAPI backend.
 2. The backend routes requests to prediction, history, and chatbot services.
-3. Prophet models generate crop-yield forecasts from historical time-series data.
+3. Prophet or Ridge Regression models generate crop-yield forecasts from historical time-series data.
 4. The LangGraph agent coordinates chatbot reasoning and its available tools.
 5. The RAG service retrieves relevant indexed text chunks from ChromaDB and supplies them as context to the agent.
 6. The backend returns results to the frontend.
@@ -54,7 +54,7 @@ FieldForesight/
 ├── alembic/             # Database migrations
 ├── docs/knowledge/      # Markdown agricultural knowledge documents
 ├── requirements.txt     # Python dependencies
-├── train_model.py       # Crop-region Prophet model training
+├── train_model.py       # Crop-region forecasting model training
 ├── Dockerfile
 ├── docker-compose.yml
 ├── .env.example
@@ -84,13 +84,13 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 ```
 
-If PowerShell blocks activation, use `.venv\Scripts\python.exe` directly or adjust the local execution policy for the current user.
+If PowerShell blocks activation, use `.venv\Scripts\python.exe` directly. No security policy changes are required for this alternative.
 
 ### 3. Install backend dependencies
 
 ```powershell
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 ### 4. Configure environment variables
@@ -101,7 +101,7 @@ Create a local `.env` file from the example:
 Copy-Item .env.example .env
 ```
 
-Open `.env` and add your own credentials. At minimum, set a valid `GROQ_API_KEY` for the chatbot. Never commit `.env` or real API credentials to GitHub.
+Open `.env` and add your own credentials. At minimum, set a valid `GROQ_API_KEY` and `GROQ_MODEL=openai/gpt-oss-120b` for the chatbot. Never commit `.env` or real API credentials to GitHub.
 
 The example file documents Groq, database, frontend-origin, optional Sentinel Hub, Neo4j, and MCP configuration. Only configure optional integrations that you actually use.
 
@@ -147,15 +147,17 @@ The generated `frontend/dist/` directory is a build artifact and is intentionall
 
 ## Training and Rebuilding Local Artifacts
 
-### Prophet forecasting models
+### Prophet and Ridge Regression forecasting models
 
-The training script groups historical records by crop and region and saves a separate Prophet model for each supported combination under `app/data/models/`.
+The training script groups historical records by crop and region and saves a separate forecasting model for each supported combination under `app/data/models/`.
 
 After the backend has initialized and the historical data is available in the configured database, run this command from the repository root:
 
 ```powershell
 python train_model.py
 ```
+
+On Windows, if Application Control blocks the Prophet executable, the updated training workflow can use Ridge Regression instead. The regression path was reported to train 26 crop-region models successfully. Its residual bands are heuristic, not calibrated prediction intervals.
 
 The local training snapshot used during development was reported as 260 historical records across 26 crop-region combinations for 2015–2024. This is a dataset description, not an accuracy guarantee. Validate models using held-out temporal data before relying on forecasts.
 
