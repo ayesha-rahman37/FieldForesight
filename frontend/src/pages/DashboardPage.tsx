@@ -344,7 +344,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       {t('১০ বছরের ফলন প্রক্ষেপণ', 'Calibrated Yield Model')}
                     </h4>
                     <p className="text-[11px] text-slate-500 mt-1 leading-normal">
-                      {t('বিএআরসি ও বিবিএস তথ্যভিত্তিক ৯৫% আত্মবিশ্বাস পরিসীমা সহ ফলন হিসাব।', 'Statistical trend regressor with 95% confidence intervals.')}
+                      {t('ঐতিহাসিক তথ্যভিত্তিক ফলনের অনুমান।', 'Yield estimates based on available historical data.')}
                     </p>
                   </div>
 

@@ -36,3 +36,9 @@ scratch/
 .DS_Store
 Thumbs.db
 
+
+# Generated local validation data
+app/data/chroma-smoke/
+app/data/chroma/
+app/data/seasonal_yield.local.json
+fieldforesight_run.db

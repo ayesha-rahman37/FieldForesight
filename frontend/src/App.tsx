@@ -1,3 +1,4 @@
+import { EditProfilePage } from './pages/AccountPages';
 import React from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
@@ -12,6 +13,9 @@ import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
 import { SecurityArchitecturePage } from './features/security-docs/SecurityArchitecturePage';
 import { YieldInsightsPage } from './pages/YieldInsightsPage';
+import { MarketProfitPage } from './pages/MarketProfitPage';
+import { FarmPlansPage } from './pages/FarmPlansPage';
+import AgriUpdatesPage from './pages/AgriUpdatesPage'
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { TopNavbar } from './components/layout/TopNavbar';
 
@@ -45,6 +49,10 @@ const AppRoutes: React.FC = () => {
               </ProtectedRoute>
             }
           />
+          <Route path="/market-profit" element={<ProtectedRoute><MarketProfitPage /></ProtectedRoute>} />
+          <Route path="/farm-plans" element={<ProtectedRoute><FarmPlansPage /></ProtectedRoute>} />
+                  <Route path="/profile/edit" element={<ProtectedRoute><EditProfilePage /></ProtectedRoute>} />
+                  <Route path="/agri-updates" element={<ProtectedRoute><AgriUpdatesPage /></ProtectedRoute>} />
           <Route path="/security" element={<SecurityArchitecturePage />} />
         </Routes>
       </div>

@@ -109,7 +109,7 @@ export const streamChat = async (
   signal?: AbortSignal
 ): Promise<void> => {
 
-  const baseURL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
+  const baseURL = import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? 'https://fieldforesight.onrender.com' : 'http://localhost:8000');
 
   const token = localStorage.getItem('access_token');
 

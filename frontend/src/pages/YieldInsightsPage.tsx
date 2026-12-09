@@ -6,6 +6,7 @@ import { fetchPredictionHistory, type PredictionHistoryRaw } from '../api/dataOw
 import { CommunityComparisonCard } from '../features/forecast/CommunityComparisonCard';
 import { Skeleton } from '../components/common/SkeletonLoader';
 import api from '../api/client';
+import { SeasonalYieldCard } from '../features/forecast/SeasonalYieldCard';
 import {
   LineChart,
   Line,
@@ -160,6 +161,7 @@ export const YieldInsightsPage: React.FC = () => {
     >
       {/* Main Content */}
       <main className="max-w-[1400px] mx-auto px-4 sm:px-6 py-5 space-y-5">
+        <SeasonalYieldCard crop={selectedCrop} district={selectedRegion} />
         {/* Compact Title Row */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2.5">

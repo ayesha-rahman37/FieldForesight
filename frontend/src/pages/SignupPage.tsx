@@ -1,3 +1,4 @@
+const apiDocsUrl = (import.meta.env.VITE_API_URL ?? "http://localhost:8000").replace(/\/+$/, "") + "/docs";
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -123,7 +124,7 @@ export const SignupPage: React.FC = () => {
             <div className="relative z-10">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-semibold mb-6">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                {t('বাংলাদেশের ১,২০০+ কৃষককে সহায়তা করা হচ্ছে', 'Empowering 1,200+ Farmers in Bangladesh')}
+                {t('বাংলাদেশের কৃষির জন্য', 'Designed for agriculture in Bangladesh')}
               </div>
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight text-white">
                 {t('সর্বোচ্চ ফসল উৎপাদনের জন্য প্রিসিশন এগ্রিটেক।', 'Precision AgTech for maximum crop yield.')}
@@ -143,7 +144,7 @@ export const SignupPage: React.FC = () => {
                   </div>
                   <div>
                     <div className="text-xs text-emerald-200 font-medium">{t('বোরো ধান ও গম মডেল', 'Boro Rice & Wheat Model')}</div>
-                    <div className="text-base font-bold text-white tracking-wide">{t('৯৮.৪% সঠিকতা', '98.4% Accuracy')}</div>
+                    <div className="text-base font-bold text-white tracking-wide">{t('মৌসুমি ফলনের ধারণা', 'Seasonal yield estimates')}</div>
                   </div>
                 </div>
                 <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-emerald-500/30 text-emerald-200 border border-emerald-400/30">{t('যাচাইকৃত', 'Verified')}</span>
@@ -188,7 +189,7 @@ export const SignupPage: React.FC = () => {
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">{t('একাউন্ট তৈরি করুন', 'Create your account')}</h2>
                 <p className="mt-2 text-sm text-slate-500">
-                  {t('বাংলাদেশের হাজার হাজার কৃষি বিশেষজ্ঞ এবং অগ্রগামী কৃষকদের সাথে যুক্ত হন।', 'Join thousands of agricultural specialists and forward-thinking farmers across Bangladesh.')}
+                  {t('নিজের ফসলের পরিকল্পনা শুরু করুন।', 'Start planning for your crops.')}
                 </p>
               </div>
 
@@ -358,7 +359,7 @@ export const SignupPage: React.FC = () => {
           </div>
           <div className="flex items-center gap-6">
             <Link className="hover:text-brand-900 transition" to="/security">{t('প্রাইভেসি শিল্ড', 'Privacy Shield')}</Link>
-            <Link className="hover:text-brand-900 transition" to="/security">{t('এপিআই ডকুমেন্টস', 'API Documentation')}</Link>
+            <a className="hover:text-brand-900 transition" href={apiDocsUrl} target="_blank" rel="noreferrer">{t('এপিআই ডকুমেন্টস', 'API Documentation')}</a>
             <a href="tel:16123" className="hover:text-brand-900 transition">{t('কৃষক সহায়তা হেল্পলাইন', 'Farmer Support Helpline')}</a>
           </div>
         </div>

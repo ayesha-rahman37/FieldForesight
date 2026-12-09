@@ -181,6 +181,38 @@ The development index was reported as 7 documents and 28 chunks. The generated i
 - Neo4j is optional and requires a separately running, correctly configured graph database. Graph functions are unavailable when Neo4j cannot be reached.
 - A successful local development run does not constitute a production deployment or security review.
 
+## What's new in this checkout
+
+| Page | What it does |
+| --- | --- |
+| **Yield Insights** | Shows district and season estimates where the training data supports them; links to the official crop calendar. Jute has a calendar link, not a seasonal model estimate. |
+| **Market & Profit** | Calculates revenue, net profit and break-even price from your own dated quote and costs. Government references stay separate from your quote. |
+| **My Farm Plan** | Saves your estimates to your signed-in account. Other accounts cannot read them. |
+| **Agri Updates** | Checks dated BAMIS national and special bulletins and links to district advice. DAE news is available as a source link when its HTTPS feed cannot be verified. |
+
+**Price coverage.** Automated checks use the Food Ministry's Dhaka report for coarse milled rice and loose wheat flour, with wholesale and retail shown separately. They are not raw paddy or wheat farm-gate prices. Other crops use dated, reviewed references and a link to the official DAM portal. The site does not present an old observation as today's rate. See [source and refresh details](docs/official-public-updates.md).
+
+**Seasonal validation.** On the matched 2023–2025 holdout (1,234 rows), MAE was 0.5477 t/ha for the latest-observation baseline, 0.5523 for seasonal boosted trees and 0.5719 for the retrained Ridge model. The strongest tested baseline is the default; the trained estimate is shown separately. These results are not a blanket accuracy guarantee.
+
+**Knowledge index and MCP.** Server image builds create a fresh Chroma index from the checked-in agriculture corpus. Configure a private MCP_API_KEY in the server environment and send it in the x-api-key or Bearer header; URL keys are not accepted. Never commit a real key.
+
+**Accounts and language.** Sign in with your existing username or email on any device using the same deployed site. Each device gets its own session. The avatar menu opens optional private profile fields; identity fields are not editable here. Password reset is outside this release. The site language preference also controls agriculture updates and their dates.
+
+### Verify the local changes
+
+From the repository root, using your existing virtual environment:
+
+```powershell
+python -m app.scripts.verify_public_updates
+python -m app.scripts.verify_mcp_auth
+python -m app.scripts.verify_account_profile
+python -m app.scripts.smoke_farm_features
+python -m app.scripts.refresh_market_prices --check
+npm.cmd --prefix frontend run build
+```
+
+To avoid touching Windows execution policy, you can run Python commands through the existing virtual environment's executable (`.\venv\Scripts\python.exe`) without running a PowerShell activation script. For implementation notes, see [seasonal, market, and farm plans](docs/seasonal-market-farm.md). For checks before publishing, see the [release checklist](docs/fieldforesight-release-checklist.md).
+
 ## Documentation
 
 - [System Architecture](ARCHITECTURE.md)

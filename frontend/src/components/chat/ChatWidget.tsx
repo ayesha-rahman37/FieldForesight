@@ -1,3 +1,4 @@
+import { useLanguage } from '../../context/LanguageContext';
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { MessageSquare, LogIn } from 'lucide-react';
@@ -10,6 +11,7 @@ export const ChatWidget: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { token } = useAuth();
+  const { t } = useLanguage();
   const { isOpen, setIsOpen, toggleChat, hasUnread } = useChat();
 
   const [showLoginPrompt, setShowLoginPrompt] = useState(false);
@@ -72,7 +74,7 @@ export const ChatWidget: React.FC = () => {
               <LogIn className="w-4 h-4" />
             </div>
             <div>
-              <h4 className="font-semibold text-sm text-[#1F1F1B]">কৃষি সহকারী</h4>
+              <h4 className="font-semibold text-sm text-[#1F1F1B]">{t(t('কৃষি সহকারী', 'Agriculture Assistant'), 'Agriculture Assistant')}</h4>
               <p className="text-xs text-[#717568]">চ্যাট করতে লগইন করুন</p>
             </div>
           </div>
@@ -91,7 +93,7 @@ export const ChatWidget: React.FC = () => {
       {/* Floating Trigger Button */}
       <button
         onClick={handleButtonClick}
-        aria-label="কৃষি সহকারী চ্যাট"
+        aria-label={t(t('কৃষি সহকারী চ্যাট', 'Agriculture assistant chat'), 'Agriculture assistant chat')}
         className={`fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-[#004741] text-[#F0EDE4] shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-0.5 flex items-center justify-center cursor-pointer ${
           isOpen ? 'scale-0 opacity-0 pointer-events-none' : 'scale-100 opacity-100'
         }`}
