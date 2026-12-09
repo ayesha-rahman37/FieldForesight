@@ -1,3 +1,4 @@
+const apiDocsUrl = (import.meta.env.VITE_API_URL ?? "http://localhost:8000").replace(/\/+$/, "") + "/docs";
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
@@ -97,8 +98,8 @@ export const HomePage: React.FC = () => {
                     <CheckCircle2 className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="text-base font-bold text-white">{t('১০,০০০+ জমি বিশ্লেষিত', '10K+ fields analyzed')}</div>
-                    <div className="text-xs text-emerald-200/70 mt-0.5">{t('আঞ্চলিক কৃষকদের দ্বারা সংগৃহীত', 'Validated with regional farmers')}</div>
+                    <div className="text-base font-bold text-white">{t('ফসলভিত্তিক তথ্য', 'Crop-specific insights')}</div>
+                    <div className="text-xs text-emerald-200/70 mt-0.5">{t('বাংলাদেশের কৃষির জন্য', 'Built for agriculture in Bangladesh')}</div>
                   </div>
                 </div>
 
@@ -168,7 +169,7 @@ export const HomePage: React.FC = () => {
                     </div>
                     <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-950 bg-emerald-300 px-2.5 py-1 rounded-full shadow-sm">
                       <Check className="w-3.5 h-3.5 text-emerald-900" />
-                      {t('৯৪% উচ্চ নির্ভুলতা', '94% High Confidence')}
+                      {t('উদাহরণ', 'Illustrative example')}
                     </span>
                   </div>
 
@@ -183,9 +184,9 @@ export const HomePage: React.FC = () => {
                     <div className="text-right">
                       <div className="inline-flex items-center gap-1 text-xs font-bold text-emerald-300 bg-emerald-500/20 border border-emerald-400/30 px-2.5 py-1 rounded-lg">
                         <TrendingUp className="w-3.5 h-3.5" />
-                        <span>+14% vs 5-yr regional avg</span>
+                        <span>Example comparison</span>
                       </div>
-                      <div className="text-[11px] text-emerald-200/60 mt-1">DAE Historic Benchmark: 3.68 t/ha</div>
+                      <div className="text-[11px] text-emerald-200/60 mt-1">Sample figures, not a live result</div>
                     </div>
                   </div>
 
@@ -261,7 +262,7 @@ export const HomePage: React.FC = () => {
                 </p>
               </div>
               <div className="pt-6 mt-6 border-t border-slate-100 flex items-center justify-between text-sm font-semibold text-emerald-700">
-                <span>Model XGBoost + SHAP</span>
+                <span>Historical yield models</span>
                 <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
               </div>
             </div>
@@ -546,7 +547,7 @@ export const HomePage: React.FC = () => {
             {t('কয়েক মিনিটে আপনার প্রথম ফলন পূর্বাভাস পান', 'Get your first prediction in minutes')}
           </h2>
           <p className="mt-4 text-base sm:text-lg lg:text-xl text-emerald-100/85 font-normal max-w-2xl mx-auto leading-relaxed">
-            {t('আজই ডেটা-ভিত্তিক কৃষিকাজে যুক্ত হোন হাজারো কৃষক ও কৃষি কর্মকর্তার সাথে।', 'Join thousands of farmers and agricultural officers across Bangladesh making data-backed decisions today.')}
+            {t('জেলা ও মৌসুমের ফলন, বাজারদর আর কৃষি পরামর্শ একসঙ্গে দেখুন।', 'Explore district and seasonal yields, market references, and agriculture guidance in one place.')}
           </p>
           <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link
@@ -580,9 +581,9 @@ export const HomePage: React.FC = () => {
               {t('প্রাইভেসি ও নিরাপত্তা', 'Privacy Shield')}
             </Link>
             <span className="text-slate-300">•</span>
-            <Link to="/security" className="hover:text-emerald-800 transition-colors">
+            <a href={apiDocsUrl} target="_blank" rel="noreferrer" className="hover:text-emerald-800 transition-colors">
               {t('এপিআই ডকুমেন্টেশন', 'API Documentation')}
-            </Link>
+            </a>
             <span className="text-slate-300">•</span>
             <a href="tel:16123" className="hover:text-emerald-800 text-emerald-800 font-bold transition-colors flex items-center gap-1.5">
               <Phone className="w-4 h-4 text-emerald-700" />

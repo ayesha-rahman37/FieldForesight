@@ -30,6 +30,10 @@ RUN pip install -r requirements.txt
 
 # Copy application source code
 COPY app/ ./app/
+COPY docs/knowledge/ ./docs/knowledge/
+
+# Build from the checked-in corpus, not a developer index.
+RUN python -m app.scripts.build_rag_index && python -c "from app.services.rag_service import get_chroma_client; from app.services.rag_config import RAG_COLLECTION_NAME; assert get_chroma_client().get_collection(RAG_COLLECTION_NAME).count() > 0"
 COPY main.py .
 
 # Create a non-root security user

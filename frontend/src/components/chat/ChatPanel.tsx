@@ -1,3 +1,4 @@
+import { useLanguage } from '../../context/LanguageContext';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -21,6 +22,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   onClose: propOnClose,
 }) => {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const chatContext = useChat();
 
   const isOpen = propIsOpen !== undefined ? propIsOpen : chatContext.isOpen;
@@ -75,9 +77,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   };
 
   const suggestionChips = [
-    'রংপুরে ব্রি ধান ২৮ চাষে ফলন ও ব্লাস্ট দমন পরামর্শ চাই',
-    'আলুর নাবি ধসা রোগ প্রতিরোধ ও লক্ষণ কী?',
-    'দিনাজপুরে সাম্প্রতিক আবহাওয়া ও দুর্যোগ সতর্কতা কেমন?',
+    t('রংপুরে ব্রি ধান ২৮ চাষে ফলন ও ব্লাস্ট দমন পরামর্শ চাই', 'How can I plan BRRI dhan 28 yields and manage blast risk in Rangpur?'),
+    t('আলুর নাবি ধসা রোগ প্রতিরোধ ও লক্ষণ কী?', 'What are the signs of potato late blight and how can it be prevented?'),
+    t('দিনাজপুরে সাম্প্রতিক আবহাওয়া ও দুর্যোগ সতর্কতা কেমন?', 'What recent weather and disaster warnings are available for Dinajpur?'),
   ];
 
   const contextText = [
@@ -111,7 +113,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
           <button
             onClick={handleClose}
             className="sm:hidden p-1.5 -ml-1 text-[#F0EDE4] hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
-            aria-label="বন্ধ করুন"
+            aria-label={t(t('বন্ধ করুন', 'Close'), 'Close')}
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
@@ -119,25 +121,25 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
             <Sparkles className="w-4 h-4 text-[#F0EDE4]" />
           </div>
           <div>
-            <h3 className="font-semibold text-base leading-tight">কৃষি সহকারী</h3>
-            <p className="text-xs text-[#F0EDE4]/80">AI চালিত</p>
+            <h3 className="font-semibold text-base leading-tight">{t(t('কৃষি সহকারী', 'Agriculture Assistant'), 'Agriculture Assistant')}</h3>
+            <p className="text-xs text-[#F0EDE4]/80">{t(t('AI চালিত', 'AI powered'), 'AI powered')}</p>
           </div>
         </div>
 
         <div className="flex items-center gap-1">
           <button
             onClick={startNewChat}
-            title="নতুন চ্যাট"
+            title={t(t('নতুন চ্যাট', 'New chat'), 'New chat')}
             className="p-1.5 text-xs flex items-center gap-1 text-[#F0EDE4]/90 hover:text-[#F0EDE4] hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
-            <span className="text-xs hidden sm:inline">নতুন চ্যাট</span>
+            <span className="text-xs hidden sm:inline">{t(t('নতুন চ্যাট', 'New chat'), 'New chat')}</span>
           </button>
           {/* Close button on desktop */}
           <button
             onClick={handleClose}
             className="hidden sm:flex p-1.5 text-[#F0EDE4]/90 hover:text-[#F0EDE4] hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
-            aria-label="বন্ধ করুন"
+            aria-label={t(t('বন্ধ করুন', 'Close'), 'Close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -201,7 +203,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                     : 'bg-white text-[#1F1F1B] border border-[#E5E1D6] rounded-bl-sm shadow-sm'
                 }`}
               >
-                {msg.content}
+                {isUser ? msg.content : <AnswerText content={msg.content} />}
               </div>
             </div>
           );
@@ -219,10 +221,10 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               type="button"
               onClick={stopConversation}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
-              title="কথোপকথন থামান"
+              title={t(t('কথোপকথন থামান', 'Stop response'), 'Stop response')}
             >
               <Square className="w-3 h-3 fill-current" />
-              <span>থামান</span>
+              <span>{t(t('থামান', 'Stop'), 'Stop')}</span>
             </button>
           </div>
         )}
@@ -267,15 +269,15 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="কৃষি বিষয়ক যেকোনো প্রশ্ন লিখুন..."
+            placeholder={t(t('কৃষি বিষয়ক যেকোনো প্রশ্ন লিখুন...', 'Ask an agriculture question…'), 'Ask an agriculture question…')}
             className="w-full resize-none p-2.5 pr-12 text-[15px] bg-transparent text-[#1F1F1B] placeholder-[#717568] focus:outline-none"
           />
           {loading || isStreaming ? (
             <button
               type="button"
               onClick={stopConversation}
-              aria-label="কথোপকথন থামান"
-              title="কথোপকথন থামান"
+              aria-label={t(t('কথোপকথন থামান', 'Stop response'), 'Stop response')}
+              title={t(t('কথোপকথন থামান', 'Stop response'), 'Stop response')}
               className="absolute right-2 bottom-2 p-1.5 rounded-lg bg-[#C62828] text-white hover:bg-[#B71C1C] transition-colors cursor-pointer shadow-xs"
             >
               <Square className="w-4 h-4 fill-current" />
@@ -285,7 +287,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
               type="button"
               onClick={handleSend}
               disabled={!input.trim()}
-              aria-label="বার্তা পাঠান"
+              aria-label={t(t('বার্তা পাঠান', 'Send message'), 'Send message')}
               className="absolute right-2 bottom-2 p-1.5 rounded-lg bg-[#004741] text-[#F0EDE4] disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#084936] transition-colors cursor-pointer"
             >
               <Send className="w-4 h-4" />
@@ -295,7 +297,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
         {/* Character counter (shows when >= 400 characters) */}
         <div className="flex justify-between items-center mt-1 px-1 text-[11px] text-[#717568]">
-          <span>Enter চাপলে পাঠানো হবে, Shift+Enter নতুন লাইন</span>
+          <span>{t(t('Enter চাপলে পাঠানো হবে, Shift+Enter নতুন লাইন', 'Enter to send, Shift+Enter for a new line'), 'Enter to send, Shift+Enter for a new line')}</span>
           {input.length >= 400 && (
             <span className={input.length >= 490 ? 'text-[#C62828] font-bold' : ''}>
               {input.length}/500
@@ -308,4 +310,29 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 };
 
 export default ChatPanel;
+
+
+function answerInline(text: string) {
+  return text.split(/(\*\*[^*\n]+\*\*)/g).map((part, index) =>
+    part.startsWith('**') && part.endsWith('**')
+      ? <strong key={index} className="font-bold text-emerald-950">{part.slice(2, -2)}</strong>
+      : part,
+  );
+}
+
+function AnswerText({ content }: { content: string }) {
+  return <div className="space-y-2">{content.split(/\r?\n/).map((raw, index) => {
+    const line = raw.trim();
+    if (!line) return null;
+    const heading = line.match(/^#{1,4}\s+(.+)/);
+    const list = line.match(/^([0-9০-৯]+[.)]|[-*•])\s+(.+)/);
+    if (list) return <p key={index} className="flex items-start gap-2">
+      <span className="mt-0.5 shrink-0 rounded bg-emerald-50 px-1.5 text-sm font-bold text-emerald-900">{list[1] === '-' || list[1] === '*' ? '•' : list[1]}</span>
+      <span>{answerInline(list[2])}</span>
+    </p>;
+    if (heading) return <p key={index} className="font-bold text-emerald-950">{answerInline(heading[1])}</p>;
+    if (/^(\*\*)?(উৎস|সূত্র|sources?)\s*([:\uFF1A]|\*\*)/i.test(line)) return <p key={index} className="border-t border-emerald-100 pt-2 text-sm text-slate-600">{answerInline(line)}</p>;
+    return <p key={index}>{answerInline(line)}</p>;
+  })}</div>;
+}
 

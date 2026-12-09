@@ -1,3 +1,4 @@
+from sqlalchemy import func
 import os
 from datetime import datetime, timedelta, timezone
 import secrets
@@ -100,13 +101,14 @@ def register_user(data: RegisterRequest, request: Request, db: Session = Depends
 
 @router.post("/login", response_model=TokenResponse)
 def login_user(data: LoginRequest, db: Session = Depends(get_db)):
-    user = (
-        db.query(User)
-        .filter((User.username == data.username) | (User.email == data.username))
-        .first()
-    )
+    identity = data.username.strip()
+    user = db.query(User).filter(User.username == identity).first()
+    if user is None and identity:
+        folded = identity.lower()
+        candidates = db.query(User).filter((func.lower(User.email) == folded) | (func.lower(User.username) == folded)).limit(2).all()
+        user = candidates[0] if len(candidates) == 1 else None
 
-    if not user or not verify_password(data.password, user.password_hash):
+    if not user or user.password_hash == "oauth_managed_google" or not verify_password(data.password, user.password_hash):
         raise HTTPException(
             status_code=401,
             detail="Invalid username or password",

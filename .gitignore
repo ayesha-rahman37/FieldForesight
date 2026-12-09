@@ -102,3 +102,10 @@ desktop.ini
 logs/
 scratch/
 .gemini/
+
+# Generated from the team seasonal dataset; not for source control.
+app/data/seasonal_yield.local.json
+app/data/seasonal_yield.local.tmp
+
+# Generated local validation data
+app/data/chroma-smoke/

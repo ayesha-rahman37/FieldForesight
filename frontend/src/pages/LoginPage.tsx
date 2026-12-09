@@ -1,3 +1,4 @@
+const apiDocsUrl = (import.meta.env.VITE_API_URL ?? "http://localhost:8000").replace(/\/+$/, "") + "/docs";
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -12,6 +13,19 @@ export const LoginPage: React.FC = () => {
   const { language, toggleLanguage, t } = useLanguage();
   const { openComingSoon } = useComingSoon();
   const navigate = useNavigate();
+  const requestedPath = new URLSearchParams(window.location.search).get('redirect') ?? '';
+  let afterLogin = '/dashboard';
+  if (requestedPath.startsWith('/')) {
+    try {
+      const next = new URL(requestedPath, window.location.origin);
+      const allowed = ['/dashboard', '/yield-insights', '/market-profit', '/farm-plans', '/agri-updates'];
+      if (next.origin === window.location.origin && allowed.includes(next.pathname)) {
+        afterLogin = next.pathname + next.search + next.hash;
+      }
+    } catch {
+      // An invalid redirect keeps the default dashboard destination.
+    }
+  }
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -37,7 +51,7 @@ export const LoginPage: React.FC = () => {
       } else {
         localStorage.removeItem('remember_me');
       }
-      navigate('/dashboard');
+      navigate(afterLogin, { replace: true });
     } catch (err: unknown) {
       const detail =
         err &&
@@ -128,7 +142,7 @@ export const LoginPage: React.FC = () => {
             <div className="relative z-10">
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-semibold mb-6">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                {t('বাংলাদেশের ১,২০০+ কৃষককে সহায়তা করা হচ্ছে', 'Empowering 1,200+ Farmers in Bangladesh')}
+                {t('বাংলাদেশের কৃষির জন্য', 'Designed for agriculture in Bangladesh')}
               </div>
               <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight text-white">
                 {t('সর্বোচ্চ ফসল উৎপাদনের জন্য প্রিসিশন এগ্রিটেক।', 'Precision AgTech for maximum crop yield.')}
@@ -153,7 +167,7 @@ export const LoginPage: React.FC = () => {
                   </div>
                   <div>
                     <div className="text-xs text-emerald-200 font-medium">{t('বোরো ধান ও গম মডেল', 'Boro Rice & Wheat Model')}</div>
-                    <div className="text-base font-bold text-white tracking-wide">{t('৯৮.৪% সঠিকতা', '98.4% Accuracy')}</div>
+                    <div className="text-base font-bold text-white tracking-wide">{t('মৌসুমি ফলনের ধারণা', 'Seasonal yield estimates')}</div>
                   </div>
                 </div>
                 <span className="text-xs font-semibold px-2.5 py-1 rounded-md bg-emerald-500/30 text-emerald-200 border border-emerald-400/30">
@@ -270,7 +284,7 @@ export const LoginPage: React.FC = () => {
                         setUsername(e.target.value);
                         setError(null);
                       }}
-                      autoComplete="username"
+                      autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
                     />
                   </div>
                 </div>
@@ -356,13 +370,7 @@ export const LoginPage: React.FC = () => {
                       {t('৩০ দিনের জন্য মনে রাখুন', 'Remember me for 30 days')}
                     </label>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => openComingSoon(t('পাসওয়ার্ড পুনরুদ্ধার', 'Password Recovery'))}
-                    className="text-xs font-semibold text-brand-800 hover:text-brand-950 hover:underline transition cursor-pointer"
-                  >
-                    {t('পাসওয়ার্ড ভুলে গেছেন?', 'Forgot password?')}
-                  </button>
+
                 </div>
 
                 <div className="pt-2">
@@ -414,9 +422,9 @@ export const LoginPage: React.FC = () => {
             <Link className="hover:text-brand-900 transition" to="/security">
               {t('প্রাইভেসি শিল্ড', 'Privacy Shield')}
             </Link>
-            <Link className="hover:text-brand-900 transition" to="/security">
+            <a className="hover:text-brand-900 transition" href={apiDocsUrl} target="_blank" rel="noreferrer">
               {t('এপিআই ডকুমেন্টস', 'API Documentation')}
-            </Link>
+            </a>
             <button
               type="button"
               onClick={() => openComingSoon(t('কৃষক সহায়তা হেল্পলাইন', 'Farmer Support Helpline'))}

@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import React, { useEffect, useState } from 'react';
 import { Card } from '../../components/common/Card';
 import { Badge } from '../../components/common/Badge';
@@ -5,14 +6,13 @@ import { Skeleton } from '../../components/common/SkeletonLoader';
 import { useMinDelay } from '../../hooks/useMinDelay';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { useComingSoon } from '../../context/ComingSoonContext';
 import api from '../../api/client';
 import { getUserPreference } from '../../api/personalization';
 
 export const UserProfile: React.FC = () => {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const { t } = useLanguage();
-  const { openComingSoon } = useComingSoon();
 
   const [totalPredictions, setTotalPredictions] = useState<number | null>(null);
   const [region, setRegion] = useState<string | null>(null);
@@ -116,7 +116,7 @@ export const UserProfile: React.FC = () => {
         <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
           <button
             type="button"
-            onClick={() => openComingSoon(t('প্রোফাইল সম্পাদনা', 'Edit Profile'))}
+            onClick={() => navigate('/profile/edit')}
             style={{
               padding: '10px 20px',
               border: '1px solid #004741',
@@ -132,24 +132,7 @@ export const UserProfile: React.FC = () => {
           >
             {t('প্রোফাইল সম্পাদনা', 'Edit Profile')}
           </button>
-          <button
-            type="button"
-            onClick={() => openComingSoon(t('পাসওয়ার্ড পরিবর্তন', 'Change Password'))}
-            style={{
-              padding: '10px 20px',
-              border: '1px solid #004741',
-              backgroundColor: 'transparent',
-              color: '#004741',
-              borderRadius: '6px',
-              fontWeight: 500,
-              cursor: 'pointer',
-              transition: 'background-color 0.2s',
-            }}
-            onMouseOver={(e) => (e.currentTarget.style.backgroundColor = 'rgba(0, 71, 65, 0.05)')}
-            onMouseOut={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-          >
-            {t('পাসওয়ার্ড পরিবর্তন', 'Change Password')}
-          </button>
+
 
           <div style={{ flexGrow: 1 }} />
 

@@ -70,7 +70,7 @@ export const TopNavbar: React.FC = () => {
   const isSecurityActive = location.pathname === '/security';
 
   const linkClass = (active: boolean) =>
-    `h-[34px] min-h-[44px] md:min-h-0 px-3.5 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+    `h-[34px] min-h-[44px] xl:min-h-0 shrink-0 whitespace-nowrap px-2.5 text-xs font-medium rounded-lg transition-all flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
       active
         ? 'bg-emerald-900/70 text-white font-semibold border border-emerald-400/50 shadow-xs'
         : 'text-white/80 hover:text-white hover:bg-white/5'
@@ -98,16 +98,16 @@ export const TopNavbar: React.FC = () => {
             </span>
           </Link>
 
-          <div className="hidden lg:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#033527] border border-emerald-500/25 text-[11px] font-medium text-emerald-200">
+          <div className="hidden min-[1680px]:inline-flex shrink-0 whitespace-nowrap items-center gap-2 px-3 py-1 rounded-full bg-[#033527] border border-emerald-500/25 text-[11px] font-medium text-emerald-200">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Sentinel-2 Multispectral Synced</span>
+            <span>Satellite and weather</span>
             <span className="text-emerald-500/60">|</span>
             <span className="text-emerald-300/80">Dhaka {liveTime}</span>
           </div>
         </div>
 
         {/* CENTER: Navigation Links */}
-        <nav className="hidden md:flex items-center gap-1" aria-label="Main Navigation">
+        <nav className="hidden xl:flex shrink-0 items-center gap-0.5 whitespace-nowrap" aria-label={t('প্রধান মেনু', 'Main navigation')}>
           <Link to="/" className={linkClass(isHomeActive)}>
             {t('হোম', 'Home')}
           </Link>
@@ -125,6 +125,9 @@ export const TopNavbar: React.FC = () => {
           <Link to="/yield-insights" className={linkClass(isYieldInsightsActive)}>
             {t('ফলন ইনসাইট', 'Yield Insights')}
           </Link>
+          {user && <Link to="/market-profit" className={linkClass(location.pathname === "/market-profit")}>{t("বাজার ও লাভ", "Market & Profit")}</Link>}
+          {user && <Link to="/farm-plans" className={linkClass(location.pathname === "/farm-plans")}>{t("খামার পরিকল্পনা", "Farm Plan")}</Link>}
+          {user && <Link to="/agri-updates" className={linkClass(location.pathname === "/agri-updates")}>{t("কৃষির খবর", "Agri Updates")}</Link>}
 
           {/* Help & Docs Dropdown */}
           <div className="relative">
@@ -168,7 +171,7 @@ export const TopNavbar: React.FC = () => {
         </nav>
 
         {/* RIGHT: Segmented Language Switcher + User Profile / Auth */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden xl:flex items-center gap-3">
           {/* Compact Segmented Language Switcher "বাংলা | EN" */}
           <div className="h-7 bg-[#033527] border border-emerald-500/30 p-0.5 inline-flex items-center rounded-md text-[11px] font-bold shadow-inner">
             <button
@@ -217,7 +220,7 @@ export const TopNavbar: React.FC = () => {
                 type="button"
                 onClick={() => setDropdownOpen(!dropdownOpen)}
                 className="flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-full"
-                aria-label="User menu"
+                aria-label={t('অ্যাকাউন্ট মেনু', 'User menu')}
               >
                 <div className="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center ring-2 ring-emerald-500/30 shadow-sm">
                   {user.username.charAt(0).toUpperCase()}
@@ -231,11 +234,11 @@ export const TopNavbar: React.FC = () => {
                     <p className="text-[10px] text-slate-500 font-medium">{user.email || user.role || 'Farmer Account'}</p>
                   </div>
                   <button
-                    onClick={() => navigate('/dashboard?tab=profile')}
+                    onClick={() => navigate('/profile/edit')}
                     className="flex items-center gap-2.5 w-full px-3 py-2 text-left text-[#00473F] text-xs font-semibold hover:bg-stone-100 rounded-lg transition-colors"
                   >
                     <UserCircle className="w-4 h-4 text-emerald-700" />
-                    <span>{t('প্রোফাইল', 'Profile')}</span>
+                    <span>{t('প্রোফাইল সম্পাদনা', 'Edit profile')}</span>
                   </button>
                   <button
                     onClick={() => navigate('/dashboard?tab=my-data')}
@@ -266,7 +269,7 @@ export const TopNavbar: React.FC = () => {
         </div>
 
         {/* MOBILE MENU TOGGLE BUTTON (<768px) */}
-        <div className="flex items-center gap-3 md:hidden">
+        <div className="flex items-center gap-3 xl:hidden">
           {/* Mobile Status Dot */}
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
 
@@ -274,7 +277,7 @@ export const TopNavbar: React.FC = () => {
             type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="w-10 h-10 flex items-center justify-center text-white/90 hover:text-white rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-            aria-label="Toggle Navigation"
+            aria-label={t('মেনু খুলুন বা বন্ধ করুন', 'Toggle navigation')}
           >
             {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
@@ -284,7 +287,7 @@ export const TopNavbar: React.FC = () => {
 
       {/* MOBILE SLIDE-DOWN DRAWER MENU */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-[#022c22] border-b border-emerald-500/30 px-6 py-5 space-y-4 animate-in slide-in-from-top duration-200">
+        <div className="xl:hidden bg-[#022c22] border-b border-emerald-500/30 px-6 py-5 space-y-4 animate-in slide-in-from-top duration-200">
           <nav className="flex flex-col gap-2">
             <Link to="/" className="min-h-[44px] flex items-center px-4 rounded-xl text-base font-medium text-white/90 hover:bg-white/10">
               {t('হোম', 'Home')}
@@ -300,6 +303,9 @@ export const TopNavbar: React.FC = () => {
             <Link to="/yield-insights" className="min-h-[44px] flex items-center px-4 rounded-xl text-base font-medium text-white/90 hover:bg-white/10">
               {t('ফলন ইনসাইট', 'Yield Insights')}
             </Link>
+            {user && <Link to="/market-profit" className="min-h-[44px] flex items-center px-4 rounded-xl text-base font-medium text-white/90 hover:bg-white/10">{t("বাজার ও লাভ", "Market & Profit")}</Link>}
+            {user && <Link to="/farm-plans" className="min-h-[44px] flex items-center px-4 rounded-xl text-base font-medium text-white/90 hover:bg-white/10">{t("খামার পরিকল্পনা", "Farm Plan")}</Link>}
+            {user && <Link to="/agri-updates" className="min-h-[44px] flex items-center px-4 rounded-xl text-base font-medium text-white/90 hover:bg-white/10">{t("কৃষির খবর", "Agri Updates")}</Link>}
             <Link to="/security" className="min-h-[44px] flex items-center px-4 rounded-xl text-base font-medium text-white/90 hover:bg-white/10">
               {t('নিরাপত্তা ও আর্কিটেকচার', 'Security & Docs')}
             </Link>

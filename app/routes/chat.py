@@ -1,3 +1,4 @@
+import asyncio
 
 import json
 import time
@@ -229,118 +230,116 @@ def chat_stream_endpoint(
             # RUN LANGGRAPH AGENT
             # --------------------------------------------
 
-            async for event in astream_agent_turn(
-                user_query=request.message,
-                conversation_history=history,
-                dashboard_context=context,
-            ):
+            async with asyncio.timeout(18):
+                async for event in astream_agent_turn(
+                    user_query=request.message,
+                    conversation_history=history,
+                    dashboard_context=context,
+                ):
 
-                event_type = event.get("type")
+                    event_type = event.get("type")
 
-                # ----------------------------------------
-                # TEXT TOKEN
-                # ----------------------------------------
+                    # ----------------------------------------
+                    # TEXT TOKEN
+                    # ----------------------------------------
 
-                if event_type == "token":
+                    if event_type == "token":
 
-                    token_text = event.get("text", "")
+                        token_text = event.get("text", "")
 
-                    if not token_text:
-                        continue
+                        if not token_text:
+                            continue
 
-                    accumulated_text.append(token_text)
+                        accumulated_text.append(token_text)
 
-                    payload = {
-                        "type": "token",
-                        "text": token_text,
-                    }
+                        payload = {
+                            "type": "token",
+                            "text": token_text,
+                        }
 
-                    yield (
-                        "data: "
-                        + json.dumps(payload, ensure_ascii=False)
-                        + "\n\n"
-                    )
-
-                # ----------------------------------------
-                # FINAL TEXT CORRECTION
-                # ----------------------------------------
-
-                elif event_type == "replace":
-
-                    replacement = event.get("text", "")
-
-                    accumulated_text = [replacement]
-
-                    payload = {
-                        "type": "replace",
-                        "text": replacement,
-                    }
-
-                    yield (
-                        "data: "
-                        + json.dumps(payload, ensure_ascii=False)
-                        + "\n\n"
-                    )
-
-                # ----------------------------------------
-                # COMPLETION
-                # ----------------------------------------
-
-                elif event_type == "done":
-
-                    sources = event.get("sources", [])
-
-                    sources_payload = {
-                        "type": "sources",
-                        "sources": sources,
-                    }
-
-                    yield (
-                        "data: "
-                        + json.dumps(
-                            sources_payload,
-                            ensure_ascii=False,
+                        yield (
+                            "data: "
+                            + json.dumps(payload, ensure_ascii=False)
+                            + "\n\n"
                         )
-                        + "\n\n"
-                    )
 
-                    done_payload = {
-                        "type": "done",
-                        "conversation_id": conv_id,
-                        "tools_used": event.get("tools_used", []),
-                        "trace_steps": event.get("trace_steps", []),
-                    }
+                    # ----------------------------------------
+                    # FINAL TEXT CORRECTION
+                    # ----------------------------------------
 
-                    yield (
-                        "data: "
-                        + json.dumps(
-                            done_payload,
-                            ensure_ascii=False,
+                    elif event_type == "replace":
+
+                        replacement = event.get("text", "")
+
+                        accumulated_text = [replacement]
+
+                        payload = {
+                            "type": "replace",
+                            "text": replacement,
+                        }
+
+                        yield (
+                            "data: "
+                            + json.dumps(payload, ensure_ascii=False)
+                            + "\n\n"
                         )
-                        + "\n\n"
+
+                    # ----------------------------------------
+                    # COMPLETION
+                    # ----------------------------------------
+
+                    elif event_type == "done":
+
+                        sources = event.get("sources", [])
+
+                        sources_payload = {
+                            "type": "sources",
+                            "sources": sources,
+                        }
+
+                        yield (
+                            "data: "
+                            + json.dumps(
+                                sources_payload,
+                                ensure_ascii=False,
+                            )
+                            + "\n\n"
+                        )
+
+                        done_payload = {
+                            "type": "done",
+                            "conversation_id": conv_id,
+                            "tools_used": event.get("tools_used", []),
+                            "trace_steps": event.get("trace_steps", []),
+                        }
+
+                        yield (
+                            "data: "
+                            + json.dumps(
+                                done_payload,
+                                ensure_ascii=False,
+                            )
+                            + "\n\n"
+                        )
+
+                        stream_successful = True
+
+                if not stream_successful:
+
+                    raise RuntimeError(
+                        "LangGraph stream ended without a completion event"
                     )
-
-                    stream_successful = True
-
-            if not stream_successful:
-
-                raise RuntimeError(
-                    "LangGraph stream ended without a completion event"
-                )
 
         except Exception as exc:
 
             print(
-                f"LANGGRAPH STREAM ERROR: {exc}",
+                f"LANGGRAPH STREAM ERROR: {type(exc).__name__} status={getattr(exc, 'status_code', None)}",
                 flush=True,
             )
 
             error_payload = {
                 "type": "error",
-                "message": (
-                    "উত্তর সম্পূর্ণ করা যায়নি। "
-                    "অনুগ্রহ করে আবার চেষ্টা করুন।"
-                ),
+                "message": "কৃষি সহকারী এখন ব্যস্ত বা উত্তর দিতে দেরি করছে। একটু পর আবার চেষ্টা করুন।",
             }
 
             yield (

@@ -41,6 +41,8 @@ from app.routes.community import router as community_router
 from app.routes.data_ownership import router as data_ownership_router
 from app.routes.explainability import router as explainability_router
 from app.routes.ndvi import router as ndvi_router
+from app.routes.seasonal_yield import router as seasonal_yield_router
+from app.routes.farm_plans import router as farm_plans_router
 from app.routes.personalization import router as personalization_router
 from app.routes.scenario_planner import router as scenario_planner_router
 from app.routes.varieties import router as varieties_router
@@ -171,6 +173,12 @@ app.include_router(scenario_planner_router, prefix="/api/scenario", tags=["Scena
 app.include_router(personalization_router, prefix="/api/personalization", tags=["Personalization"])
 app.include_router(ndvi_router, prefix="/api/ndvi", tags=["NDVI"])
 app.include_router(prediction.router, prefix="/api", tags=["Prediction"])
+app.include_router(seasonal_yield_router, prefix="/api", tags=["Seasonal Yield"])
+from app.routes.public_updates import router as public_updates_router
+app.include_router(public_updates_router)
+app.include_router(farm_plans_router, prefix="/api", tags=["Farm Plans"])
+from app.routes.account import router as account_router
+app.include_router(account_router)
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
 app.include_router(admin.router, prefix="/api/admin", tags=["Admin"])
 app.include_router(crops.router, prefix="/api", tags=["Crops"])
@@ -189,6 +197,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from app.mcp_server import mcp
 
+from hmac import compare_digest
+
 class MCPAuthMiddleware:
     def __init__(self, app):
         self.app = app
@@ -196,15 +206,13 @@ class MCPAuthMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
             req = Request(scope, receive)
-            expected_key = os.getenv("MCP_API_KEY", "fieldforesight-mcp-secret").strip()
+            expected_key = os.getenv("MCP_API_KEY", "").strip()
             client_key = req.headers.get("x-api-key")
             auth_header = req.headers.get("authorization", "")
             if not client_key and auth_header.startswith("Bearer "):
                 client_key = auth_header[7:].strip()
-            if not client_key:
-                client_key = req.query_params.get("api_key")
 
-            if not expected_key or client_key != expected_key:
+            if not expected_key or not client_key or not compare_digest(client_key.encode(), expected_key.encode()):
                 response = JSONResponse(
                     {"detail": "Unauthorized: Invalid or missing MCP API key header ('x-api-key')"},
                     status_code=401,
