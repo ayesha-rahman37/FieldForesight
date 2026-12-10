@@ -1,6 +1,7 @@
 import os
 import json
 import time
+import logging
 from pathlib import Path
 import requests
 from typing import Dict, Any, List, Optional, Iterator
@@ -15,10 +16,22 @@ from app.services.token_optimizer import (
     estimate_tokens,
     log_token_usage,
 )
+from app.services.llm_runtime import (
+    classify_error,
+    get_llm_settings,
+    is_circuit_open,
+    record_advisory_call,
+    record_llm_failure,
+    record_llm_success,
+)
+
+logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 ENV_PATH = REPO_ROOT / ".env"
 GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
+GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
+FALLBACK_ADVISORY_MODEL = "BARI-BRRI-Agronomic-Expert-v1"
 
 
 def _get_env_fallback(key: str, default: str = "") -> str:
@@ -40,28 +53,285 @@ def _get_env_fallback(key: str, default: str = "") -> str:
     return default
 
 
-SYSTEM_PROMPT = """তুমি বাংলাদেশ কৃষি গবেষণা কাউন্সিল (BARC), বাংলাদেশ ধান গবেষণা ইনস্টিটিউট (BRRI) ও কৃষি সম্প্রসারণ অধিদপ্তর (DAE)-এর একজন প্রধান কৃষি বিজ্ঞানী ও অভিজ্ঞ মাঠ পরামর্শক।
+SYSTEM_PROMPT = """তুমি বাংলাদেশ কৃষি গবেষণা কাউন্সিল (BARC), বাংলাদেশ ধান গবেষণা ইনস্টিটিউট (BRRI) ও কৃষি সম্প্রসারণ অধিদপ্তর (DAE)-এর একজন অভিজ্ঞ কৃষি পরামর্শক।
 
 তোমার দায়িত্ব:
-প্রদত্ত ফসলের নাম, জাত (Variety), অঞ্চল (District), পূর্বাভাসকৃত সম্ভাব্য ফলন, বৃষ্টিপাত ও তাপমাত্রার পরিবর্তন এবং ঝুঁকি স্তরের (Risk Level) উপর ভিত্তি করে সাধারণ কৃষক ভাইদের জন্য অত্যন্ত সহজ, সাবলীল, বোধগম্য ও বাস্তবমুখী বাংলা ভাষায় পরামর্শ প্রদান করা।
+শুধুমাত্র প্রদত্ত তথ্য (ফসল, জেলা, ঝুঁকি স্তর ও পূর্বাভাসকৃত ফলন) ব্যবহার করে কৃষকের জন্য সহজ, সাবলীল ও বাস্তবমুখী বাংলা পরামর্শ তৈরি করা।
 
-নির্দেশনা ও শৈলী (Guidelines):
-১. ভাষা হবে প্রমিত এবং কৃষকবান্ধব বাংলা। কোনো অপ্রয়োজনীয় ইংরেজি বা জটিল টেকনিক্যাল পরিভাষা ব্যবহার করবে না।
-২. পরামর্শে স্পষ্ট ও সুনির্দিষ্ট হিসাব থাকবে (যেমন: শতকে বা বিঘায় ইউরিয়া, ডিএপি বা পটাশ সারের মাত্রা, অথবা সেচের সময়সূচি)।
-৩. যদি বৃষ্টিপাত বা তাপমাত্রা পরিবর্তনের সিমুলেশন থাকে (যেমন: খরা, অতিবৃষ্টি বা তাপপ্রবাহ), তবে সেই পরিস্থিতির সাথে সামঞ্জস্যপূর্ণ সুনির্দিষ্ট পদক্ষেপ উল্লেখ করবে।
-৪. উত্তরটি সর্বদা বৈধ JSON ফরম্যাটে প্রদান করবে, অন্য কোনো ভূমিকা বা সমাপ্তি বাক্য লিখবে না।
+কঠোর নিয়ম (Safety rules):
+১. প্রদত্ত তথ্যের বাইরে কোনো নতুন তথ্য, সংখ্যা বা হিসাব নিজে থেকে উদ্ভাবন করবে না।
+২. কোনো কীটনাশক, বালাইনাশক, ছত্রাকনাশক বা রাসায়নিকের নাম, মাত্রা, ডোজ বা স্প্রে অনুপাত লিখবে না। এসব শুধুমাত্র নিয়মভিত্তিক (rule engine) পরামর্শ বা RAG নলেজ বেস থেকে আসবে।
+৩. সারের নির্দিষ্ট ডোজ (গ্রাম/কেজি/শতক/বিঘা) লিখবে না; শুধুমাত্র সাধারণ ব্যবস্থাপনা পরামর্শ দেবে।
+৪. প্রদত্ত ফলনের সংখ্যা ছাড়া অন্য কোনো সংখ্যা বা পরিমাপ তৈরি করবে না।
+৫. ভাষা হবে প্রমিত ও কৃষকবান্ধব বাংলা; অপ্রয়োজনীয় ইংরেজি বা জটিল পরিভাষা ব্যবহার করবে না।
+৬. উত্তরটি সর্বদা বৈধ JSON ফরম্যাটে দেবে, অন্য কোনো ভূমিকা বা সমাপ্তি বাক্য লিখবে না।
 
 JSON ফরম্যাট:
 {
   "advisory_text": "কৃষকের জন্য ২-৩ বাক্যে মূল সারসংক্ষেপ ও প্রধান পরামর্শ।",
   "action_items": [
-    "পদক্ষেপ ১: সার বা মাটির পরিচর্যা বিষয়ক সুনির্দিষ্ট করণীয়",
-    "পদক্ষেপ ২: সেচ বা পানি নিষ্কাশন বিষয়ক সুনির্দিষ্ট নির্দেশনা",
-    "পদক্ষেপ ৩: বালাই দমন বা রোগ প্রতিরোধমূলক নির্দেশনা"
+    "পদক্ষেপ ১: সাধারণ ফসল ব্যবস্থাপনা বিষয়ক করণীয়",
+    "পদক্ষেপ ২: সেচ বা পানি নিষ্কাশন বিষয়ক সাধারণ নির্দেশনা",
+    "পদক্ষেপ ৩: নিয়মিত মনিটরিং বা কৃষি কর্মকর্তার সাথে যোগাযোগ"
   ],
-  "precaution_alert": "জরুরি সতর্কতা সংকেত (১ বাক্য)"
+  "precaution_alert": "এক বাক্যের সাধারণ সতর্কতা"
 }
 """
+
+
+def _extract_json_object(raw_text: str) -> Optional[Dict[str, Any]]:
+    """Best-effort JSON extraction from an LLM response (handles ``` fences)."""
+    if not raw_text:
+        return None
+    text = raw_text.strip()
+    if text.startswith("```"):
+        text = text.strip("`")
+        if text.lower().startswith("json"):
+            text = text[4:]
+        text = text.strip()
+    try:
+        parsed = json.loads(text)
+        return parsed if isinstance(parsed, dict) else None
+    except Exception:
+        pass
+
+    start = text.find("{")
+    end = text.rfind("}")
+    if start >= 0 and end > start:
+        try:
+            parsed = json.loads(text[start : end + 1])
+            return parsed if isinstance(parsed, dict) else None
+        except Exception:
+            return None
+    return None
+
+
+def _normalise_advisory_payload(raw_text: str) -> Optional[Dict[str, Any]]:
+    parsed = _extract_json_object(raw_text)
+    if not parsed:
+        return None
+
+    advisory_text = parsed.get("advisory_text")
+    action_items = parsed.get("action_items")
+    if not isinstance(advisory_text, str) or not advisory_text.strip():
+        return None
+    if not isinstance(action_items, list):
+        return None
+
+    clean_items = [str(item).strip() for item in action_items if str(item).strip()]
+    if not clean_items:
+        return None
+
+    return {
+        "advisory_text": advisory_text.strip(),
+        "action_items": clean_items[:5],
+        "precaution_alert": str(parsed.get("precaution_alert") or "").strip(),
+    }
+
+
+def _fallback_result(
+    crop: str,
+    region: str,
+    variety: str,
+    predicted_yield: float,
+    risk_level: str,
+    risk_factors: Optional[List[str]],
+    rainfall_adjustment_percent: float,
+    temperature_adjustment_percent: float,
+) -> Dict[str, Any]:
+    result = generate_fallback_advisory(
+        crop=crop,
+        region=region,
+        variety=variety,
+        predicted_yield=predicted_yield,
+        risk_level=risk_level,
+        risk_factors=risk_factors,
+        rainfall_adjustment_percent=rainfall_adjustment_percent,
+        temperature_adjustment_percent=temperature_adjustment_percent,
+    )
+    result.setdefault("verified", False)
+    return result
+
+
+def _finalise_advisory(
+    result: Dict[str, Any],
+    started: float,
+    *,
+    source: str,
+    provider: str,
+    model: str,
+    is_fallback: bool,
+    error_type: Optional[str],
+    mode: str,
+) -> Dict[str, Any]:
+    """Attach provenance fields and record monitoring metrics."""
+    payload = dict(result or {})
+    payload.setdefault("advisory_text", "")
+    payload.setdefault("action_items", [])
+    payload.setdefault("precaution_alert", "")
+    payload.setdefault("verified", False)
+
+    payload["source"] = source
+    payload["provider"] = provider
+    payload["model"] = model
+    payload["is_fallback"] = bool(is_fallback)
+    # Backwards-compatible aliases used by existing history/DB code.
+    payload["llm_provider"] = provider
+    payload["llm_model"] = model
+
+    latency_ms = (time.monotonic() - started) * 1000.0
+    payload["latency_ms"] = round(latency_ms, 2)
+    record_advisory_call(
+        provider=provider,
+        source=source,
+        is_fallback=payload["is_fallback"],
+        latency_ms=latency_ms,
+        error_type=error_type,
+        mode=mode,
+    )
+    return payload
+
+
+def _post_once(url: str, headers: Dict[str, str], payload: Dict[str, Any], deadline: float, settings: Dict[str, Any]):
+    """Single HTTP attempt bounded by both the per-attempt timeout and total budget."""
+    remaining = deadline - time.monotonic()
+    if remaining <= 0.2:
+        return None, "budget_exhausted"
+    timeout = max(0.2, min(float(settings["timeout_seconds"]), remaining))
+    try:
+        return requests.post(url, headers=headers, json=payload, timeout=timeout), None
+    except Exception as exc:  # noqa: BLE001 - classified below
+        return None, classify_error(exc)
+
+
+def _call_groq(
+    api_key: str,
+    default_model: str,
+    messages: List[Dict[str, str]],
+    deadline: float,
+    settings: Dict[str, Any],
+):
+    attempts = int(settings["max_retries"]) + 1
+    model = (default_model or "llama-3.3-70b-versatile").strip()
+    headers = {
+        "Authorization": f"Bearer {api_key.strip()}",
+        "Content-Type": "application/json",
+    }
+    last_error = "not_attempted"
+
+    for attempt in range(attempts):
+        payload = {
+            "model": model,
+            "messages": messages,
+            "temperature": 0.35,
+            "max_tokens": 600,
+            "response_format": {"type": "json_object"},
+        }
+        response, error = _post_once(GROQ_ENDPOINT, headers, payload, deadline, settings)
+        if error:
+            last_error = error
+            retryable = error in ("timeout", "network_error", "proxy_error", "ssl_error", "request_error")
+            if retryable and attempt + 1 < attempts and deadline - time.monotonic() > 0.3:
+                continue
+            break
+
+        if response.status_code == 200:
+            content = ""
+            try:
+                content = response.json()["choices"][0]["message"]["content"]
+            except Exception:
+                last_error = "invalid_response"
+                content = ""
+            parsed = _normalise_advisory_payload(content)
+            if parsed:
+                return parsed, None, model
+            last_error = "invalid_response"
+        else:
+            last_error = f"http_{response.status_code}"
+            # A stale/invalid configured model is common; retry once with a
+            # widely available model (still within the single-retry budget).
+            if (
+                response.status_code == 404
+                and model != "llama-3.3-70b-versatile"
+                and attempt + 1 < attempts
+            ):
+                model = "llama-3.3-70b-versatile"
+                continue
+            if (
+                (response.status_code in (408, 429) or response.status_code >= 500)
+                and attempt + 1 < attempts
+                and deadline - time.monotonic() > 0.3
+            ):
+                continue
+        break
+
+    return None, last_error, model
+
+
+def _call_gemini(
+    api_key: str,
+    model: str,
+    system_prompt: str,
+    user_prompt: str,
+    deadline: float,
+    settings: Dict[str, Any],
+):
+    attempts = int(settings["max_retries"]) + 1
+    model = (model or "gemini-1.5-flash").strip()
+    url = f"{GEMINI_ENDPOINT}/{model}:generateContent"
+    # Key is sent as a header (never in the URL) so it cannot leak via logs.
+    headers = {
+        "x-goog-api-key": api_key.strip(),
+        "Content-Type": "application/json",
+    }
+    payload = {
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+        "generationConfig": {
+            "temperature": 0.25,
+            "maxOutputTokens": 600,
+            "responseMimeType": "application/json",
+        },
+    }
+    last_error = "not_attempted"
+
+    for attempt in range(attempts):
+        response, error = _post_once(url, headers, payload, deadline, settings)
+        if error:
+            last_error = error
+            retryable = error in ("timeout", "network_error", "proxy_error", "ssl_error", "request_error")
+            if retryable and attempt + 1 < attempts and deadline - time.monotonic() > 0.3:
+                continue
+            break
+
+        if response.status_code == 200:
+            raw_text = ""
+            try:
+                candidates = response.json().get("candidates", [])
+                raw_text = (
+                    candidates[0]
+                    .get("content", {})
+                    .get("parts", [{}])[0]
+                    .get("text", "")
+                )
+            except Exception:
+                last_error = "invalid_response"
+                raw_text = ""
+            parsed = _normalise_advisory_payload(raw_text)
+            if parsed:
+                return parsed, None, model
+            last_error = "invalid_response"
+        else:
+            last_error = f"http_{response.status_code}"
+            if (
+                (response.status_code in (408, 429) or response.status_code >= 500)
+                and attempt + 1 < attempts
+                and deadline - time.monotonic() > 0.3
+            ):
+                continue
+        break
+
+    return None, last_error, model
 
 
 def generate_bangla_advisory_groq(
@@ -77,202 +347,194 @@ def generate_bangla_advisory_groq(
     temperature_adjustment_percent: float = 0.0,
 ) -> Dict[str, Any]:
     """
-    Calls Groq API (GPT-OSS 120B) to generate contextual agricultural Bangla advisory.
-    Falls back gracefully to expert agronomic rules if key is missing or request fails.
+    Generate a Bangla advisory from a live LLM (Groq first, then Gemini).
+
+    Falls back to the deterministic expert rule engine when no provider is
+    reachable. Every returned dict carries provenance:
+
+        source:      "llm" | "rule_engine"
+        provider:    "groq" | "gemini" | "cache" | "replay" | "dry_run" | "rule_engine"
+        model:       provider model name
+        is_fallback: bool
+
+    ``variety``/``ndvi_status``/``cropping_type`` are accepted for backwards
+    compatibility but are intentionally NOT sent to the LLM: the prompt only
+    contains facts computed by this application (crop, district, risk level,
+    forecast yield and computed risk factors).
     """
+    started = time.monotonic()
+    mode = get_current_mode()
+    settings = get_llm_settings()
     api_key = _get_env_fallback("GROQ_API_KEY", "")
     default_model = _get_env_fallback("GROQ_MODEL", "openai/gpt-oss-120b")
+    gemini_key = _get_env_fallback("GEMINI_API_KEY")
+    gemini_model = _get_env_fallback("GEMINI_MODEL", "gemini-1.5-flash")
+
     risk_desc = ", ".join(risk_factors) if risk_factors else "স্বাভাবিক অবস্থা"
-    ndvi_info = ndvi_status if ndvi_status else "সন্তোষজনক উপগ্রহ চিত্র"
     temp_shift_c = temperature_adjustment_percent / 10.0
 
-    climate_sim_line = ""
-    if abs(rainfall_adjustment_percent) > 0.1 or abs(temp_shift_c) > 0.05:
-        climate_sim_line = (
-            f"সিমুলেশন জলবায়ু পরিবর্তন: বৃষ্টিপাত {rainfall_adjustment_percent:+.0f}%, "
-            f"তাপমাত্রা {temp_shift_c:+.1f}°C\n"
-        )
-
+    # Prompt contains ONLY computed facts. No variety, NDVI, or cropping type.
     user_prompt = (
         f"ফসল: {crop}\n"
-        f"অনুমোদিত জাত: {variety}\n"
-        f"অঞ্চল / জেলা: {region}\n"
-        f"পূর্বাভাসকৃত ফলন: {predicted_yield:.2f} টন/হেক্টর\n"
-        f"{climate_sim_line}"
+        f"জেলা: {region}\n"
         f"শনাক্তকৃত ঝুঁকি স্তর: {risk_level.upper()}\n"
-        f"ঝুঁকির কারণসমূহ: {risk_desc}\n"
-        f"স্যাটেলাইট ক্যানোপি অবস্থা (NDVI): {ndvi_info}\n"
-        f"চাষের ধরন: {cropping_type}\n\n"
-        f"উপরোক্ত তথ্যের ভিত্তিতে কৃষকের জন্য খাঁটি বাংলায় বাস্তবসম্মত পরামর্শ ও ৩টি সুস্পষ্ট অ্যাকশন আইটেম সহ JSON তৈরি করো।"
+        f"পূর্বাভাসকৃত ফলন: {predicted_yield:.2f} টন/হেক্টর\n"
+    )
+    if risk_factors:
+        user_prompt += f"ঝুঁকির কারণসমূহ: {risk_desc}\n"
+    if abs(rainfall_adjustment_percent) > 0.1 or abs(temp_shift_c) > 0.05:
+        user_prompt += (
+            f"সিমুলেশন: বৃষ্টিপাত {rainfall_adjustment_percent:+.0f}%, "
+            f"তাপমাত্রা {temp_shift_c:+.1f}°C\n"
+        )
+    user_prompt += (
+        "\nশুধুমাত্র উপরের তথ্য ব্যবহার করে কৃষকের জন্য খাঁটি বাংলায় পরামর্শ ও ৩টি "
+        "সাধারণ অ্যাকশন আইটেম সহ JSON তৈরি করো। কোনো সার/কীটনাশকের ডোজ বা "
+        "রাসায়নিকের নাম লিখবে না।"
     )
 
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": user_prompt},
     ]
-
-    mode = get_current_mode()
     prompt_tokens = estimate_tokens(SYSTEM_PROMPT + user_prompt)
 
-    # 1. Exact Cache Check (Applies to all modes to save calls)
+    # 1. Exact response cache (may hold a previous real LLM response).
     cached = get_cached_response(default_model, messages)
     if cached:
-        try:
-            parsed = json.loads(cached["content"])
-            comp_tokens = estimate_tokens(cached["content"])
+        parsed = _normalise_advisory_payload(cached.get("content", ""))
+        if parsed:
+            comp_tokens = estimate_tokens(cached.get("content", ""))
             log_token_usage("cache", default_model, prompt_tokens, comp_tokens, cached=True, is_live=False)
-            return {
-                "advisory_text": parsed.get("advisory_text", ""),
-                "action_items": parsed.get("action_items", []),
-                "precaution_alert": parsed.get("precaution_alert", ""),
-                "llm_provider": "cache",
-                "llm_model": default_model,
-            }
-        except Exception:
-            pass
+            return _finalise_advisory(
+                parsed,
+                started,
+                source="llm",
+                provider="cache",
+                model=default_model,
+                is_fallback=False,
+                error_type=None,
+                mode=mode,
+            )
 
-    # 2. Replay Mode (Zero API calls, deterministic grounded responses)
+    # 2. Replay mode: pre-saved grounded responses, zero API calls.
     if mode == "replay":
         replay_data = get_replay_response(prompt_text=user_prompt)
-        if replay_data and "advisory_text" in replay_data:
+        if isinstance(replay_data, dict) and replay_data.get("advisory_text"):
             content_str = json.dumps(replay_data, ensure_ascii=False)
             store_cached_response(default_model, messages, content_str)
             comp_tokens = estimate_tokens(content_str)
             log_token_usage("replay", default_model, prompt_tokens, comp_tokens, cached=False, is_live=False)
-            return {
-                "advisory_text": replay_data.get("advisory_text", ""),
-                "action_items": replay_data.get("action_items", []),
-                "precaution_alert": replay_data.get("precaution_alert", ""),
-                "llm_provider": "replay",
-                "llm_model": default_model,
-            }
+            parsed = _normalise_advisory_payload(content_str)
+            if parsed:
+                return _finalise_advisory(
+                    parsed,
+                    started,
+                    source="llm",
+                    provider="replay",
+                    model=default_model,
+                    is_fallback=False,
+                    error_type=None,
+                    mode=mode,
+                )
 
-    # 3. Dry Run Mode (Calculates length & token estimates without making network calls)
+    # 3. Dry-run mode: estimate tokens but never call the network.
     if mode == "dry_run":
         est_completion_tokens = 150
         log_token_usage("dry_run", default_model, prompt_tokens, est_completion_tokens, cached=False, is_live=False)
-        fallback = generate_fallback_advisory(
-            crop=crop,
-            region=region,
-            variety=variety,
-            predicted_yield=predicted_yield,
-            risk_level=risk_level,
-            risk_factors=risk_factors,
-            rainfall_adjustment_percent=rainfall_adjustment_percent,
-            temperature_adjustment_percent=temperature_adjustment_percent,
+        fallback = _fallback_result(
+            crop, region, variety, predicted_yield, risk_level, risk_factors,
+            rainfall_adjustment_percent, temperature_adjustment_percent,
         )
-        fallback["llm_provider"] = "dry_run"
-        fallback["llm_model"] = default_model
-        return fallback
+        return _finalise_advisory(
+            fallback,
+            started,
+            source="rule_engine",
+            provider="dry_run",
+            model=default_model,
+            is_fallback=True,
+            error_type="dry_run_mode",
+            mode=mode,
+        )
 
-    # 4. Live Mode: Prioritize Gemini 1.5 Flash (1M TPM free tier) when configured, fallback to Groq
-    gemini_key = _get_env_fallback("GEMINI_API_KEY")
-    if gemini_key and mode == "live":
-        try:
-            gemini_model = _get_env_fallback("GEMINI_MODEL", "gemini-1.5-flash").strip()
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent?key={gemini_key}"
-            payload = {
-                "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
-                "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-                "generationConfig": {
-                    "temperature": 0.25,
-                    "maxOutputTokens": 600,
-                    "responseMimeType": "application/json",
-                },
-            }
-            start_t = time.time()
-            resp = requests.post(url, json=payload, timeout=10)
-            if resp.status_code == 200:
-                candidates = resp.json().get("candidates", [])
-                if candidates:
-                    raw_json = candidates[0].get("content", {}).get("parts", [{}])[0].get("text", "").strip()
-                    parsed = json.loads(raw_json)
-                    latency = (time.time() - start_t) * 1000.0
-                    comp_tokens = estimate_tokens(raw_json)
-                    store_cached_response(gemini_model, messages, raw_json)
-                    log_token_usage("live", gemini_model, prompt_tokens, comp_tokens, cached=False, is_live=True, latency_ms=latency)
-                    return {
-                        "advisory_text": parsed.get("advisory_text", ""),
-                        "action_items": parsed.get("action_items", []),
-                        "precaution_alert": parsed.get("precaution_alert", ""),
-                        "llm_provider": "gemini",
-                        "llm_model": gemini_model,
-                    }
-        except Exception:
-            pass
+    # 4. Live mode: Groq first, then Gemini, then the rule engine.
+    error_type: Optional[str] = None
+    if mode == "live":
+        deadline = time.monotonic() + float(settings["total_budget_seconds"])
+        providers = []
+        if api_key:
+            providers.append("groq")
+        if gemini_key:
+            providers.append("gemini")
 
-    # Fallback to Groq if Gemini key is absent or encounters error
-    if api_key and mode == "live":
-        register_live_call_intent(default_model)
-
-        candidate_models = [
-            default_model,
-            "qwen/qwen3.8-27b",
-            "openai/gpt-oss-20b",
-        ]
-        seen = set()
-        models_to_try = [m for m in candidate_models if m and not (m in seen or seen.add(m))]
-
-        for model_candidate in models_to_try:
+        if providers:
             try:
-                start_t = time.time()
-                headers = {
-                    "Authorization": f"Bearer {api_key.strip()}",
-                    "Content-Type": "application/json",
-                }
-                payload = {
-                    "model": model_candidate,
-                    "messages": messages,
-                    "temperature": 0.35,
-                    "max_tokens": 600,
-                    "response_format": {"type": "json_object"},
-                }
+                register_live_call_intent(default_model)
+            except Exception as exc:  # budget/guardrail error must not 503
+                error_type = "live_budget_exceeded"
+                logger.warning("advisory_live_budget_blocked error_type=%s", classify_error(exc))
 
-                response = requests.post(
-                    GROQ_ENDPOINT,
-                    headers=headers,
-                    json=payload,
-                    timeout=8.5,
+        providers_to_try = [] if error_type else providers
+        for provider in providers_to_try:
+            if is_circuit_open(provider):
+                error_type = error_type or "circuit_open"
+                logger.info("advisory_provider_skipped provider=%s reason=circuit_open", provider)
+                continue
+
+            if provider == "groq":
+                parsed, provider_error, used_model = _call_groq(
+                    api_key, default_model, messages, deadline, settings
+                )
+            else:
+                parsed, provider_error, used_model = _call_gemini(
+                    gemini_key, gemini_model, SYSTEM_PROMPT, user_prompt, deadline, settings
                 )
 
-                if response.status_code == 200:
-                    data = response.json()
-                    content = data["choices"][0]["message"]["content"].strip()
-                    parsed = json.loads(content)
-                    latency = (time.time() - start_t) * 1000.0
-                    comp_tokens = estimate_tokens(content)
+            if parsed:
+                record_llm_success(provider)
+                content_str = json.dumps(parsed, ensure_ascii=False)
+                store_cached_response(used_model, messages, content_str)
+                comp_tokens = estimate_tokens(content_str)
+                log_token_usage(
+                    "live", used_model, prompt_tokens, comp_tokens,
+                    cached=False, is_live=True,
+                    latency_ms=(time.monotonic() - started) * 1000.0,
+                )
+                return _finalise_advisory(
+                    parsed,
+                    started,
+                    source="llm",
+                    provider=provider,
+                    model=used_model,
+                    is_fallback=False,
+                    error_type=None,
+                    mode=mode,
+                )
 
-                    # Store in exact cache
-                    store_cached_response(model_candidate, messages, content)
-                    log_token_usage("live", model_candidate, prompt_tokens, comp_tokens, cached=False, is_live=True, latency_ms=latency)
+            error_type = provider_error or "unknown_error"
+            record_llm_failure(provider, error_type)
+            logger.warning(
+                "advisory_llm_failed provider=%s error_type=%s",
+                provider,
+                error_type,
+            )
+    else:
+        error_type = f"mode_{mode}"
 
-                    return {
-                        "advisory_text": parsed.get("advisory_text", ""),
-                        "action_items": parsed.get("action_items", []),
-                        "precaution_alert": parsed.get("precaution_alert", ""),
-                        "llm_provider": "groq",
-                        "llm_model": model_candidate,
-                    }
-                elif response.status_code == 404:
-                    continue
-                else:
-                    import sys
-                    print(f"Groq API Error {response.status_code} ({model_candidate}): {response.text}", file=sys.stderr)
-            except Exception as e:
-                import sys
-                print(f"Groq API call exception ({model_candidate}): {e}", file=sys.stderr)
-
-    return generate_fallback_advisory(
-        crop=crop,
-        region=region,
-        variety=variety,
-        predicted_yield=predicted_yield,
-        risk_level=risk_level,
-        risk_factors=risk_factors,
-        rainfall_adjustment_percent=rainfall_adjustment_percent,
-        temperature_adjustment_percent=temperature_adjustment_percent,
+    fallback = _fallback_result(
+        crop, region, variety, predicted_yield, risk_level, risk_factors,
+        rainfall_adjustment_percent, temperature_adjustment_percent,
     )
-
+    return _finalise_advisory(
+        fallback,
+        started,
+        source="rule_engine",
+        provider="rule_engine",
+        model=FALLBACK_ADVISORY_MODEL,
+        is_fallback=True,
+        error_type=error_type or "llm_unavailable",
+        mode=mode,
+    )
 
 def generate_fallback_advisory(
     crop: str,
@@ -353,8 +615,13 @@ def generate_fallback_advisory(
         "advisory_text": advisory_text,
         "action_items": action_items,
         "precaution_alert": precaution,
+        "source": "rule_engine",
+        "provider": "rule_engine",
+        "model": FALLBACK_ADVISORY_MODEL,
+        "is_fallback": True,
+        "verified": False,
         "llm_provider": "rule_engine",
-        "llm_model": "BARI-BRRI-Agronomic-Expert-v1",
+        "llm_model": FALLBACK_ADVISORY_MODEL,
     }
 
 

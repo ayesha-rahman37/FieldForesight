@@ -14,10 +14,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install system build dependencies required for C-extensions (psycopg2, numpy, etc.)
+# Install system build dependencies required for C-extensions (psycopg2, numpy, rasterio, etc.)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     libpq-dev \
+    libexpat1 \
     curl \
     && rm -rf /var/lib/apt/lists/*
 

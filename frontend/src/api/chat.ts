@@ -1,5 +1,6 @@
 
 import api from './client';
+import { formatApiDetail } from './apiError';
 
 export interface ChatContextPayload {
   crop?: string;
@@ -137,7 +138,7 @@ export const streamChat = async (
     const body = await response.json().catch(() => null);
 
     const error = new Error(
-      body?.detail || `Chat request failed: HTTP ${response.status}`
+      formatApiDetail(body?.detail) || `Chat request failed: HTTP ${response.status}`
     ) as Error & {
       status?: number;
       response?: unknown;

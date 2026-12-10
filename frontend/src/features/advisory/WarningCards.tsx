@@ -26,9 +26,21 @@ export interface RiskAlertItem {
   description_en?: string;
   action_bn?: string;
   action_en?: string;
+  verified?: boolean;
+  source_doc?: string;
 }
 
 export type RiskAlert = RiskAlertItem;
+
+const SEVERITY_RANK: Record<RiskAlertItem['level'], number> = {
+  high: 0,
+  medium: 1,
+  low: 2,
+};
+
+/** Sort alerts by severity, highest first (stable for equal levels). */
+export const sortAlertsBySeverity = (items: RiskAlertItem[]): RiskAlertItem[] =>
+  [...items].sort((a, b) => SEVERITY_RANK[a.level] - SEVERITY_RANK[b.level]);
 
 interface WarningCardsProps {
   crop: string;
@@ -58,9 +70,10 @@ export const WarningCards: React.FC<WarningCardsProps> = ({
       const res = await api.get<RiskAlertItem[]>('/api/risk/alerts', {
         params: { crop, region, variety, yield: yieldVal },
       });
-      setAlerts(res.data);
-      if (res.data.length > 0) {
-        setExpandedId(res.data[0].id);
+      const sorted = sortAlertsBySeverity(res.data);
+      setAlerts(sorted);
+      if (sorted.length > 0) {
+        setExpandedId(sorted[0].id);
       }
     } catch {
       setError(true);
@@ -71,9 +84,10 @@ export const WarningCards: React.FC<WarningCardsProps> = ({
 
   useEffect(() => {
     if (initialAlerts && initialAlerts.length > 0) {
-      setAlerts(initialAlerts);
+      const sorted = sortAlertsBySeverity(initialAlerts);
+      setAlerts(sorted);
       setLoading(false);
-      setExpandedId(initialAlerts[0].id);
+      setExpandedId(sorted[0].id);
     } else {
       loadAlerts();
     }
@@ -152,7 +166,7 @@ export const WarningCards: React.FC<WarningCardsProps> = ({
   }
 
   return (
-    <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1.5 custom-scrollbar scroll-smooth">
+    <div className="space-y-2.5">
       {alerts.map((alert) => {
         const style = getCardStyle(alert.level);
         const isExpanded = expandedId === alert.id;
@@ -174,14 +188,19 @@ export const WarningCards: React.FC<WarningCardsProps> = ({
                   {getCategoryIcon(alert.category)}
                 </div>
                 <div>
-                  <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <h4 className={`text-xs font-bold leading-snug ${style.titleColor}`}>
-                      {title}
-                    </h4>
-                    <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-white/80 border border-black/5 text-slate-600">
-                      {alert.category}
-                    </span>
-                  </div>
+              <div className="flex items-center gap-2 flex-wrap mb-1">
+                <h4 className={`text-xs font-bold leading-snug ${style.titleColor}`}>
+                  {title}
+                </h4>
+                <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-white/80 border border-black/5 text-slate-600">
+                  {alert.category}
+                </span>
+                {alert.verified === false && (
+                  <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700">
+                    {t('যাচাই হয়নি', 'not verified')}
+                  </span>
+                )}
+              </div>
                   <p className="text-[12px] text-slate-700 leading-relaxed">
                     {desc}
                   </p>

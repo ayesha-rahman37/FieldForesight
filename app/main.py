@@ -23,10 +23,12 @@ from app.models.role import Role
 from app.models.session import UserSession
 from app.models.user import User
 from app.models.user_preference import UserPreference
+from app.models.weather_forecast_cache import WeatherForecastCache
 from app.routes import (
     admin,
     auth,
     crops,
+    crop_plan,
     data_sources,
     environmental_data,
     historical_data,
@@ -47,6 +49,8 @@ from app.routes.personalization import router as personalization_router
 from app.routes.scenario_planner import router as scenario_planner_router
 from app.routes.varieties import router as varieties_router
 from app.routes.webhook_news import router as webhook_news_router
+from app.routes.weather import router as weather_router
+from app.routes.daily_actions import router as daily_actions_router
 from app.scripts.load_data import load_data
 from app.scripts.seed_samir_data import seed_samir_data
 
@@ -118,6 +122,9 @@ try:
     class NDVICacheAdmin(ModelView, model=NDVICache):
         column_list = [NDVICache.id, NDVICache.region_name, NDVICache.ndvi_value, NDVICache.vegetation_status, NDVICache.computed_at]
 
+    class WeatherForecastCacheAdmin(ModelView, model=WeatherForecastCache):
+        column_list = [WeatherForecastCache.id, WeatherForecastCache.region, WeatherForecastCache.fetched_at, WeatherForecastCache.source, WeatherForecastCache.is_stale, WeatherForecastCache.days]
+
     class RiskThresholdAdmin(ModelView, model=RiskThreshold):
         column_list = [RiskThreshold.id, RiskThreshold.crop, RiskThreshold.metric, RiskThreshold.low_threshold, RiskThreshold.medium_threshold, RiskThreshold.high_threshold]
 
@@ -132,6 +139,7 @@ try:
         PredictionHistoryAdmin,
         ModelMetadataAdmin,
         NDVICacheAdmin,
+        WeatherForecastCacheAdmin,
         RiskThresholdAdmin,
     ):
         sql_admin.add_view(view)
@@ -155,6 +163,7 @@ origins = list(
 
 from app.middleware.rate_limiter import SlidingWindowRateLimiter
 
+app.add_middleware(SlidingWindowRateLimiter)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
@@ -163,7 +172,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.add_middleware(SlidingWindowRateLimiter)
 
 app.include_router(history.router, prefix="/api", tags=["Prediction History"])
 app.include_router(community_router, prefix="/api/community", tags=["Community"])
@@ -182,6 +190,7 @@ app.include_router(account_router)
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
 app.include_router(admin.router, prefix="/api/admin", tags=["Admin"])
 app.include_router(crops.router, prefix="/api", tags=["Crops"])
+app.include_router(crop_plan.router, prefix="/api", tags=["Crop Plan"])
 app.include_router(regions.router, prefix="/api", tags=["Regions"])
 app.include_router(historical_data.router, prefix="/api", tags=["Historical Data"])
 app.include_router(mixed_crop.router, prefix="/api", tags=["Mixed Cropping"])
@@ -191,6 +200,8 @@ app.include_router(data_sources.router, prefix="/api/data-sources", tags=["Data 
 app.include_router(environmental_data.router, prefix="/api/environmental-data", tags=["Environmental Data"])
 app.include_router(chat_router, prefix="/api/chat", tags=["Chat"])
 app.include_router(webhook_news_router)
+app.include_router(weather_router, prefix="/api", tags=["Weather"])
+app.include_router(daily_actions_router, prefix="/api", tags=["Daily Actions"])
 
 
 from starlette.requests import Request

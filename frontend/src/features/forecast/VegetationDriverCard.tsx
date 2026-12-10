@@ -20,8 +20,6 @@ export const VegetationDriverCard: React.FC<VegetationDriverCardProps> = ({
   region,
   crop = 'Wheat',
   predictionId,
-  rainfallAdj = 0,
-  tempAdj = 0,
 }) => {
   const { t } = useLanguage();
 
@@ -80,8 +78,8 @@ export const VegetationDriverCard: React.FC<VegetationDriverCardProps> = ({
     }
   }, [predictionId]);
 
-  const ndviValue = ndviData?.ndvi_value ?? 0.26;
-  const normalizedNdvi = Math.min(1, Math.max(0.12, ndviValue));
+  const ndviValue = ndviData?.ndvi_value ?? null;
+  const normalizedNdvi = ndviValue === null ? 0 : Math.min(1, Math.max(0.12, ndviValue));
   const radius = 23;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - normalizedNdvi * circumference;
@@ -94,7 +92,15 @@ export const VegetationDriverCard: React.FC<VegetationDriverCardProps> = ({
     `Normal canopy density for mid-vegetative ${crop.toLowerCase()}.`
   );
 
-  if (ndviData) {
+  if (ndviValue === null) {
+    ringColor = '#94A3B8';
+    badgeClass = 'bg-slate-50 border-slate-200 text-slate-600';
+    statusLabel = t('উপাত্ত নেই', 'Data not available');
+    statusDesc = t(
+      'এই অঞ্চলের NDVI উপাত্ত এখন পাওয়া যাচ্ছে না।',
+      'NDVI data is not available for this region.'
+    );
+  } else if (ndviData) {
     const sLower = ndviData.vegetation_status.toLowerCase();
     if (sLower.includes('healthy') || sLower.includes('ভাল') || sLower.includes('উত্তম')) {
       ringColor = '#059669';
@@ -115,22 +121,15 @@ export const VegetationDriverCard: React.FC<VegetationDriverCardProps> = ({
     }
   }
 
-  const driverContributions = explainData?.contributions ?? {
-    rainfall: 34.6,
-    soil: 16.9,
-    temperature: 48.5,
-  };
-
-  // Dynamically weight driver attribution when rainfall or temperature sliders are adjusted
-  const rawRainWeight = Math.max(
-    5,
-    Number(driverContributions.rainfall ?? 34.6) * (1 + Math.abs(rainfallAdj) / 60)
-  );
-  const rawSoilWeight = Math.max(5, Number(driverContributions.soil ?? 16.9));
-  const rawTempWeight = Math.max(
-    5,
-    Number(driverContributions.temperature ?? 48.5) * (1 + Math.abs(tempAdj) / 6)
-  );
+  const driverContributions = explainData?.contributions ?? null;
+  const hasDrivers =
+    !!driverContributions &&
+    ['rainfall', 'soil', 'temperature'].every(
+      (k) => typeof driverContributions[k] === 'number',
+    );
+  const rawRainWeight = hasDrivers ? Number(driverContributions!.rainfall) : 0;
+  const rawSoilWeight = hasDrivers ? Number(driverContributions!.soil) : 0;
+  const rawTempWeight = hasDrivers ? Number(driverContributions!.temperature) : 0;
   const weightSum = rawRainWeight + rawSoilWeight + rawTempWeight;
 
   const formattedDrivers = [
@@ -161,7 +160,11 @@ export const VegetationDriverCard: React.FC<VegetationDriverCardProps> = ({
         <h3 className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-600">
           {t('ভেজিটেশন হেলথ', 'VEGETATION HEALTH')}
         </h3>
-        <span className="text-[10px] font-medium text-slate-400">Sentinel-2</span>
+        <span className="text-[10px] font-medium text-slate-400">
+          {ndviData?.fresh
+            ? t('এনডিভিআই ক্যাশ (সাম্প্রতিক)', 'NDVI cache (recent)')
+            : t('এনডিভিআই ক্যাশ (আনুমানিক)', 'NDVI cache (estimate)')}
+        </span>
       </div>
 
       {ndviLoading ? (
@@ -199,7 +202,7 @@ export const VegetationDriverCard: React.FC<VegetationDriverCardProps> = ({
               />
             </svg>
             <div className="absolute inset-0 flex items-center justify-center text-xs font-extrabold text-slate-900">
-              {ndviValue.toFixed(2)}
+              {ndviValue === null ? '—' : ndviValue.toFixed(2)}
             </div>
           </div>
 
@@ -210,6 +213,11 @@ export const VegetationDriverCard: React.FC<VegetationDriverCardProps> = ({
                 {statusLabel}
               </span>
               <span className="text-[10px] font-medium text-slate-400">NDVI Index</span>
+              {ndviValue !== null && ndviData && !ndviData.fresh && (
+                <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700 text-[9px] font-bold">
+                  {t('আনুমানিক, লাইভ নয়', 'Estimate, not live')}
+                </span>
+              )}
             </div>
             <p className="text-[11px] text-slate-700 font-medium leading-snug mt-1">
               {statusDesc}
@@ -242,6 +250,10 @@ export const VegetationDriverCard: React.FC<VegetationDriverCardProps> = ({
             featureName={t('ড্রাইভার অ্যাট্রিবিউশন', 'Driver Attribution')}
             onRetry={fetchExplainability}
           />
+        ) : !hasDrivers ? (
+          <p className="text-[11px] text-slate-500">
+            {t('ড্রাইভার তথ্য এখন পাওয়া যাচ্ছে না।', 'Driver data is not available right now.')}
+          </p>
         ) : (
           <div className="space-y-3">
             {formattedDrivers.map((driver) => (

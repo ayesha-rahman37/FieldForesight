@@ -23,6 +23,8 @@ import { VegetationDriverCard } from '../features/forecast/VegetationDriverCard'
 import { SimulationScenariosCard } from '../features/forecast/SimulationScenariosCard';
 import { RegionalContextCard } from '../features/forecast/RegionalContextCard';
 import { AdvisoryRisksCard } from '../features/forecast/AdvisoryRisksCard';
+import { WeatherForecastCard } from '../features/forecast/WeatherForecastCard';
+import { TodaysActionsCard } from '../features/forecast/TodaysActionsCard';
 import { WarningCards } from '../features/advisory/WarningCards';
 import { LiveAgriNewsTicker } from '../features/forecast/LiveAgriNewsTicker';
 
@@ -113,6 +115,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [forecastStarted, setForecastStarted] = useState(Boolean(savedForecast?.prediction));
+  const [savedPlanId, setSavedPlanId] = useState<number | null>(null);
 
   useEffect(() => {
     setActiveSection(getTabFromURL());
@@ -317,8 +320,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed max-w-2xl">
                   {t(
-                    'বাম পাশের প্যানেল থেকে আপনার কাঙ্ক্ষিত কৃষি ফসল ও অঞ্চল (জেলা) নির্বাচন করুন। এরপর "RUN FORECAST & ADVISORY" বাটনে ক্লিক করলে উপগ্রহ চিত্র (Sentinel-2 NDVI), আবহাওয়া জলবায়ু সিমুলেশন এবং বিএআরসি ও ব্রি অনুমোদিত বাস্তবসম্মত কৃষি পরামর্শ সরাসরি লোড হবে।',
-                    'Select your target agricultural crop and district from the left panel. Then click "RUN FORECAST & ADVISORY" to generate live Sentinel-2 multispectral vegetation index, climate anomaly sensitivity, and BARC/BRRI-certified agronomic advisory.'
+                    'বাম পাশের প্যানেল থেকে আপনার কাঙ্ক্ষিত কৃষি ফসল ও অঞ্চল (জেলা) নির্বাচন করুন। এরপর "RUN FORECAST & ADVISORY" বাটনে ক্লিক করলে ফলন পূর্বাভাস, আবহাওয়ার তথ্য এবং ঝুঁকি সতর্কতা দেখতে পাবেন।',
+                    'Select your target agricultural crop and district from the left panel. Then click "RUN FORECAST & ADVISORY" to see the yield forecast, weather information, and risk alerts.'
                   )}
                 </p>
 
@@ -329,7 +332,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       <Satellite className="w-4 h-4 text-emerald-700" />
                     </div>
                     <h4 className="text-xs font-bold text-slate-900">
-                      {t('স্যাটেলাইট ক্যানোপি ইনডেক্স', 'Sentinel-2 Multispectral')}
+                      {t('ভেজিটেশন ইনডেক্স', 'Vegetation Index')}
                     </h4>
                     <p className="text-[11px] text-slate-500 mt-1 leading-normal">
                       {t('উপগ্রহ চিত্র ও এনডিভিআই সূচক দ্বারা ফসলের পাতার ঘনত্ব ও স্বাস্থ্য বিশ্লেষণ।', 'Normalized Difference Vegetation Index (NDVI) monitoring.')}
@@ -341,7 +344,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                       <BarChart3 className="w-4 h-4 text-emerald-700" />
                     </div>
                     <h4 className="text-xs font-bold text-slate-900">
-                      {t('১০ বছরের ফলন প্রক্ষেপণ', 'Calibrated Yield Model')}
+                      {t('ফলন প্রক্ষেপণ', 'Yield Forecast')}
                     </h4>
                     <p className="text-[11px] text-slate-500 mt-1 leading-normal">
                       {t('ঐতিহাসিক তথ্যভিত্তিক ফলনের অনুমান।', 'Yield estimates based on available historical data.')}
@@ -405,7 +408,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     return (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Active Forecast Summary & Reset Action Bar */}
-        <div className="lg:col-span-12 bg-white/95 backdrop-blur-xs border border-emerald-900/10 rounded-xl px-4 py-2.5 flex items-center justify-between gap-3 shadow-2xs">
+        <div className="order-8 lg:order-none lg:col-span-12 bg-white/95 backdrop-blur-xs border border-emerald-900/10 rounded-xl px-4 py-2.5 flex items-center justify-between gap-3 shadow-2xs">
           <div className="flex items-center gap-2.5 flex-wrap">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <span className="text-xs font-bold text-slate-800">
@@ -434,7 +437,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
 
         {/* LEFT COLUMN (lg:col-span-4): Parameters + Simulation Scenarios + Regional Validation Note */}
-        <div className="lg:col-span-4 space-y-4">
+        <div className="contents lg:col-span-4 lg:flex lg:flex-col lg:gap-4">
+          <div className="order-9 lg:order-none">
           <ErrorBoundary featureName={t('পূর্বাভাস প্যারামিটার', 'Forecast Parameters')}>
             <ParametersCard
               crops={crops}
@@ -446,10 +450,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               onRegionChange={(r) => setSelectedRegion(r)}
               onVarietyChange={(v) => setSelectedVariety(v)}
               onRunForecast={() => void runForecast()}
+              onPlanSaved={(plan) => setSavedPlanId(plan?.id ?? null)}
               loading={loading}
             />
           </ErrorBoundary>
+          </div>
 
+          <div className="order-10 lg:order-none">
           <ErrorBoundary featureName={t('জলবায়ু সিমুলেশন', 'Climate Simulation')}>
             <SimulationScenariosCard
               crop={selectedCrop}
@@ -475,14 +482,18 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               }}
             />
           </ErrorBoundary>
+          </div>
 
+          <div className="order-11 lg:order-none">
           <ErrorBoundary featureName={t('আঞ্চলিক প্রেক্ষাপট', 'Regional Validation')}>
             <RegionalContextCard region={selectedRegion} crop={selectedCrop} />
           </ErrorBoundary>
+          </div>
         </div>
 
-        {/* CENTER COLUMN (lg:col-span-5): Projected Yield + Risk Evaluation & Advisory */}
-        <div className="lg:col-span-5 space-y-4">
+        {/* CENTER COLUMN (lg:col-span-5): Projected Yield + Today's Actions + Risk Evaluation & Advisory */}
+        <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-4">
+          <div className="order-3 lg:order-none">
           <ErrorBoundary featureName={t('ফলন পূর্বাভাস', 'Projected Yield')}>
             <ProjectedYieldCard
               predictedYield={displayedYield}
@@ -490,9 +501,23 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               upperBound={displayedUpper}
               region={selectedRegion}
               baselineDelta={baselineDelta}
+              modelVersion={prediction?.model_version ?? null}
             />
           </ErrorBoundary>
+          </div>
 
+          <div className="order-1 lg:order-none">
+            <ErrorBoundary featureName={t('আজকের করণীয়', "Today's Actions")}>
+              <TodaysActionsCard
+                planId={savedPlanId}
+                crop={selectedCrop}
+                region={selectedRegion}
+                variety={selectedVariety}
+              />
+            </ErrorBoundary>
+          </div>
+
+          <div className="order-5 lg:order-none">
           <ErrorBoundary featureName={t('কৃষি ঝুঁকি ও পরামর্শ', 'Advisory & Risks')}>
             <AdvisoryRisksCard
               crop={selectedCrop}
@@ -506,22 +531,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               tempAdj={simTempAdj}
             />
           </ErrorBoundary>
+          </div>
         </div>
 
-        {/* RIGHT COLUMN (lg:col-span-3): Vegetation Health & Driver Attribution + Active Field Warnings */}
-        <div className="lg:col-span-3 space-y-4">
-          <ErrorBoundary featureName={t('স্যাটেলাইট ভেজিটেশন ইনডেক্স', 'Vegetation & Driver')}>
-            <VegetationDriverCard
-              region={selectedRegion}
-              crop={selectedCrop}
-              predictionId={predictionId}
-              rainfallAdj={simRainfallAdj}
-              tempAdj={simTempAdj}
-            />
-          </ErrorBoundary>
-
-          {/* Active Field Risk Warnings below Vegetation Health */}
-          <div id="field-warnings-section" className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
+        {/* RIGHT COLUMN (lg:col-span-3): Field Risks & Warnings + Next 7 Days Weather + Vegetation Health + Historical link */}
+        <div className="contents lg:col-span-3 lg:flex lg:flex-col lg:gap-4">
+          {/* Active Field Risk Warnings */}
+          <div id="field-warnings-section" className="order-2 lg:order-none bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
             <div className="flex items-center justify-between gap-2 mb-3.5">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 text-amber-600" />
@@ -540,8 +556,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </ErrorBoundary>
           </div>
 
+          <div className="order-6 lg:order-none">
+            <ErrorBoundary featureName={t('স্যাটেলাইট ভেজিটেশন ইনডেক্স', 'Vegetation & Driver')}>
+              <VegetationDriverCard
+                region={selectedRegion}
+                crop={selectedCrop}
+                predictionId={predictionId}
+                rainfallAdj={simRainfallAdj}
+                tempAdj={simTempAdj}
+              />
+            </ErrorBoundary>
+          </div>
+
           {/* One-Line Community Benchmark Summary with Link to Yield Insights */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex items-center justify-between gap-3 text-xs">
+          <div className="order-7 lg:order-none bg-white border border-slate-200/90 rounded-2xl p-4 shadow-xs flex items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2.5 text-slate-700 min-w-0">
               <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
               <span className="truncate">
@@ -560,6 +588,15 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </Link>
           </div>
         </div>
+
+        {/* Next 7 Days Weather — full width below the columns so rows stay clear */}
+        {selectedRegion && forecastStarted && prediction && (
+          <div className="order-4 lg:order-none lg:col-span-12">
+            <ErrorBoundary featureName={t('আগামী ৭ দিনের আবহাওয়া', 'Next 7 Days Weather')}>
+              <WeatherForecastCard region={selectedRegion} days={7} />
+            </ErrorBoundary>
+          </div>
+        )}
       </div>
     );
   };

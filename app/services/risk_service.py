@@ -1,3 +1,5 @@
+import os
+from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 from sqlalchemy.orm import Session
 from app.data.district_coordinates import normalize_region_name
@@ -13,6 +15,51 @@ DROUGHT_PRONE_REGIONS = ["Rajshahi", "Rangpur", "Dinajpur", "Bogura", "Naogaon",
 HAOR_FLOOD_REGIONS = ["Sylhet", "Sunamganj", "Netrokona", "Kishoreganj", "Habiganj", "Moulvibazar"]
 
 
+_BN_DIGIT_TRANS = str.maketrans("0123456789", "০১২৩৪৫৬৭৮৯")
+
+
+def _bn_number(value: float) -> str:
+    """Format a number with 2 decimals using Bangla digits."""
+    return f"{value:.2f}".translate(_BN_DIGIT_TRANS)
+
+
+def _default_pest_alert_enabled() -> bool:
+    """Config flag for the unconditional default pest alert (block 7).
+
+    Default OFF: that alert claimed a weather cause with no weather or
+    crop condition behind it. Set RISK_ENABLE_DEFAULT_PEST_ALERT=true
+    to re-enable the legacy behaviour.
+    """
+    return os.environ.get("RISK_ENABLE_DEFAULT_PEST_ALERT", "false").strip().lower() in (
+        "1", "true", "yes", "on",
+    )
+
+
+def _ndvi_max_age_days() -> int:
+    """Max age (days) of an NDVI cache row to count as fresh/live.
+
+    Configurable via NDVI_MAX_AGE_DAYS (default 7). Older rows are
+    treated as unavailable here; the NDVI API labels them estimate.
+    """
+    try:
+        return int(os.environ.get("NDVI_MAX_AGE_DAYS", "7"))
+    except ValueError:
+        return 7
+
+
+def _ndvi_min_days_since_sowing() -> int:
+    """Minimum days since sowing before district NDVI may influence risk.
+
+    Configurable via NDVI_MIN_DAYS_SINCE_SOWING (default 30): before the
+    canopy closes, district NDVI does not describe the farmer's young
+    crop, so it must not enter the risk score or advisory wording.
+    """
+    try:
+        return int(os.environ.get("NDVI_MIN_DAYS_SINCE_SOWING", "30"))
+    except ValueError:
+        return 30
+
+
 def calculate_risk_and_alerts(
     crop: str,
     region: str,
@@ -24,6 +71,7 @@ def calculate_risk_and_alerts(
     db: Optional[Session] = None,
     rainfall_adjustment_percent: float = 0.0,
     temperature_adjustment_percent: float = 0.0,
+    days_since_sowing: Optional[int] = None,
 ) -> Dict[str, Any]:
     """
     Evaluates agricultural risk and threshold detection based on:
@@ -64,9 +112,9 @@ def calculate_risk_and_alerts(
             "title": f"চরম ফলন ঘাটতি ঝুঁকি ({crop})",
             "title_bn": f"চরম ফলন ঘাটতি ঝুঁকি ({crop})",
             "title_en": f"Critical Yield Deficit Risk ({crop})",
-            "description": f"{region} অঞ্চলে {crop} ফসলের সম্ভাব্য ফলন স্বাভাবিকের চেয়ে অনেক কম। দ্রুত মাটি পরীক্ষা ও নিবিড় পরিচর্যা প্রয়োজন।",
-            "description_bn": f"{region} অঞ্চলে {crop} ফসলের সম্ভাব্য ফলন স্বাভাবিকের চেয়ে অনেক কম। দ্রুত মাটি পরীক্ষা ও নিবিড় পরিচর্যা প্রয়োজন।",
-            "description_en": f"Forecast yield in {region} falls critically below agronomic normal ({predicted_yield:.2f} ton/ha).",
+            "description": f"{region} অঞ্চলে {crop} ফসলের পূর্বাভাসকৃত ফলন {_bn_number(predicted_yield)} টন/হেক্টর, যা সতর্কতা সীমা {_bn_number(high_thresh)} টন/হেক্টরের নিচে। দ্রুত মাটি পরীক্ষা ও নিবিড় পরিচর্যা প্রয়োজন।",
+            "description_bn": f"{region} অঞ্চলে {crop} ফসলের পূর্বাভাসকৃত ফলন {_bn_number(predicted_yield)} টন/হেক্টর, যা সতর্কতা সীমা {_bn_number(high_thresh)} টন/হেক্টরের নিচে। দ্রুত মাটি পরীক্ষা ও নিবিড় পরিচর্যা প্রয়োজন।",
+            "description_en": f"Forecast yield in {region} is {predicted_yield:.2f} t/ha, below the alert limit {high_thresh:.2f} t/ha.",
             "action_bn": "অবিলম্বে উপ-সহকারী কৃষি কর্মকর্তার পরামর্শে বিশেষ পুষ্টি ও সেচ ব্যবস্থাপনা গ্রহণ করুন।",
             "action_en": "Consult local sub-assistant agriculture officer immediately for emergency remediation.",
         })
@@ -80,9 +128,9 @@ def calculate_risk_and_alerts(
             "title": "মাঝারি ফলন সতর্কতা",
             "title_bn": "মাঝারি ফলন সতর্কতা",
             "title_en": "Moderate Yield Alert",
-            "description": "কাঙ্ক্ষিত ফলন অর্জনে পরিমিত সার ও সময়মতো আগাছা পরিষ্কার করা আবশ্যক।",
-            "description_bn": "কাঙ্ক্ষিত ফলন অর্জনে পরিমিত সার ও সময়মতো আগাছা পরিষ্কার করা আবশ্যক।",
-            "description_en": "Forecast yield indicates moderate shortfall. Timely weeding and top-dressing required.",
+            "description": f"{region} অঞ্চলে পূর্বাভাসকৃত ফলন {_bn_number(predicted_yield)} টন/হেক্টর, সতর্কতা সীমা {_bn_number(med_thresh)} টন/হেক্টরের নিচে। কাঙ্ক্ষিত ফলন অর্জনে পরিমিত সার ও সময়মতো আগাছা পরিষ্কার করা আবশ্যক।",
+            "description_bn": f"{region} অঞ্চলে পূর্বাভাসকৃত ফলন {_bn_number(predicted_yield)} টন/হেক্টর, সতর্কতা সীমা {_bn_number(med_thresh)} টন/হেক্টরের নিচে। কাঙ্ক্ষিত ফলন অর্জনে পরিমিত সার ও সময়মতো আগাছা পরিষ্কার করা আবশ্যক।",
+            "description_en": f"Forecast yield in {region} is {predicted_yield:.2f} t/ha, below the alert limit {med_thresh:.2f} t/ha. Timely weeding and top-dressing required.",
             "action_bn": "শতক প্রতি অতিরিক্ত ২৫০ গ্রাম পটাশ ও ইউরিয়া প্রয়োগ নিশ্চিত করুন।",
             "action_en": "Ensure balanced top-dressing of nitrogen and potash per decimal.",
         })
@@ -164,27 +212,19 @@ def calculate_risk_and_alerts(
             "action_en": "Adopt Alternate Wetting and Drying (AWD) irrigation technology.",
         })
 
-    # Flash flood / Haor alert
-    is_haor = any(r.lower() in region.lower() for r in HAOR_FLOOD_REGIONS)
-    if is_haor and crop.lower() == "rice":
-        alerts.append({
-            "id": "alert-haor-early-flood",
-            "category": "climate",
-            "level": "medium",
-            "title": "হাওর অঞ্চলে আগাম পাহাড়ি ঢলের সতর্কতা",
-            "title_bn": "হাওর অঞ্চলে আগাম পাহাড়ি ঢলের সতর্কতা",
-            "title_en": "Early Haor Flash-Flood Caution",
-            "description": f"{region} অঞ্চলে বৈশাখ মাসে আগাম পাহাড়ি ঢলের ঝুঁকি থাকে। স্বল্পমেয়াদী জাত আবাদ করে আগাম কর্তন জরুরি।",
-            "description_bn": f"{region} অঞ্চলে বৈশাখ মাসে আগাম পাহাড়ি ঢলের ঝুঁকি থাকে। স্বল্পমেয়াদী জাত আবাদ করে আগাম কর্তন জরুরি।",
-            "description_en": "Haor belt vulnerable to flash floods from upstream. Timely harvesting is critical.",
-            "action_bn": "ধানের ৮০% সোনালী রং ধারণ করলেই দ্রুত কেটে নিরাপদ স্থানে সংরক্ষণ করুন।",
-            "action_en": "Harvest when 80% of grains reach golden maturity to preempt flood inundation.",
-        })
+    # Flash flood / Haor alert removed — replaced by dynamic Haor alert
+    # from app/services/haor_alert_service.py, integrated via /api/risk/alerts.
 
-    # 4. Satellite NDVI Health check
+    # 4. Satellite NDVI Health check.
+    # District NDVI is excluded entirely (score + alert + wording) when
+    # the plan is younger than the configurable minimum days since sowing.
+    ndvi_min_days = _ndvi_min_days_since_sowing()
+    ndvi_excluded = days_since_sowing is not None and days_since_sowing < ndvi_min_days
     ndvi_val = None
+    ndvi_computed_at = None
+    ndvi_stale = False
     veg_status = "স্বাভাবিক"
-    if db:
+    if db and not ndvi_excluded:
         try:
             canonical_region = normalize_region_name(region)
             ndvi_entry = (
@@ -197,8 +237,20 @@ def calculate_risk_and_alerts(
                 .first()
             )
             if ndvi_entry and ndvi_entry.ndvi_value is not None:
-                ndvi_val = ndvi_entry.ndvi_value
-                veg_status = ndvi_entry.vegetation_status or "স্বাভাবিক"
+                ndvi_computed_at = getattr(ndvi_entry, "computed_at", None)
+                # Freshness gate: cache rows older than the configurable
+                # window are treated as unavailable (estimate, not live).
+                max_age_days = _ndvi_max_age_days()
+                if ndvi_computed_at is not None:
+                    age_days = (datetime.now(timezone.utc).replace(tzinfo=None) - ndvi_computed_at).days
+                    if age_days > max_age_days:
+                        ndvi_stale = True
+                    else:
+                        ndvi_val = ndvi_entry.ndvi_value
+                        veg_status = ndvi_entry.vegetation_status or "স্বাভাবিক"
+                else:
+                    ndvi_val = ndvi_entry.ndvi_value
+                    veg_status = ndvi_entry.vegetation_status or "স্বাভাবিক"
         except Exception as e:
             print(f"Warning: NDVI lookup error in risk_service: {e}")
 
@@ -307,8 +359,11 @@ def calculate_risk_and_alerts(
         except Exception as e:
             print(f"Warning: AgriAlert lookup error in risk_service: {e}")
 
-    # 7. Crop-specific default pest alert if none generated yet
-    if not any(a["category"] == "pest" for a in alerts):
+    # 7. Crop-specific default pest alert if none generated yet.
+    # OFF by default (RISK_ENABLE_DEFAULT_PEST_ALERT): this block adds an
+    # alert with no weather/crop condition while its text claims a weather
+    # cause. Kept in place behind the flag for possible future use.
+    if _default_pest_alert_enabled() and not any(a["category"] == "pest" for a in alerts):
         pest_title_map = {
             "Rice": ("মাজরা পোকা ও নেক ব্লাস্ট পর্যবেক্ষণ", "Stem Borer & Neck Blast Vigilance"),
             "Wheat": ("গম ব্লাস্ট ও মরিচা রোগ সতর্কতা", "Wheat Blast & Rust Vigilance"),
@@ -341,6 +396,64 @@ def calculate_risk_and_alerts(
     else:
         risk_level = "low"
 
+    # Honesty-gate fields (source_doc + live trigger_inputs per alert).
+    _threshold_source = (
+        f"risk_thresholds:{crop}:predicted_yield_min "
+        "(seed app/scripts/seed_samir_data.py; no agronomic document recorded)"
+    )
+    for _alert in alerts:
+        _aid = _alert.get("id", "")
+        if _aid == "alert-yield-critical":
+            _alert["source_doc"] = _threshold_source
+            _alert["trigger_inputs"] = {
+                "predicted_yield": predicted_yield, "alert_limit": high_thresh,
+                "crop": crop, "region": region,
+            }
+        elif _aid == "alert-yield-moderate":
+            _alert["source_doc"] = _threshold_source
+            _alert["trigger_inputs"] = {
+                "predicted_yield": predicted_yield, "alert_limit": med_thresh,
+                "crop": crop, "region": region,
+            }
+        elif _aid == "alert-uncertainty-spread":
+            _alert["source_doc"] = "prediction bounds (app/services/prediction_service.py get_prediction)"
+            _alert["trigger_inputs"] = {
+                "predicted_yield": predicted_yield,
+                "lower_bound": lower_bound, "upper_bound": upper_bound,
+            }
+        elif _aid == "alert-salinity-vulnerability":
+            _alert["source_doc"] = "app/services/risk_service.py SALINE_BELT_REGIONS (no agronomic document recorded)"
+            _alert["trigger_inputs"] = {
+                "region": region, "variety_code": variety_code,
+                "stress_tolerance": stress_tolerance,
+            }
+        elif _aid == "alert-drought-irrigation":
+            _alert["source_doc"] = "app/services/risk_service.py DROUGHT_PRONE_REGIONS (no agronomic document recorded)"
+            _alert["trigger_inputs"] = {
+                "region": region, "variety_code": variety_code,
+                "stress_tolerance": stress_tolerance,
+            }
+        elif _aid == "alert-ndvi-stunted":
+            _alert["source_doc"] = "NDVICache row (seeded app/scripts/load_data.py PRECOMPUTED_NDVI_DATA)"
+            _alert["trigger_inputs"] = {
+                "ndvi_value": ndvi_val,
+                "ndvi_computed_at": ndvi_computed_at.isoformat() if ndvi_computed_at else None,
+                "region": region,
+            }
+        elif _aid.startswith("alert-sim-"):
+            _alert["source_doc"] = "user simulation sliders (scenario request)"
+            _alert["trigger_inputs"] = {
+                "rainfall_adjustment_percent": rainfall_adjustment_percent,
+                "temperature_adjustment_percent": temperature_adjustment_percent,
+            }
+        elif _aid.startswith("alert-crawled-"):
+            _alert["source_doc"] = _alert.get("action_en", "").replace("View source article: ", "") or "AgriAlert DB row"
+            _alert["trigger_inputs"] = {"alert_id": _aid, "region": region}
+        elif _aid == "alert-general-pest":
+            _alert["source_doc"] = ""
+            _alert["trigger_inputs"] = {}
+        _alert.setdefault("verified", False)
+
     return {
         "risk_level": risk_level,
         "risk_score": risk_score,
@@ -349,5 +462,10 @@ def calculate_risk_and_alerts(
         "ndvi_context": {
             "value": ndvi_val,
             "status": veg_status,
+            "excluded_below_min_days": ndvi_excluded,
+            "min_days_since_sowing": ndvi_min_days,
+            "stale": ndvi_stale,
+            "computed_at": ndvi_computed_at.isoformat() if ndvi_computed_at else None,
+            "max_age_days": _ndvi_max_age_days(),
         },
     }

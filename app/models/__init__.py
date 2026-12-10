@@ -2,6 +2,7 @@ from app.models.advisory_history import AdvisoryHistory
 from app.models.agri_alert import AgriAlert
 from app.models.chat_message import ChatMessage
 from app.models.crop import Crop
+from app.models.crop_plan import CropPlan
 from app.models.crop_variety import CropVariety
 from app.models.explainability_cache import ExplainabilityCache
 from app.models.forecast_cache import ForecastCache
@@ -21,7 +22,9 @@ from app.models.user_preference import UserPreference
 __all__ = [
     "AdvisoryHistory",
     "AgriAlert",
+    "ChatMessage",
     "Crop",
+    "CropPlan",
     "CropVariety",
     "ExplainabilityCache",
     "ForecastCache",

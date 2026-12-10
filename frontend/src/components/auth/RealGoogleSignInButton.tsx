@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { translateAuthError } from '../../utils/emailValidator';
+import { formatApiDetail } from '../../api/apiError';
 
 interface RealGoogleSignInButtonProps {
   onError?: (errMessage: string) => void;
@@ -49,7 +50,7 @@ export const RealGoogleSignInButton: React.FC<RealGoogleSignInButtonProps> = ({ 
       const redirect = params.get('redirect') || '/dashboard';
       navFn(redirect);
     } catch (err: any) {
-      const detail = err?.response?.data?.detail;
+      const detail = formatApiDetail(err?.response?.data?.detail);
       const translated = translateAuthError(detail, lang as 'bn' | 'en');
       errFn?.(translated || (lang === 'bn' ? 'লগইন ব্যর্থ হয়েছে।' : 'Login failed.'));
     } finally {

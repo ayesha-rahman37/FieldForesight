@@ -5,7 +5,6 @@ import {
   ClipboardCheck,
   Volume2,
   VolumeX,
-  Check,
   AlertCircle,
 } from 'lucide-react';
 import api from '../../api/client';
@@ -39,6 +38,11 @@ interface AdvisoryResponse {
   warning_alerts?: RiskAlertItem[];
   llm_provider: string;
   llm_model?: string;
+  source?: 'llm' | 'rule_engine' | string;
+  provider?: string;
+  model?: string;
+  is_fallback?: boolean;
+  verified?: boolean;
 }
 
 export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
@@ -139,10 +143,23 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
   };
 
   const riskLevel = advisory?.risk_level || 'medium';
-  const riskScore = advisory?.risk_score !== undefined ? Math.round(advisory.risk_score) : 45;
   const warningCount = advisory?.warning_alerts?.length ?? 1;
   const actionItems = advisory?.action_items ?? [];
   const doneCount = Object.values(completedItems).filter(Boolean).length;
+
+  // Real provenance of the advisory text (falls back to legacy fields for old
+  // cached responses).
+  const advisorySource =
+    advisory?.source ??
+    (advisory?.llm_provider === 'groq' || advisory?.llm_provider === 'gemini' ? 'llm' : 'rule_engine');
+  const advisoryProvider = advisory?.provider ?? advisory?.llm_provider ?? 'rule_engine';
+  const isAiAdvisory = advisorySource === 'llm';
+  const advisoryBadge = isAiAdvisory
+    ? `AI (${advisoryProvider})`
+    : advisory?.verified
+    ? 'BARC Expert Rule'
+    : 'Rule-based advice';
+  const isFallback = advisory?.is_fallback ?? !isAiAdvisory;
 
   const riskBadgeStyle =
     riskLevel === 'high'
@@ -161,7 +178,7 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
   const precautionText =
     advisory?.precaution_alert ||
     advisory?.warning_alerts?.[0]?.action_bn ||
-    'আগামী ৭২ ঘণ্টার মধ্যে হালকা সেচ দিলে ফলনের গুণগত মান বৃদ্ধি পাবে।';
+    t('এই মুহূর্তে কোনো বিশেষ পরামর্শ নেই', 'No specific advice at the moment');
 
   return (
     <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
@@ -179,7 +196,7 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
           className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${riskBadgeStyle}`}
         >
           <span className={`w-1.5 h-1.5 rounded-full ${riskDotColor}`} />
-          {riskLevel.toUpperCase()} RISK {riskScore}%
+          {riskLevel.toUpperCase()} RISK
         </span>
 
         <a
@@ -205,6 +222,14 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
         />
       ) : (
         <>
+          {isFallback && (
+            <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">
+              {t(
+                'AI সেবা এখন বন্ধ, সাধারণ নিয়মভিত্তিক পরামর্শ দেখানো হচ্ছে।',
+                'AI service is currently unavailable; showing rule-based advice.'
+              )}
+            </div>
+          )}
           {/* Green Tinted Agricultural Advisory Box */}
           <div className="bg-emerald-50/55 border border-emerald-200/90 rounded-xl p-4">
             <div className="flex items-start gap-3">
@@ -217,7 +242,7 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
                     {t('কৃষি পরামর্শ ও করণীয়', 'Agricultural Advisory & Actions')}
                   </h4>
                   <span className="px-2 py-0.5 rounded bg-emerald-100 border border-emerald-300/80 text-emerald-900 text-[10px] font-bold">
-                    {advisory.llm_provider === 'groq' ? 'Groq Llama 3.3' : 'BARC Expert Rule'}
+                    {advisoryBadge}
                   </span>
                 </div>
                 <p className="text-xs text-slate-700 leading-relaxed mt-1.5 font-medium">
@@ -244,10 +269,6 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
                 <span>{speaking ? t('থামান (Stop)', 'Stop (থামান)') : 'Listen (শুনুন)'}</span>
               </button>
 
-              <span className="text-[11px] text-emerald-800/80 font-medium inline-flex items-center gap-1">
-                <Check className="w-3.5 h-3.5 text-emerald-600" />
-                {t('মডেল রেজাল্ট ভিত্তিক ক্যালিব্রেটেড', 'Calibrated on prediction output')}
-              </span>
             </div>
           </div>
 

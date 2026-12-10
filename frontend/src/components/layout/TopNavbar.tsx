@@ -36,7 +36,7 @@ export const TopNavbar: React.FC = () => {
     setMobileMenuOpen(false);
   }, [location.pathname, location.search]);
 
-  // Live clock for Sentinel-2 status badge
+  // Live clock for the status badge
   useEffect(() => {
     const updateTime = () => setLiveTime(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }));
     updateTime();

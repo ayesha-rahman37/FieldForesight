@@ -1,4 +1,5 @@
 import api from './client';
+import { formatApiDetail } from './apiError';
 import type { ScenarioRequest, ScenarioResponse } from '../features/scenario-planner/types';
 
 export const runScenario = async (
@@ -40,7 +41,7 @@ export const streamScenario = async (
 
   if (!res.ok) {
     const errorBody = await res.json().catch(() => null);
-    const error: any = new Error(errorBody?.detail || `HTTP Error ${res.status}`);
+    const error: any = new Error(formatApiDetail(errorBody?.detail) || `HTTP Error ${res.status}`);
     error.status = res.status;
     error.response = { status: res.status, data: errorBody };
     throw error;

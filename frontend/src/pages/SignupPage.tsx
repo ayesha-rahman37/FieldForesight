@@ -6,6 +6,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { registerUser } from '../api/auth';
 import { RealGoogleSignInButton } from '../components/auth/RealGoogleSignInButton';
 import { validateEmail, translateAuthError } from '../utils/emailValidator';
+import { getApiErrorMessage } from '../api/apiError';
 
 export const SignupPage: React.FC = () => {
   const { login } = useAuth();
@@ -53,8 +54,7 @@ export const SignupPage: React.FC = () => {
       await login(res.access_token);
       navigate('/dashboard');
     } catch (err: any) {
-      const detail = err?.response?.data?.detail;
-      setError(detail ? String(detail) : t('নিবন্ধন ব্যর্থ হয়েছে। আবার চেষ্টা করুন।', 'Registration failed. Please try again.'));
+      setError(getApiErrorMessage(err, t('নিবন্ধন ব্যর্থ হয়েছে। আবার চেষ্টা করুন।', 'Registration failed. Please try again.')));
     } finally {
       setLoading(false);
     }
