@@ -125,6 +125,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     savedForecast?.season || defaultSeasonFor(initialCrop || savedForecast?.crop || '')
   );
   const [selectedVariety, setSelectedVariety] = useState<string>(savedForecast?.variety || 'HYV');
+  const [selectedCroppingType, setSelectedCroppingType] = useState<string>('single');
 
   const [prediction, setPrediction] = useState<PredictionData | null>(savedForecast?.prediction || null);
   const [scenarioResult, setScenarioResult] = useState<ScenarioResponse | null>(savedForecast?.scenarioResult || null);
@@ -170,7 +171,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           region,
           season,
           variety,
-          cropping_type: 'single',
+          cropping_type: selectedCroppingType,
         });
         setPrediction(res.data);
         setPredictionId(res.data.prediction_id ?? null);
@@ -194,7 +195,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         setLoading(false);
       }
     },
-    [selectedCrop, selectedRegion, selectedSeason, selectedVariety]
+    [selectedCrop, selectedRegion, selectedSeason, selectedCroppingType, selectedVariety]
   );
 
   useEffect(() => {
@@ -332,10 +333,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 selectedCrop={selectedCrop}
                 selectedRegion={selectedRegion}
                 selectedSeason={selectedSeason}
+                selectedCroppingType={selectedCroppingType}
                 selectedVariety={selectedVariety}
                 onCropChange={handleCropChange}
                 onRegionChange={(r) => setSelectedRegion(r)}
                 onSeasonChange={(s) => setSelectedSeason(s)}
+              onCroppingTypeChange={(c) => setSelectedCroppingType(c)}
                 onVarietyChange={(v) => setSelectedVariety(v)}
                 onRunForecast={() => void runForecast()}
                 loading={loading}
@@ -486,10 +489,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               selectedCrop={selectedCrop}
               selectedRegion={selectedRegion}
               selectedSeason={selectedSeason}
+              selectedCroppingType={selectedCroppingType}
               selectedVariety={selectedVariety}
               onCropChange={handleCropChange}
               onRegionChange={(r) => setSelectedRegion(r)}
               onSeasonChange={(s) => setSelectedSeason(s)}
+              onCroppingTypeChange={(c) => setSelectedCroppingType(c)}
               onVarietyChange={(v) => setSelectedVariety(v)}
               onRunForecast={() => void runForecast()}
               onPlanSaved={(plan) => setSavedPlanId(plan?.id ?? null)}
@@ -504,6 +509,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               crop={selectedCrop}
               region={selectedRegion}
               season={selectedSeason}
+              cropping_type={selectedCroppingType}
               variety={selectedVariety}
               baseYield={baseYield}
               onScenarioChange={(res, rf, temp) => {

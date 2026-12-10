@@ -59,7 +59,7 @@ export const YieldInsightsPage: React.FC = () => {
   const [selectedPredIds, setSelectedPredIds] = useState<number[]>([]);
 
   // Active Prediction Value for Community Comparison
-  const [activePredYield, setActivePredYield] = useState<number>(3.25);
+  const [activePredYield, setActivePredYield] = useState<number | null>(null);
 
   // Load Crops and Regions
   useEffect(() => {

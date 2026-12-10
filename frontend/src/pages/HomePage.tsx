@@ -420,7 +420,7 @@ export const HomePage: React.FC = () => {
                   {t('পূর্বাভাস পান', 'Get Prediction')}
                 </h3>
                 <p className="text-base text-slate-600 leading-relaxed font-normal mb-6">
-                  {t('এআই মুহূর্তের মধ্যে আপনার ফলনের একটি বৈজ্ঞানিক হিসাব তৈরি করবে।', 'AI instantly generates a scientific estimate of your harvest. FastAPI & XGBoost ML synthesize satellite radar data and soil telemetry in seconds.')}
+                  {t('মৌসুমভিত্তিক Prophet মডেল আপনার ফলনের হিসাব তৈরি করবে।', 'Seasonal Prophet models (per crop, district and season) generate your yield estimate.') }
                 </p>
               </div>
 
@@ -453,14 +453,14 @@ export const HomePage: React.FC = () => {
                   {t('বুঝুন ও কাজ করুন', 'Understand & Act')}
                 </h3>
                 <p className="text-base text-slate-600 leading-relaxed font-normal mb-6">
-                  {t('উপদেশ ও সতর্কবার্তা মেনে পরবর্তী পদক্ষেপ গ্রহণ করুন।', 'Receive clear localized advisories, nutrient adjustment warnings, and SMS alerts to proactively safeguard your yield and maximize revenues.')}
+                  {t('উপদেশ ও সতর্কবার্তা মেনে পরবর্তী পদক্ষেপ গ্রহণ করুন।', 'Receive clear localized advisories and nutrient adjustment warnings in the app to safeguard your yield.') }
                 </p>
               </div>
 
               <div className="bg-white rounded-xl p-4 border border-stone-200 shadow-inner space-y-2.5">
                 <div className="flex items-center justify-between text-xs font-semibold text-slate-700 pb-2 border-b border-stone-100">
                   <span>Advisory Action Plan</span>
-                  <span className="text-emerald-700 font-semibold">SMS Ready</span>
+                  <span className="text-emerald-700 font-semibold">In-app Advisory</span>
                 </div>
                 <div className="bg-emerald-50/80 border border-emerald-200/60 rounded-lg p-2.5 text-xs text-slate-900 space-y-1">
                   <div className="font-bold flex items-center gap-1.5 text-emerald-800">
@@ -469,7 +469,7 @@ export const HomePage: React.FC = () => {
                   </div>
                   <p className="text-[12px] text-slate-700">Apply Urea + MOP within next 5 days prior to predicted dry spell.</p>
                 </div>
-                <div className="text-[11px] text-slate-500 text-center">Bangla SMS pushed to farmer handset</div>
+                <div className="text-[11px] text-slate-500 text-center">Bangla advisory shown in the app</div>
               </div>
             </div>
           </div>
@@ -573,7 +573,7 @@ export const HomePage: React.FC = () => {
           <div className="text-center lg:text-left text-slate-600 flex items-center gap-2 flex-wrap">
             <span>FieldForesight Platform © {new Date().getFullYear()}. All agricultural models calibrated for Bangladesh agro-ecological zones.</span>
             <span className="inline-flex items-center text-[10px] font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-              AI YIELD V2.4
+              SEASONAL PROPHET MODEL
             </span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-6 text-sm">

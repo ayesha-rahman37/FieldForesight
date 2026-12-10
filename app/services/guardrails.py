@@ -13,6 +13,9 @@ This module implements layered defenses against prompt injection:
 import re
 import json
 import logging
+import contextvars
+import threading
+import uuid
 from typing import Any, Dict, List, Optional, Tuple
 from dataclasses import dataclass, field
 from enum import Enum
@@ -315,10 +318,14 @@ def validate_tool_arguments(tool_name: str, args: Dict[str, Any]) -> Dict[str, A
 
 @dataclass
 class ToolCallTracker:
+    # Per-user/per-turn isolation key (user_id + turn_id); never shared.
+    owner_key: str = "anonymous"
     calls_this_turn: List[Tuple[str, Dict[str, Any]]] = field(default_factory=list)
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
     def record_call(self, tool_name: str, args: Dict[str, Any]) -> None:
-        self.calls_this_turn.append((tool_name, args))
+        with self._lock:
+            self.calls_this_turn.append((tool_name, args))
 
     def check_caps(self, tool_name: str, args: Optional[Dict[str, Any]] = None) -> Optional[str]:
         """Check if tool call would exceed caps. Returns error message if capped."""
@@ -342,13 +349,39 @@ class ToolCallTracker:
         return None
 
     def reset_turn(self) -> None:
-        self.calls_this_turn.clear()
+        with self._lock:
+            self.calls_this_turn.clear()
 
-# Global tracker (per conversation turn)
-_tool_call_tracker = ToolCallTracker()
+# Per-turn tracker held in a ContextVar: each chat turn (user +
+# conversation) binds its own tracker, so concurrent users never share
+# or reset each other's caps. ContextVars propagate into the asyncio
+# tasks/threads spawned within the turn.
+_tracker_var: "contextvars.ContextVar[Optional[ToolCallTracker]]" = (
+    contextvars.ContextVar("tool_call_tracker", default=None)
+)
+
 
 def get_tool_call_tracker() -> ToolCallTracker:
-    return _tool_call_tracker
+    tracker = _tracker_var.get()
+    if tracker is None:
+        tracker = ToolCallTracker()
+        _tracker_var.set(tracker)
+    return tracker
+
+
+def bind_tool_tracker(user_id: Any = None, turn_id: Optional[str] = None):
+    """Start an isolated tracker for one user turn. Returns a reset token."""
+    key = f"user={user_id if user_id is not None else 'anonymous'}:turn={turn_id or uuid.uuid4().hex}"
+    tracker = ToolCallTracker(owner_key=key)
+    return _tracker_var.set(tracker)
+
+
+def release_tool_tracker(token) -> None:
+    """End the turn: drop this context's tracker (cleanup)."""
+    try:
+        _tracker_var.reset(token)
+    except Exception:
+        _tracker_var.set(None)
 
 # ============================================================
 # SANITIZED ERRORS
@@ -554,6 +587,87 @@ DOSAGE_PATTERN = re.compile(
     re.IGNORECASE
 )
 
+_SPELLED_NUMBERS = {
+    "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4",
+    "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9",
+    "ten": "10", "eleven": "11", "twelve": "12", "fifteen": "15",
+    "twenty": "20", "half": "0.5", "quarter": "0.25", "a": "1", "an": "1",
+}
+_BANGLA_NUMBERS = {
+    "শূন্য": "0", "এক": "1", "দুই": "2", "তিন": "3", "চার": "4",
+    "পাঁচ": "5", "ছয়": "6", "সাত": "7", "আট": "8", "নয়": "9",
+    "দশ": "10", "আধা": "0.5",
+}
+_BN_DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
+_UNIT_CANONICAL = {
+    "kg": "kg", "kilogram": "kg", "kilograms": "kg", "কেজি": "kg",
+    "g": "g", "gram": "g", "grams": "g", "গ্রাম": "g",
+    "mg": "mg", "milligram": "mg", "milligrams": "mg",
+    "ml": "ml", "millilitre": "ml", "milliliter": "ml",
+    "millilitres": "ml", "milliliters": "ml", "মিলি": "ml",
+    "l": "l", "lt": "l", "liter": "l", "litre": "l", "liters": "l",
+    "litres": "l", "লিটার": "l",
+    "spoon": "spoon", "spoons": "spoon", "teaspoon": "spoon",
+    "tablespoon": "spoon", "চামচ": "spoon",
+    "tablet": "tablet", "tablets": "tablet", "ট্যাবলেট": "tablet",
+    "ppm": "ppm", "ppb": "ppb", "%": "%", "শতাংশ": "%",
+}
+_NUMBER_TOKEN = (
+    r"(?:\d+(?:\.\d+)?|\d+/\d+|½|¼|"
+    r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"fifteen|twenty|half|quarter|an|a|"
+    r"শূন্য|এক|দুই|তিন|চার|পাঁচ|ছয়|সাত|আট|নয়|দশ|আধা|[০-৯]+(?:[\.।][০-৯]+)?)"
+)
+_UNIT_TOKEN = (
+    r"(?:kilograms?|milligrams?|millilitres?|milliliters?|litres?|liters?|"
+    r"spoons?|teaspoons?|tablespoons?|tablets?|grams?|"
+    r"kg|mg|ml|lt|ppm|ppb|g|l|%|"
+    r"কেজি|গ্রাম|মিলি|লিটার|চামচ|ট্যাবলেট|শতাংশ)"
+)
+# Extended dose pattern: digit / spelled-out / Bangla doses with real units.
+EXTENDED_DOSAGE_PATTERN = re.compile(
+    r"\b(?P<num>" + _NUMBER_TOKEN + r")\s*(?P<unit>" + _UNIT_TOKEN + r")" +
+    r"(?:\s*(?:per|/)\s*(?:ha|hectare|acre|bigha|liter|litre|l|ml|জমিতে|হেক্টরে))?",
+    re.IGNORECASE,
+)
+
+def _normalize_number_token(token: str) -> str:
+    t = token.strip().lower().translate(_BN_DIGITS).replace("।", ".")
+    if t in _SPELLED_NUMBERS:
+        return _SPELLED_NUMBERS[t]
+    if t in _BANGLA_NUMBERS:
+        return _BANGLA_NUMBERS[t]
+    if "/" in t and t.replace("/", "").replace(".", "").isdigit():
+        num, den = t.split("/", 1)
+        try:
+            return str(float(num) / float(den))
+        except (ValueError, ZeroDivisionError):
+            return t
+    t = t.replace("½", "0.5").replace("¼", "0.25")
+    try:
+        f = float(t)
+        return str(int(f)) if f == int(f) else str(f)
+    except ValueError:
+        return t
+
+def _canonical_dose(raw: str) -> str:
+    m = EXTENDED_DOSAGE_PATTERN.match(raw.strip())
+    if not m:
+        return re.sub(r"\s+", " ", raw.strip().lower())
+    unit = _UNIT_CANONICAL.get(m.group("unit").lower(), m.group("unit").lower())
+    return f"{_normalize_number_token(m.group('num'))} {unit}"
+
+def _canonicalize_doses(text: str) -> str:
+    return EXTENDED_DOSAGE_PATTERN.sub(lambda m: _canonical_dose(m.group(0)), text.lower())
+
+# Agrochemical brand names (BD market) — a brand + dose needs grounding too.
+BRAND_NAMES = [
+    "karate", "ripcord", "tilt", "score", "amistar", "virtako", "precise",
+    "regent", "marshal", "sevin", "decis", "talent", "antracol", "dithane",
+    "ridomil", "kocide", "champion", "capture", "belt", "coragen", "ampligo",
+    "voliam", "prevathon", "ferterra", "plenum", "movento", "confidor",
+]
+
 # Pesticide/fertilizer keywords
 CHEMICAL_KEYWORDS = [
     "pesticide", "fungicide", "insecticide", "herbicide", "bactericide",
@@ -586,10 +700,19 @@ def _has_disclaimer(text: str) -> bool:
 
 def _has_chemical_advice(text: str) -> bool:
     text_lower = text.lower()
-    return any(kw.lower() in text_lower for kw in CHEMICAL_KEYWORDS)
+    if any(kw.lower() in text_lower for kw in CHEMICAL_KEYWORDS):
+        return True
+    if any(re.search(r"\b" + re.escape(b) + r"\b", text_lower) for b in BRAND_NAMES):
+        return True
+    return bool(EXTENDED_DOSAGE_PATTERN.search(text))
 
 def _extract_dosages(text: str) -> List[str]:
-    return DOSAGE_PATTERN.findall(text)
+    seen = []
+    for m in EXTENDED_DOSAGE_PATTERN.finditer(text):
+        raw = m.group(0).strip()
+        if raw not in seen:
+            seen.append(raw)
+    return seen
 
 def check_output_guardrail(
     response_text: str,
@@ -620,27 +743,48 @@ def check_output_guardrail(
     ]
     for pattern in system_leak_patterns:
         if re.search(pattern, cleaned, re.IGNORECASE):
-            warnings.append(f"Possible system info leakage detected: {pattern}")
-            # Don't auto-clean, just warn
+            warnings.append(f"Possible system info leakage detected and removed: {pattern}")
+            cleaned = re.sub(pattern, "[removed]", cleaned, flags=re.IGNORECASE)
 
     # 2. Dosage grounding check: every dosage must appear in a tool
     # result from this turn; unsupported dosages are replaced, not kept.
     if _has_chemical_advice(cleaned):
         dosages = _extract_dosages(cleaned)
-        haystacks = [
+
+        def _is_low_trust(tr) -> bool:
+            if isinstance(tr, dict):
+                prov = tr.get("_provenance") or {}
+                if str(prov.get("trust_level", "")).lower() == "low":
+                    return True
+                policy = TOOL_POLICIES.get(str(tr.get("tool", "")))
+                return bool(policy and policy.trust == ToolTrust.LOW)
+            return False
+
+        # Only trusted (non-LOW) tool/rule sources can ground a dose or brand.
+        trusted_haystacks = [
             json.dumps(tr, ensure_ascii=False).lower()
             if not isinstance(tr, str) else tr.lower()
             for tr in tool_results
+            if not _is_low_trust(tr)
         ]
+        canonical_haystacks = [_canonicalize_doses(h) for h in trusted_haystacks]
         ungrounded = []
         for dosage in dict.fromkeys(dosages):
             norm = re.sub(r'\s+', ' ', dosage.strip().lower())
-            if not any(norm in h for h in haystacks):
+            canon = _canonical_dose(dosage)
+            if not (any(norm in h for h in trusted_haystacks)
+                    or any(canon in h for h in canonical_haystacks)):
                 ungrounded.append(dosage.strip())
         if ungrounded:
             warnings.append(f"Ungrounded dosage(s) removed: {ungrounded}")
             for dosage in ungrounded:
                 cleaned = re.sub(re.escape(dosage), "[মাত্রা যাচাই করা যায়নি]", cleaned, flags=re.IGNORECASE)
+        # Ungrounded brand names are removed too.
+        for brand in BRAND_NAMES:
+            bm = re.search(r"\b" + re.escape(brand) + r"\b", cleaned, re.IGNORECASE)
+            if bm and not any(brand in h for h in trusted_haystacks):
+                warnings.append(f"Ungrounded brand name removed: {brand}")
+                cleaned = re.sub(r"\b" + re.escape(brand) + r"\b", "[ব্র্যান্ডের নাম সরানো হয়েছে]", cleaned, flags=re.IGNORECASE)
         if not _has_disclaimer(cleaned):
             warnings.append("Chemical advice without disclaimer")
             _d = _disclaimer_text()

@@ -153,8 +153,8 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
     window.speechSynthesis.speak(utterance);
   };
 
-  const riskLevel = advisory?.risk_level || 'medium';
-  const warningCount = advisory?.warning_alerts?.length ?? 1;
+  const riskLevel = advisory?.risk_level ?? null;
+  const warningCount = advisory?.warning_alerts?.length ?? 0;
   const actionItems = advisory?.action_items ?? [];
   const doneCount = Object.values(completedItems).filter(Boolean).length;
 
@@ -201,7 +201,8 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
         </h3>
       </div>
 
-      {/* Risk & Warning Pills Row */}
+      {/* Risk & Warning Pills Row (only once real advisory data loaded) */}
+      {advisory && riskLevel && (
       <div className="mt-2.5 mb-4 flex items-center gap-2 flex-wrap">
         <span
           className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${riskBadgeStyle}`}
@@ -219,6 +220,7 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
           <span className="text-[10px] text-slate-400">→</span>
         </a>
       </div>
+      )}
 
       {loading ? (
         <div className="space-y-3 animate-pulse">

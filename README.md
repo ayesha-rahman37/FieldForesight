@@ -8,13 +8,27 @@ FieldForesight is an academic agricultural decision-support platform that combin
 ## Features
 
 - **Crop yield forecasting:** Time-series forecasts generated with Prophet or Ridge Regression models, including a regression fallback when Prophet execution is blocked.
-- **Crop and region coverage:** The local training dataset was reported to cover 26 crop-region combinations.
+- **Crop and region coverage:** Seasonal models per crop + district + season from `app/data/training_data_filtered.csv` (471 trained groups; 23 sparse groups intentionally have no model).
 - **Historical yield records:** Historical agricultural data is loaded and exposed through backend APIs.
 - **Prediction history:** Previously generated prediction records can be viewed in the application.
 - **Agricultural chatbot:** A LangGraph agent uses a Groq-hosted language model (GPT-OSS 120B configured as the primary model) to answer user questions.
 - **RAG-based knowledge retrieval:** ChromaDB stores indexed agricultural knowledge chunks represented using a character n-gram HashingVectorizer.
 - **Web dashboard:** React interface for accessing prediction and agricultural information.
 - **REST API:** FastAPI endpoints with interactive API documentation.
+
+## Fresh Clone: Bootstrap Seasonal Models
+
+Model `.pkl` files are gitignored (never commit them or secrets). On a fresh
+clone with PostgreSQL running (`docker compose up -d db`):
+
+```bash
+python -m app.scripts.bootstrap_seasonal_models
+```
+
+This loads `app/data/training_data_filtered.csv` into PostgreSQL, trains one
+Prophet model per crop + district + season (471 groups), writes
+`model_metadata` rows (dataset `v3`) and verifies every `.pkl` exists.
+Check readiness anytime via `GET /api/models/status`.
 
 ## Technology Stack
 

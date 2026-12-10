@@ -318,6 +318,33 @@ def generate_grounded_advisory(
     raw, provider, model = _call_llm(prompt_user)
     parsed = _extract_json_object(raw or "")
     validated = validate_grounded_output(parsed, rules, ctx) if parsed else None
+
+    if validated is None:
+        # Open-weight fallback: same matched rules only, same JSON schema,
+        # and the SAME validation below. Any failure -> verbatim rulebook.
+        try:
+            from app.services.ollama_service import ollama_chat, ollama_model
+
+            ora_raw = ollama_chat(
+                [
+                    {"role": "system", "content": _SYSTEM_PROMPT},
+                    {"role": "user", "content": prompt_user},
+                ],
+                temperature=0.2,
+                json_mode=True,
+                max_tokens=700,
+            )
+        except Exception as exc:  # noqa: BLE001 - verbatim fallback handles it
+            logger.warning("grounded advisory ollama call failed: %s", type(exc).__name__)
+            ora_raw = None
+        if ora_raw:
+            ora_parsed = _extract_json_object(ora_raw)
+            if ora_parsed:
+                ora_validated = validate_grounded_output(ora_parsed, rules, ctx)
+                if ora_validated is not None:
+                    validated = ora_validated
+                    provider, model = "ollama", ollama_model()
+
     if validated is None:
         logger.warning("grounded advisory rejected (provider=%s); showing verbatim rules", provider)
         return verbatim_advisory(rules)

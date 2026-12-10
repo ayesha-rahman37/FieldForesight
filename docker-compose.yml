@@ -22,6 +22,11 @@ services:
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
       - REDIS_URL=redis://redis:6379/0
+      # Local with profile: OLLAMA_URL=http://ollama:11434 docker compose --profile ollama up
+      - OLLAMA_URL=${OLLAMA_URL:-}
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen2.5:3b}
+      - OLLAMA_API_KEY=${OLLAMA_API_KEY:-}
+      - OLLAMA_TIMEOUT=${OLLAMA_TIMEOUT:-30}
     depends_on:
       db:
         condition: service_healthy
@@ -83,7 +88,23 @@ services:
       timeout: 3s
       retries: 5
 
+  # Optional local Ollama (open-weight fallback). Start with:
+  #   OLLAMA_URL=http://ollama:11434 docker compose --profile ollama up -d
+  # First start pulls qwen2.5:3b into the ollama_data volume.
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama:latest
+    container_name: fieldforesight_ollama
+    restart: unless-stopped
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
 volumes:
+  ollama_data:
   postgres_data:
   neo4j_data:
   redis_data:

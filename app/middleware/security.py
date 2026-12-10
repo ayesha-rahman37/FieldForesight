@@ -24,7 +24,20 @@ from starlette.responses import JSONResponse
 
 logger = logging.getLogger("fieldforesight.security")
 
+# Strict API CSP: JSON responses need no scripts/eval at all. The relaxed
+# variant is applied ONLY to the interactive docs pages (Swagger UI needs
+# inline script/eval) and only in non-production (docs are off in prod).
 CSP = (
+    "default-src 'none'; "
+    "script-src 'none'; "
+    "style-src 'none'; "
+    "img-src 'self' data:; "
+    "connect-src 'self'; "
+    "frame-ancestors 'none'; "
+    "base-uri 'none'; "
+    "form-action 'none'"
+)
+CSP_DOCS = (
     "default-src 'self'; "
     "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
     "style-src 'self' 'unsafe-inline'; "
@@ -44,7 +57,9 @@ def _is_production() -> bool:
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         response = await call_next(request)
-        response.headers.setdefault("Content-Security-Policy", CSP)
+        path = request.url.path
+        csp = CSP_DOCS if path.startswith(("/docs", "/redoc", "/openapi.json")) else CSP
+        response.headers.setdefault("Content-Security-Policy", csp)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")

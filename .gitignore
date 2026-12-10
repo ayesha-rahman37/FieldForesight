@@ -37,10 +37,6 @@ service-account*.json
 secrets.json
 
 # ===== Tests, Coverage & QA =====
-tests/
-test/
-*_test.py
-test_*.py
 .pytest_cache/
 .coverage
 .coverage.*

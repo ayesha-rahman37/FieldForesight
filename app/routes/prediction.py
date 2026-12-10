@@ -12,6 +12,36 @@ from app.services.prediction_service import NoSeasonalModelError, get_prediction
 router = APIRouter()
 
 
+@router.get("/models/status")
+def get_seasonal_model_status(db: Session = Depends(get_db)):
+    """Report whether seasonal models are trained (fresh-clone check)."""
+    from pathlib import Path
+
+    from app.models.model_metadata import ModelMetadata
+    from app.services.seasonal_dataset import DATASET_VERSION
+
+    count = (
+        db.query(ModelMetadata)
+        .filter(ModelMetadata.dataset_version == DATASET_VERSION)
+        .count()
+    )
+    models_dir = Path(__file__).resolve().parents[1] / "data" / "models"
+    pkl_count = len(list(models_dir.glob("*__*__*__*.pkl"))) if models_dir.exists() else 0
+    ready = count > 0 and pkl_count > 0
+    return {
+        "status": "ready" if ready else "missing",
+        "dataset_version": DATASET_VERSION,
+        "seasonal_models_in_db": count,
+        "seasonal_model_files": pkl_count,
+        "expected_trained_groups": 471,
+        "message": (
+            "Seasonal models are trained and loadable."
+            if ready
+            else "No seasonal models found. Run: python -m app.scripts.bootstrap_seasonal_models"
+        ),
+    }
+
+
 @router.post("/predict", response_model=PredictionResponse)
 def predict_yield(
     data: PredictionRequest,

@@ -22,8 +22,11 @@ from langgraph.prebuilt import ToolNode
 
 from app.services.agent_tools import ALL_AGENT_TOOLS, get_tool_call_tracker
 from app.services.guardrails import (
+    bind_tool_tracker,
     check_input_guardrail,
     check_output_guardrail,
+    get_tool_call_tracker,
+    release_tool_tracker,
     wrap_tool_result,
 )
 
@@ -499,6 +502,20 @@ def get_greeting(user_query: str):
     }
 
 
+def _chunk_sentences(text: str) -> List[str]:
+    """Split cleaned text into sentence-sized chunks for safe streaming."""
+    import re as _re
+
+    parts = [p for p in _re.findall(r"[^.!?।\n]+[.!?।\n]*", text) if p.strip()]
+    return parts or ([text] if text else [])
+
+
+def _clean_stream_reply(text: str, tool_results) -> str:
+    """Final output-guardrail pass before ANY streamed text is emitted."""
+    cleaned, _warnings = check_output_guardrail(text, tool_results or [])
+    return cleaned
+
+
 # ============================================================
 # NORMAL AGENT TURN (with guardrails)
 # ============================================================
@@ -507,6 +524,7 @@ def run_agent_turn(
     user_query: str,
     conversation_history: Optional[List[Dict[str, str]]] = None,
     dashboard_context: Optional[Dict[str, Any]] = None,
+    user_id: Optional[Any] = None,
 ) -> Dict[str, Any]:
 
     clean_query = user_query.strip()
@@ -520,31 +538,33 @@ def run_agent_turn(
             "sources": [],
         }
 
-    # Reset tool call tracker for new turn
-    get_tool_call_tracker().reset_turn()
-
     greeting = get_greeting(clean_query)
 
     if greeting:
         return greeting
 
-    messages = build_agent_messages(
-        clean_query,
-        conversation_history,
-        dashboard_context,
-    )
+    # Isolated per-user/per-turn tool tracker (cleaned up after the turn).
+    _tracker_token = bind_tool_tracker(user_id=user_id)
+    try:
+        messages = build_agent_messages(
+            clean_query,
+            conversation_history,
+            dashboard_context,
+        )
 
-    initial_state = {
-        "messages": messages,
-        "steps_taken": [],
-        "context": dashboard_context or {},
-        "tool_results": [],
-    }
+        initial_state = {
+            "messages": messages,
+            "steps_taken": [],
+            "context": dashboard_context or {},
+            "tool_results": [],
+        }
 
-    result = agronomic_agent_graph.invoke(
-        initial_state,
-        config={"recursion_limit": 20},
-    )
+        result = agronomic_agent_graph.invoke(
+            initial_state,
+            config={"recursion_limit": 20},
+        )
+    finally:
+        release_tool_tracker(_tracker_token)
 
     log_provider_usage("normal", result["messages"])
     final_message = result["messages"][-1]
@@ -576,6 +596,7 @@ async def astream_agent_turn(
     user_query: str,
     conversation_history: Optional[List[Dict[str, str]]] = None,
     dashboard_context: Optional[Dict[str, Any]] = None,
+    user_id: Optional[Any] = None,
 ) -> AsyncIterator[Dict[str, Any]]:
 
     clean_query = user_query.strip()
@@ -595,9 +616,6 @@ async def astream_agent_turn(
         }
 
         return
-
-    # Reset tool call tracker for new turn
-    get_tool_call_tracker().reset_turn()
 
     greeting = get_greeting(clean_query)
 
@@ -630,95 +648,57 @@ async def astream_agent_turn(
         "tool_results": [],
     }
 
-    streamed_text = ""
+    # Buffer ALL model output: raw tokens are never yielded. Only the
+    # final reply, after the safety/output guardrail has cleaned it, is
+    # streamed (in sentence chunks) below.
+    buffered_text = ""
     final_state = None
 
-    # Stream LangGraph events.
-    async for event in agronomic_agent_graph.astream_events(
-        initial_state,
-        config={"recursion_limit": 20},
-        version="v2",
-    ):
+    _tracker_token = bind_tool_tracker(user_id=user_id)
+    try:
+        async for event in agronomic_agent_graph.astream_events(
+            initial_state,
+            config={"recursion_limit": 20},
+            version="v2",
+        ):
 
-        event_type = event.get("event")
-        if event_type == "on_chat_model_end":
-            log_provider_usage("stream", [event.get("data", {}).get("output")])
+            event_type = event.get("event")
+            if event_type == "on_chat_model_end":
+                log_provider_usage("stream", [event.get("data", {}).get("output")])
 
-        # Collect final graph state.
-        if event_type == "on_chain_end":
+            if event_type == "on_chain_end":
+                output = event.get("data", {}).get("output")
+                if isinstance(output, dict) and "messages" in output:
+                    final_state = output
 
-            output = event.get("data", {}).get("output")
+            if event_type == "on_chat_model_stream":
+                chunk = event.get("data", {}).get("chunk")
+                if chunk is None:
+                    continue
+                content = getattr(chunk, "content", "")
+                if isinstance(content, str) and content:
+                    buffered_text += content
+                elif isinstance(content, list):
+                    for part in content:
+                        if isinstance(part, dict) and part.get("text"):
+                            buffered_text += part["text"]
+    finally:
+        release_tool_tracker(_tracker_token)
 
-            if isinstance(output, dict) and "messages" in output:
-                final_state = output
-
-        # Forward only actual model text, not tool-call metadata.
-        if event_type == "on_chat_model_stream":
-
-            chunk = event.get("data", {}).get("chunk")
-
-            if chunk is None:
-                continue
-
-            content = getattr(chunk, "content", "")
-
-            if isinstance(content, str) and content:
-
-                streamed_text += content
-
-                yield {
-                    "type": "token",
-                    "text": content,
-                }
-
-            elif isinstance(content, list):
-
-                for part in content:
-
-                    if isinstance(part, dict):
-
-                        text_part = part.get("text", "")
-
-                        if text_part:
-
-                            streamed_text += text_part
-
-                            yield {
-                                "type": "token",
-                                "text": text_part,
-                            }
-
-    # Final state is required for safety checks and tool information.
     if not final_state:
         raise RuntimeError("Chat stream ended before a final response")
 
     final_message = final_state["messages"][-1]
     final_reply = extract_response_text(final_message)
 
-    # Send any final text added by the safety guardrail.
-    if final_reply and final_reply.startswith(streamed_text):
-
-        remaining_text = final_reply[len(streamed_text):]
-
-        if remaining_text:
-
-            yield {
-                "type": "token",
-                "text": remaining_text,
-            }
-
-    elif final_reply and not streamed_text:
-
+    # Final guardrail pass, then stream ONLY cleaned sentence chunks.
+    cleaned_reply = _clean_stream_reply(
+        final_reply, final_state.get("tool_results", [])
+    )
+    for sentence_chunk in _chunk_sentences(cleaned_reply):
         yield {
             "type": "token",
-            "text": final_reply,
-        }
-
-    elif final_reply and final_reply != streamed_text:
-
-        yield {
-            "type": "replace",
-            "text": final_reply,
+            "text": sentence_chunk,
         }
 
     steps = final_state.get("steps_taken", [])

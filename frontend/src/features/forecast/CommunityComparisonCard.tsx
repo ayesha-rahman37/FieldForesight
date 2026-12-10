@@ -10,7 +10,7 @@ import type { CommunityYieldAggregationResponse } from '../community/types';
 interface CommunityComparisonCardProps {
   region: string;
   crop: string;
-  predictionValue: number;
+  predictionValue: number | null;
   modelVersion?: string;
 }
 
@@ -32,7 +32,7 @@ export const CommunityComparisonCard: React.FC<CommunityComparisonCardProps> = (
     setRawLoading(true);
     setError(false);
     try {
-      const res = await getCommunityAggregation(region, crop, predictionValue);
+      const res = await getCommunityAggregation(region, crop, predictionValue ?? 0);
       setData(res);
     } catch {
       setError(true);
@@ -45,26 +45,31 @@ export const CommunityComparisonCard: React.FC<CommunityComparisonCardProps> = (
     void fetchData();
   }, [region, crop, predictionValue]);
 
-  const districtAvg = data ? data.district_avg_value : 3.25;
-  const myPred = predictionValue || (data ? data.llm_prediction : 3.25);
+  const districtAvg = data?.district_avg_value ?? null;
+  const myPred = predictionValue ?? data?.llm_prediction ?? null;
 
-  const diffPercent = districtAvg > 0 ? ((myPred - districtAvg) / districtAvg) * 100 : 0;
-  const isHigher = myPred > districtAvg;
-  const isLower = myPred < districtAvg;
+  const diffPercent =
+    districtAvg != null && myPred != null && districtAvg > 0
+      ? ((myPred - districtAvg) / districtAvg) * 100
+      : 0;
+  const isHigher = districtAvg != null && myPred != null && myPred > districtAvg;
+  const isLower = districtAvg != null && myPred != null && myPred < districtAvg;
+  const hasComparison = districtAvg != null && myPred != null;
 
-  let pillText = t('জেলার গড়ের সমান', 'On par with district avg');
+  let pillText = hasComparison
+    ? t('জেলার গড়ের সমান', 'On par with district avg')
+    : t('তুলনার তথ্য এখনো নেই', 'Comparison data not available yet');
   if (isHigher && diffPercent > 1) {
     pillText = t(`+${diffPercent.toFixed(1)}% জেলার গড়ের চেয়ে`, `+${diffPercent.toFixed(1)}% vs district avg`);
   } else if (isLower && diffPercent < -1) {
     pillText = t(`${diffPercent.toFixed(1)}% জেলার গড়ের চেয়ে`, `${diffPercent.toFixed(1)}% vs district avg`);
   }
 
-  const maxVal = Math.max(districtAvg, myPred, 4.5);
-  const distBarPx = Math.round(Math.min(96, Math.max(44, (districtAvg / maxVal) * 96)));
-  const predBarPx = Math.round(Math.min(96, Math.max(44, (myPred / maxVal) * 96)));
+  const maxVal = Math.max(districtAvg ?? 0, myPred ?? 0, 4.5);
+  const distBarPx = Math.round(Math.min(96, Math.max(0, ((districtAvg ?? 0) / maxVal) * 96)));
+  const predBarPx = Math.round(Math.min(96, Math.max(0, ((myPred ?? 0) / maxVal) * 96)));
 
-  const modelBadgeName =
-    modelVersion || (crop === 'Rice' ? `BRRI-${crop}-V2.4` : `BARI-${crop || 'Crop'}-V2.1`);
+  const modelBadgeName = modelVersion || 'Seasonal Prophet (v3)';
 
   return (
     <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
@@ -95,7 +100,7 @@ export const CommunityComparisonCard: React.FC<CommunityComparisonCardProps> = (
               {t('জেলার গড়', 'DISTRICT AVG')}
             </span>
             <div className="mt-1 flex items-baseline justify-center gap-1">
-              <span className="text-xl font-black text-slate-900">{districtAvg.toFixed(2)}</span>
+              <span className="text-xl font-black text-slate-900">{districtAvg != null ? districtAvg.toFixed(2) : '—'}</span>
               <span className="text-[11px] font-semibold text-slate-500">t/ha</span>
             </div>
           </div>
@@ -105,7 +110,7 @@ export const CommunityComparisonCard: React.FC<CommunityComparisonCardProps> = (
               {t('আপনার পূর্বাভাস', 'YOUR PREDICTION')}
             </span>
             <div className="mt-1 flex items-baseline justify-center gap-1">
-              <span className="text-xl font-black text-[#047857]">{myPred.toFixed(2)}</span>
+              <span className="text-xl font-black text-[#047857]">{myPred != null ? myPred.toFixed(2) : '—'}</span>
               <span className="text-[11px] font-semibold text-emerald-700">t/ha</span>
             </div>
           </div>

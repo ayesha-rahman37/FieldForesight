@@ -31,10 +31,12 @@ interface ParametersCardProps {
   selectedCrop: string;
   selectedRegion: string;
   selectedSeason: string;
+  selectedCroppingType: string;
   selectedVariety: string;
   onCropChange: (crop: string) => void;
   onRegionChange: (region: string) => void;
   onSeasonChange: (season: string) => void;
+  onCroppingTypeChange: (croppingType: string) => void;
   onVarietyChange: (variety: string) => void;
   onRunForecast: () => void;
   onPlanSaved?: (plan: CropPlanResponse | null) => void;
@@ -103,10 +105,12 @@ export const ParametersCard: React.FC<ParametersCardProps> = ({
   selectedCrop,
   selectedRegion,
   selectedSeason,
+  selectedCroppingType,
   selectedVariety,
   onCropChange,
   onRegionChange,
   onSeasonChange,
+  onCroppingTypeChange,
   onVarietyChange,
   onRunForecast,
   onPlanSaved,
@@ -342,6 +346,25 @@ export const ParametersCard: React.FC<ParametersCardProps> = ({
           </p>
         </div>
 
+        {/* Cropping Type Selection */}
+        <div>
+          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+            Cropping Type <span className="text-slate-400 font-normal">(চাষের ধরন)</span>
+          </label>
+          <div className="relative">
+            <select
+              className="w-full h-10 pl-3 pr-9 rounded-lg border border-slate-200 bg-slate-50/70 text-slate-900 text-xs font-semibold focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 transition cursor-pointer appearance-none"
+              value={selectedCroppingType}
+              onChange={(e) => onCroppingTypeChange(e.target.value)}
+            >
+              <option value="single">{t('একক চাষ', 'Single')}</option>
+              <option value="intercrop">{t('মিশ্র চাষ (আন্তঃ)', 'Intercrop')}</option>
+              <option value="rotation">{t('শস্য পর্যায়', 'Rotation')}</option>
+            </select>
+            <ChevronDown />
+          </div>
+        </div>
+
         {/* Certified Seed Variety */}
         <div>
           <div className="flex items-center justify-between mb-1">
@@ -390,11 +413,11 @@ export const ParametersCard: React.FC<ParametersCardProps> = ({
                   <div className="flex items-center gap-1.5 text-[10px] text-emerald-800 font-medium mt-0.5">
                     <span className="inline-flex items-center gap-1">
                       <Clock className="w-3 h-3 text-emerald-600" />
-                      Maturity: {activeVarietyInfo?.maturity_days ?? 105}d
+                      Maturity: {activeVarietyInfo?.maturity_days != null ? `${activeVarietyInfo.maturity_days}d` : '—'}
                     </span>
                     <span>•</span>
                     <span className="font-semibold">
-                      x{(activeVarietyInfo?.yield_coefficient ?? 1.0).toFixed(2)} coeff
+                      {activeVarietyInfo?.yield_coefficient != null ? `x${activeVarietyInfo.yield_coefficient.toFixed(2)} coeff` : 'coeff —'}
                     </span>
                   </div>
                 </div>

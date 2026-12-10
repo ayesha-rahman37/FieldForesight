@@ -110,6 +110,24 @@ async def lifespan(app: FastAPI):
             )
     except Exception as exc:
         print(f"Warning: graph rulebook-version check failed: {exc}")
+    try:
+        from app.database import SessionLocal as _SL
+        from app.models.model_metadata import ModelMetadata as _MM
+        from app.services.seasonal_dataset import DATASET_VERSION as _DV
+
+        _db = _SL()
+        try:
+            _n = _db.query(_MM).filter(_MM.dataset_version == _DV).count()
+        finally:
+            _db.close()
+        if _n == 0:
+            print(
+                "WARNING: No seasonal yield models trained "
+                f"(dataset {_DV}). Predictions will return 404. "
+                "Run: python -m app.scripts.bootstrap_seasonal_models"
+            )
+    except Exception as exc:
+        print(f"Warning: seasonal model status check failed: {exc}")
     yield
 
 
