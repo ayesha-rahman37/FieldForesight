@@ -116,7 +116,7 @@ export const streamChat = async (
     `${baseURL}/api/chat/stream`,
     {
       method: 'POST',
-      headers,
+      headers: { "Content-Type": "application/json" },
       credentials: 'include',
       body: JSON.stringify(payload),
       signal,

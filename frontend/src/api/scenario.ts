@@ -26,7 +26,7 @@ export const streamScenario = async (
   const baseURL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
   const res = await fetch(`${baseURL}/api/scenario/stream`, {
     method: 'POST',
-    headers,
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
     signal,
   });

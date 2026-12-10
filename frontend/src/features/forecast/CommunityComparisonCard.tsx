@@ -140,7 +140,7 @@ export const CommunityComparisonCard: React.FC<CommunityComparisonCardProps> = (
               {/* Bar 1: District Avg */}
               <div className="flex flex-col items-center">
                 <span className="text-[11px] font-bold text-slate-700 mb-1.5">
-                  {districtAvg.toFixed(2)}
+                  {districtAvg != null ? districtAvg.toFixed(2) : "—"}
                 </span>
                 <div
                   className="w-12 rounded-t-md bg-slate-200/90 border-t-4 border-slate-400 transition-all duration-500"
@@ -154,7 +154,7 @@ export const CommunityComparisonCard: React.FC<CommunityComparisonCardProps> = (
               {/* Bar 2: Your Prediction */}
               <div className="flex flex-col items-center">
                 <span className="text-[11px] font-bold text-[#047857] mb-1.5">
-                  {myPred.toFixed(2)}
+                  {myPred != null ? myPred.toFixed(2) : "—"}
                 </span>
                 <div
                   className="w-12 rounded-t-md bg-[#059669] border-t-4 border-emerald-400 shadow-xs transition-all duration-500"
