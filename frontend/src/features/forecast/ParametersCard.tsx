@@ -492,14 +492,14 @@ export const ParametersCard: React.FC<ParametersCardProps> = ({
                     ? t('বপনের তারিখ ভবিষ্যতে', 'Sowing date is in the future')
                     : savedPlan.days_since_sowing !== undefined && savedPlan.days_since_sowing !== null
                       ? Math.max(0, savedPlan.days_since_sowing)
-                      : t('—')}
+                      : t('—', '—')}
                 </span>
               </div>
               <div className="flex items-center gap-1.5 text-emerald-800">
                 <Hourglass className="w-3.5 h-3.5" />
                 <span>
                   <span className="font-medium">{t('ফসল কাটনির দিন:', 'Days to Harvest:')}</span>{' '}
-                  {savedPlan.days_to_harvest !== undefined ? savedPlan.days_to_harvest : t('—')}
+                  {savedPlan.days_to_harvest !== undefined ? savedPlan.days_to_harvest : t('—', '—')}
                 </span>
               </div>
               <div className="flex items-center gap-1.5 text-emerald-800">
@@ -511,17 +511,17 @@ export const ParametersCard: React.FC<ParametersCardProps> = ({
                 </span>
                 <span>
                   <span className="font-medium">{t('পূর্বগতি:', 'Progress:')}</span>{' '}
-                  {savedPlan.progress_pct !== undefined ? `${savedPlan.progress_pct.toFixed(1)}%` : t('—')}
+                  {savedPlan.progress_pct != null ? `${savedPlan.progress_pct.toFixed(1)}%` : t('—', '—')}
                 </span>
               </div>
             </div>
 
             {/* Progress Bar */}
-            {savedPlan.progress_pct !== undefined && (
+            {savedPlan.progress_pct != null && (
               <div className="w-full h-2 bg-emerald-100 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-emerald-600 rounded-full transition-all duration-500"
-                  style={{ width: `${Math.min(savedPlan.progress_pct, 100)}%` }}
+                  style={{ width: `${Math.min(savedPlan.progress_pct ?? 0, 100)}%` }}
                 />
               </div>
             )}
