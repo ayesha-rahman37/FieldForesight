@@ -12,8 +12,6 @@ from app.data.district_coordinates import (
     normalize_region_name,
 )
 from app.models.crop import Crop
-from app.models.historical_yield import HistoricalYield
-from app.models.model_metadata import ModelMetadata
 from app.models.ndvi_cache import NDVICache
 from app.models.region import Region
 from app.models.role import Role
@@ -23,8 +21,6 @@ from app.services.security import hash_password
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = BASE_DIR / "app" / "data"
-RAW_CSV_PATH = DATA_DIR / "raw_yield_data.csv"
-CSV_PATH = DATA_DIR / "historical_yield.csv"
 WEATHER_PATH = DATA_DIR / "weather_yearly.csv"
 
 DEFAULT_CROPS = [
@@ -38,22 +34,6 @@ DEFAULT_CROPS = [
 ]
 
 CROP_TYPE_MAP = {c["name"].lower(): c["type"] for c in DEFAULT_CROPS}
-
-# Supplemental 10-year historical series for Potato and Mustard (DAE/BBS calibrated)
-SUPPLEMENTAL_YIELD_ROWS = [
-    # Potato in Rangpur, Bogura, Munshiganj, Dhaka
-    *[
-        {"crop": "Potato", "region": region, "year": 2015 + i, "rainfall": 1850.0 + i * 18.0, "yield": round(base + i * 0.28, 2)}
-        for region, base in [("Rangpur", 20.4), ("Bogura", 21.8), ("Munshiganj", 23.5), ("Dhaka", 20.1)]
-        for i in range(10)
-    ],
-    # Mustard in Rangpur, Sirajganj, Tangail, Dhaka
-    *[
-        {"crop": "Mustard", "region": region, "year": 2015 + i, "rainfall": 1420.0 + i * 12.0, "yield": round(base + i * 0.04, 2)}
-        for region, base in [("Rangpur", 1.28), ("Sirajganj", 1.42), ("Tangail", 1.36), ("Dhaka", 1.25)]
-        for i in range(10)
-    ],
-]
 
 # Precomputed Sentinel-2 L2A NDVI values for all 64 districts of Bangladesh
 PRECOMPUTED_NDVI_DATA = {
@@ -269,29 +249,9 @@ def seed_roles_and_users(session) -> None:
 def load_data(db=None):
     Base.metadata.create_all(bind=engine)
 
-    frames = []
-    if os.path.exists(RAW_CSV_PATH):
-        raw_df = clean_data(pd.read_csv(RAW_CSV_PATH))
-        frames.append(raw_df)
-
-    if os.path.exists(CSV_PATH):
-        hist_df = clean_data(pd.read_csv(CSV_PATH))
-        weather_df = load_weather_data()
-        hist_merged = hist_df.merge(weather_df, on="year", how="left")
-        hist_merged["rainfall"] = hist_merged["total_rainfall"]
-        frames.append(hist_merged[["crop", "region", "year", "rainfall", "yield_tons_per_hectare"]])
-
-    supp_df = clean_data(pd.DataFrame(SUPPLEMENTAL_YIELD_ROWS))
-    frames.append(supp_df)
-
-    combined_df = pd.concat(frames, ignore_index=True)
-    combined_df = combined_df.drop_duplicates(subset=["crop", "region", "year"], keep="last")
-
     own_session = db is None
     session = SessionLocal() if own_session else db
 
-    inserted = 0
-    updated = 0
 
     try:
         # 1. Seed all canonical crops and 64 districts
@@ -301,80 +261,15 @@ def load_data(db=None):
         for district_name in CANONICAL_DISTRICT_COORDINATES:
             get_or_create_region(session, district_name)
 
-        # 2. Seed historical yield rows
-        for _, row in combined_df.iterrows():
-            crop_obj = get_or_create_crop(session, row["crop"])
-            region_obj = get_or_create_region(session, row["region"])
-
-            existing = (
-                session.query(HistoricalYield)
-                .filter(
-                    HistoricalYield.crop_id == crop_obj.id,
-                    HistoricalYield.region_id == region_obj.id,
-                    HistoricalYield.year == int(row["year"]),
-                )
-                .first()
-            )
-
-            rainfall_val = row.get("rainfall")
-            rainfall = float(rainfall_val) if pd.notna(rainfall_val) else None
-
-            if existing:
-                existing.rainfall = rainfall
-                existing.yield_value = float(row["yield_tons_per_hectare"])
-                updated += 1
-            else:
-                record = HistoricalYield(
-                    crop_id=crop_obj.id,
-                    region_id=region_obj.id,
-                    year=int(row["year"]),
-                    rainfall=rainfall,
-                    yield_value=float(row["yield_tons_per_hectare"]),
-                )
-                session.add(record)
-                inserted += 1
-
         # 3. Seed NDVI cache for all 64 districts
         ndvi_seeded = seed_ndvi_cache(session)
 
         # 4. Seed Roles, Default Users, and Preferences
         seed_roles_and_users(session)
 
-        # 5. Ensure pre-trained models in app/data/models/ have ModelMetadata rows
-        models_dir = DATA_DIR / "models"
-        if models_dir.exists():
-            for pkl_file in sorted(models_dir.glob("*__*.pkl")):
-                stem = pkl_file.stem
-                if "__" not in stem:
-                    continue
-                crop_slug, region_slug = stem.split("__", 1)
-                crop_name = crop_slug.replace("_", " ").title()
-                region_name = normalize_region_name(region_slug.replace("_", " "))
-                existing_meta = (
-                    session.query(ModelMetadata)
-                    .filter(
-                        ModelMetadata.crop.ilike(crop_name),
-                        ModelMetadata.region.ilike(region_name),
-                    )
-                    .first()
-                )
-                if not existing_meta:
-                    rel_path = os.path.relpath(pkl_file, BASE_DIR)
-                    session.add(
-                        ModelMetadata(
-                            model_name="Prophet Yield Forecast",
-                            model_version="prophet-seeded-v1",
-                            crop=crop_name,
-                            region=region_name,
-                            model_path=rel_path,
-                            training_records=10,
-                            recent_weighting_enabled=True,
-                        )
-                    )
-
         session.commit()
 
-        print(f"{inserted} new historical yield records inserted, {updated} updated, {ndvi_seeded} NDVI records seeded.")
+        print(f"Catalog initialized; {ndvi_seeded} NDVI records seeded.")
     except Exception:
         session.rollback()
         raise

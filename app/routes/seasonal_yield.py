@@ -21,4 +21,4 @@ def seasonal_yield():
         report = _load(ARTIFACT.stat().st_mtime_ns)
     except (OSError, ValueError) as exc:
         raise HTTPException(503, "Seasonal forecast is not available on this server yet.") from exc
-    return {key: val for key, val in report.items() if key != "source_sha256"}
+    return {key: val for key, val in report.items() if key not in {"source_sha256", "observed_history"}}

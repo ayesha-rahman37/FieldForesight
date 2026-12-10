@@ -1,4 +1,6 @@
 # FieldForesight
+> **Current forecast:** Use **Yield Insights → Seasonal Yield** and select a crop, district and season. It uses the private, validated seasonal artifact, never the retired Prophet/Ridge pickle models or their forecast cache. The legacy forecast and dependent simulations return no yield estimate; historical charts use only area-weighted observations from the current private CSV, not the legacy CSVs or demo seed rows. The legacy model descriptions and training steps below are retained for project history only. Do not publish the raw training CSV.
+
 ### AI-Powered Agricultural Yield Prediction and Decision Support System
 
 FieldForesight is an academic agricultural decision-support platform that combines crop-yield forecasting, historical agricultural data, and an AI-assisted agricultural chatbot in a web application. It uses a React frontend and a FastAPI backend, with Prophet and Ridge Regression for time-series forecasting and a LangGraph/Groq-powered assistant supported by retrieval-augmented generation (RAG).

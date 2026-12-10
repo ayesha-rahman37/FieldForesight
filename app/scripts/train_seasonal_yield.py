@@ -95,7 +95,7 @@ def metrics(y, yhat):
 
 def load_csv(path):
     raw = pd.read_csv(path)
-    raw = raw[KEYS + ["year", TARGET, "total_rainfall_mm"]].copy()
+    raw = raw[KEYS + ["year", TARGET, "area_ha", "total_rainfall_mm"]].copy()
     for field in KEYS:
         raw[field] = raw[field].astype("string").str.strip().str.title()
     if raw[KEYS + ["year", TARGET]].isna().any().any() or (raw[KEYS] == "").any().any():
@@ -108,6 +108,15 @@ def load_csv(path):
         raise ValueError("Invalid observation year")
     raw["year"] = raw["year"].astype(int)
     return raw
+
+
+def observed_history(raw):
+    if not np.isfinite(raw["area_ha"]).all() or (raw["area_ha"] <= 0).any():
+        raise ValueError("Observed history requires finite, positive cultivated area")
+    grouped = raw.assign(production=raw[TARGET] * raw["area_ha"]).groupby(["crop", "district", "year"])
+    totals = grouped.agg(area=("area_ha", "sum"), production=("production", "sum"), seasons=("season", "nunique"))
+    totals[TARGET] = (totals["production"] / totals["area"]).round(3)
+    return totals.reset_index()[["crop", "district", "year", TARGET, "seasons"]].to_dict("records")
 
 
 def train_report(path):
@@ -147,7 +156,7 @@ def train_report(path):
     future["year"] = report["forecast_year"]
     future["yield_t_ha"] = np.round(predictions(raw, future, chosen), 3)
     future["trained_yield_t_ha"] = future["yield_t_ha"] if trained == chosen else np.round(predictions(raw, future, trained), 3)
-    return {**report, "forecasts": future.to_dict("records")}
+    return {**report, "forecasts": future.to_dict("records"), "observed_history": observed_history(raw)}
 
 
 def main():
@@ -161,7 +170,7 @@ def main():
     temp = args.out.with_suffix(".tmp")
     temp.write_text(json.dumps(report, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     temp.replace(args.out)
-    print(json.dumps({k: v for k, v in report.items() if k != "forecasts"}, indent=2))
+    print(json.dumps({k: v for k, v in report.items() if k not in {"forecasts", "observed_history", "source_sha256"}}, indent=2))
 
 
 if __name__ == "__main__":
