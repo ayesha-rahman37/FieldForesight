@@ -426,15 +426,15 @@ export const HomePage: React.FC = () => {
 
               <div className="bg-white rounded-xl p-4 border border-stone-200 shadow-inner space-y-2.5">
                 <div className="flex items-center justify-between text-xs font-semibold text-slate-700 pb-2 border-b border-stone-100">
-                  <span>ML Model Execution</span>
-                  <span className="text-emerald-700 font-mono">Status: 200 OK</span>
+                  <span>Forecast Preview</span>
+                  <span className="text-emerald-700 font-mono">Preview</span>
                 </div>
                 <div className="bg-[#011914] text-white rounded-lg p-3 text-xs space-y-1 font-mono">
                   <div className="text-emerald-400">&gt; Loading yield model...</div>
                   <div className="text-teal-300">&gt; Weather forecast: OK</div>
                   <div className="text-white font-bold">&gt; Yield forecast appears here</div>
                 </div>
-                <div className="text-[11px] text-slate-500 text-center">FastAPI Microservice · Inference &lt; 450ms</div>
+                <div className="text-[11px] text-slate-500 text-center">Yield forecast preview</div>
               </div>
             </div>
 
@@ -496,7 +496,7 @@ export const HomePage: React.FC = () => {
                 <Radio className="w-6 h-6" />
               </div>
               <div>
-                <div className="font-bold text-white text-base">{t('স্যাটেলাইট চিত্র', 'Satellite Imagery')}</div>
+                <div className="font-bold text-white text-base">{t('ভেজিটেশন সূচক', 'Vegetation Index')}</div>
                 <div className="text-xs text-emerald-200/80 font-medium mt-1">Vegetation index (NDVI)</div>
                 <p className="text-xs text-emerald-100/60 mt-2">District-level vegetation index values</p>
               </div>

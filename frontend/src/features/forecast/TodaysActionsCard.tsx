@@ -86,7 +86,7 @@ export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
     return (
       <div>
         {(labelBn || labelEn) && (
-          <h4 className="text-[11px] font-bold text-slate-700 mb-2">
+          <h4 className="text-[11px] font-bold text-black mb-2">
             {t(labelBn, labelEn)}
           </h4>
         )}
@@ -97,7 +97,7 @@ export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
               className="p-3 rounded-xl border border-emerald-100 bg-emerald-50/40"
             >
               <div className="flex items-start justify-between gap-2">
-                <span className="text-xs font-bold text-slate-800">
+                <span className="text-xs font-bold text-black">
                   {t(action.title_bn || '', action.title_en || '')}
                 </span>
                 {!action.verified && (
@@ -106,16 +106,16 @@ export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-slate-700 leading-relaxed mt-1">
+              <p className="text-[11px] text-black leading-relaxed mt-1">
                 {t(action.advice_bn || '', action.advice_en || '')}
               </p>
               {(action.why_bn || action.why_en) && (
-                <p className="text-[10px] text-slate-500 mt-1">
+                <p className="text-[10px] text-black mt-1">
                   {t(action.why_bn || '', action.why_en || '')}
                 </p>
               )}
               {action.source_doc && (
-                <p className="text-[9px] text-slate-400 mt-1 break-words">{action.source_doc}</p>
+                <p className="text-[9px] text-black mt-1 break-words">{action.source_doc}</p>
               )}
             </div>
           ))}
@@ -128,7 +128,7 @@ export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
     <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
       <div className="flex items-center gap-2 mb-3">
         <ListChecks className="w-4 h-4 text-emerald-700" />
-        <h3 className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-800">
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.06em] text-black">
           {t('আজকের করণীয়', "Today's Actions")}
         </h3>
       </div>
@@ -152,7 +152,7 @@ export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
         </div>
       ) : noPlan ? (
         <div className="text-center py-3">
-          <p className="text-xs text-slate-600 leading-relaxed">
+          <p className="text-xs text-black leading-relaxed">
             {t('পরামর্শ পেতে বপনের তারিখ যোগ করুন', 'Add your sowing date to get advice')}
           </p>
           <button
@@ -183,7 +183,7 @@ export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
           )}
           {goodToKnowActions.length > 0 && (
             <details className="group">
-              <summary className="text-[11px] font-bold text-slate-600 cursor-pointer select-none">
+              <summary className="text-[11px] font-bold text-black cursor-pointer select-none">
                 {t('জেনে রাখুন', 'Good to know')}
               </summary>
               <div className="mt-2">
@@ -192,14 +192,14 @@ export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
             </details>
           )}
           {inputActions.length === 0 && postHarvestActions.length === 0 && goodToKnowActions.length === 0 && !data.message_bn && (
-            <p className="text-xs text-slate-500 text-center py-2">
+            <p className="text-xs text-black text-center py-2">
               {t('এই মুহূর্তে কোনো বিশেষ পরামর্শ নেই', 'No specific advice at the moment')}
             </p>
           )}
         </div>
       ) : null}
 
-      <p className="mt-3 pt-3 border-t border-slate-100 text-[10px] text-slate-400 leading-snug">
+      <p className="mt-3 pt-3 border-t border-slate-100 text-[10px] text-black leading-snug">
         {t(
           'পূর্বাভাস নিশ্চিত নয়। স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন।',
           'Forecast is not certain. Please take advice from your local agriculture officer.',

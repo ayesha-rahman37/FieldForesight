@@ -13,6 +13,7 @@ class ProcessedDataset(Base):
     id = Column(Integer, primary_key=True, index=True)
     crop = Column(String(100), nullable=False)
     region = Column(String(100), nullable=False)
+    season = Column(String(20), nullable=False)
     year = Column(Integer, nullable=False)
     rainfall = Column(Float, nullable=True)
     yield_value = Column(Float, nullable=False)

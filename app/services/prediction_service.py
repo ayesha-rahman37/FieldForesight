@@ -10,10 +10,16 @@ from app.models.historical_yield import HistoricalYield
 from app.models.model_metadata import ModelMetadata
 from app.models.region import Region
 from app.services.adjustment_rules import apply_adjustments
-from app.services.regional_fallback import (
-    FALLBACK_MODEL_VERSION,
-    get_fallback_prediction,
-)
+from app.services.seasonal_dataset import DATASET_VERSION, validate_crop_season
+
+
+class NoSeasonalModelError(ValueError):
+    """Raised when a crop/region/season has no trained seasonal model.
+
+    This is deliberately an error, not a fallback: the old annual
+    prediction must never be served.
+    """
+
 
 # Crop-specific agronomic climate sensitivity coefficients
 # (rainfall_linear_per_10pct, temp_linear_per_1degC, heat_stress_penalty_per_degC_above_1)
@@ -36,21 +42,29 @@ def get_latest_model_metadata(
     db: Session,
     crop: str,
     region: str,
+    season: str,
 ):
+    """Return the current v2 seasonal metadata row, never an annual row."""
     clean_crop = crop.strip()
     canonical_region = normalize_region_name(region)
+    clean_season = season.strip()
     return (
         db.query(ModelMetadata)
         .filter(
             ModelMetadata.crop.ilike(clean_crop),
-            (ModelMetadata.region.ilike(canonical_region)) | (ModelMetadata.region.ilike(region.strip())),
+            (ModelMetadata.region.ilike(canonical_region))
+            | (ModelMetadata.region.ilike(region.strip())),
+            ModelMetadata.season.ilike(clean_season),
+            ModelMetadata.dataset_version == DATASET_VERSION,
         )
         .order_by(ModelMetadata.trained_at.desc())
         .first()
     )
 
 
-def _get_default_future_rainfall(db: Session, crop: str, region: str) -> float:
+def _get_default_future_rainfall(
+    db: Session, crop: str, region: str, season: str
+) -> float | None:
     clean_crop = crop.strip()
     canonical_region = normalize_region_name(region)
     records = (
@@ -60,6 +74,7 @@ def _get_default_future_rainfall(db: Session, crop: str, region: str) -> float:
         .filter(
             Crop.name.ilike(clean_crop),
             Region.name.ilike(canonical_region),
+            HistoricalYield.season.ilike(season.strip()),
             HistoricalYield.rainfall.isnot(None),
         )
         .order_by(HistoricalYield.year.desc())
@@ -70,7 +85,7 @@ def _get_default_future_rainfall(db: Session, crop: str, region: str) -> float:
         vals = [float(r[0]) for r in records if r[0] is not None]
         if vals:
             return sum(vals) / len(vals)
-    return 1850.0
+    return None
 
 
 def _compute_climate_multiplier(
@@ -88,7 +103,7 @@ def _compute_climate_multiplier(
     )
     temp_shift_c = temperature_adjustment_percent / 10.0
 
-    # If Prophet already applied its learned linear rainfall regressor, apply only non-linear flood/drought stress
+    # If the model already applied its learned linear rainfall regressor, apply only non-linear flood/drought stress
     if prophet_has_rainfall_regressor:
         rain_effect = (rainfall_adjustment_percent / 10.0) * (rain_sens * 0.45)
     else:
@@ -113,16 +128,25 @@ def _compute_climate_multiplier(
 def get_prediction(
     crop: str,
     region: str,
+    season: str,
     variety: str = "HYV",
     cropping_type: str = "single",
     db: Session | None = None,
     rainfall_adjustment_percent: float = 0.0,
     temperature_adjustment_percent: float = 0.0,
 ):
+    """Predict yield from the trained seasonal model only.
+
+    ``season`` is mandatory. A missing or unknown crop/season pair raises
+    ``ValueError``; a valid pair without a trained model raises
+    ``NoSeasonalModelError``. There is no annual or regional fallback.
+    """
     if db is None:
         raise ValueError("Database session is required for prediction.")
+    if not season or not str(season).strip():
+        raise ValueError("Season is required for a seasonal yield prediction.")
 
-    clean_crop = crop.strip().title()
+    clean_crop, clean_season = validate_crop_season(crop, season)
     canonical_region = normalize_region_name(region)
     clean_variety = (variety or "HYV").strip()
     clean_cropping = (cropping_type or "single").strip().lower()
@@ -131,78 +155,21 @@ def get_prediction(
         or abs(temperature_adjustment_percent) > 1e-4
     )
 
-    metadata = get_latest_model_metadata(db, clean_crop, canonical_region)
+    metadata = get_latest_model_metadata(
+        db, clean_crop, canonical_region, clean_season
+    )
+    if metadata is None:
+        raise NoSeasonalModelError(
+            f"No seasonal model is available for {clean_crop} in "
+            f"{canonical_region} during {clean_season}. "
+            "No annual fallback is used."
+        )
 
     repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-    disk_filename = f"{clean_crop.lower().replace(' ', '_')}__{canonical_region.lower().replace(' ', '_')}.pkl"
-    default_disk_path = os.path.join(repo_root, "app", "data", "models", disk_filename)
+    active_model_version = metadata.model_version
 
-    if metadata is None and not os.path.exists(default_disk_path):
-        ttl_cutoff = _utcnow_naive() - timedelta(days=1)
-        if not is_simulated:
-            cached = (
-                db.query(ForecastCache)
-                .filter(
-                    ForecastCache.crop.ilike(clean_crop),
-                    ForecastCache.region.ilike(canonical_region),
-                    ForecastCache.variety.ilike(clean_variety),
-                    ForecastCache.cropping_type.ilike(clean_cropping),
-                    ForecastCache.model_version == FALLBACK_MODEL_VERSION,
-                    ForecastCache.created_at >= ttl_cutoff,
-                )
-                .order_by(ForecastCache.created_at.desc())
-                .first()
-            )
-
-            if cached:
-                return {
-                    "predicted_yield": cached.predicted_yield,
-                    "lower_bound": cached.lower_bound,
-                    "upper_bound": cached.upper_bound,
-                    "message": f"Cached regionalized forecast returned for {clean_crop} in {canonical_region}.",
-                    "model_version": FALLBACK_MODEL_VERSION,
-                    "cache_hit": True,
-                }
-
-        result = get_fallback_prediction(
-            crop=clean_crop,
-            region=canonical_region,
-            variety=clean_variety,
-            cropping_type=clean_cropping,
-        )
-
-        if is_simulated:
-            mult = _compute_climate_multiplier(
-                clean_crop,
-                rainfall_adjustment_percent,
-                temperature_adjustment_percent,
-                prophet_has_rainfall_regressor=False,
-            )
-            result["predicted_yield"] = round(max(0.1, result["predicted_yield"] * mult), 2)
-            result["lower_bound"] = round(max(0.1, result["lower_bound"] * mult), 2)
-            result["upper_bound"] = round(max(0.1, result["upper_bound"] * mult), 2)
-            return result
-
-        cache_entry = ForecastCache(
-            crop=clean_crop,
-            region=canonical_region,
-            variety=clean_variety,
-            cropping_type=clean_cropping,
-            model_version=result["model_version"],
-            predicted_yield=result["predicted_yield"],
-            lower_bound=result["lower_bound"],
-            upper_bound=result["upper_bound"],
-        )
-        db.add(cache_entry)
-        db.commit()
-        return result
-
-    # ---------------------------------------------------------
-    # LOCAL MODEL PATH (with Prophet Regressor & Cloud-Fallback)
-    # ---------------------------------------------------------
-    active_model_version = metadata.model_version if metadata else "prophet-disk-v1"
-    ttl_cutoff = _utcnow_naive() - timedelta(days=1)
     if not is_simulated:
+        ttl_cutoff = _utcnow_naive() - timedelta(days=1)
         cached = (
             db.query(ForecastCache)
             .filter(
@@ -222,22 +189,35 @@ def get_prediction(
                 "predicted_yield": cached.predicted_yield,
                 "lower_bound": cached.lower_bound,
                 "upper_bound": cached.upper_bound,
-                "message": f"Cached yield prediction returned for {clean_crop} in {canonical_region}.",
+                "message": (
+                    f"Cached seasonal yield prediction returned for "
+                    f"{clean_crop} in {canonical_region} ({clean_season})."
+                ),
+                "season": clean_season,
                 "model_version": active_model_version,
+                "dataset_version": DATASET_VERSION,
+                "training_records": metadata.training_records,
                 "cache_hit": True,
             }
 
-    if metadata:
-        model_path = os.path.normpath(os.path.join(repo_root, metadata.model_path.lstrip("/\\")))
-    else:
-        model_path = default_disk_path
+    model_path = os.path.normpath(
+        os.path.join(repo_root, metadata.model_path.lstrip("/\\"))
+    )
+
+    # Pickle containment (#21): joblib.load executes code, so a model path
+    # must resolve inside the trusted models directory and nowhere else.
+    _models_root = os.path.realpath(os.path.join(repo_root, "app", "data", "models"))
+    if os.path.commonpath([_models_root, os.path.realpath(model_path)]) != _models_root:
+        print(f"WARNING: refusing model path outside trusted models dir: {model_path}")
+        raise NoSeasonalModelError(
+            f"Seasonal model for {clean_crop} in {canonical_region} "
+            f"({clean_season}) is not loadable."
+        )
 
     if not os.path.exists(model_path):
-        return get_fallback_prediction(
-            crop=clean_crop,
-            region=canonical_region,
-            variety=clean_variety,
-            cropping_type=clean_cropping,
+        raise NoSeasonalModelError(
+            f"Seasonal model for {clean_crop} in {canonical_region} "
+            f"({clean_season}) is missing. Retrain the seasonal models."
         )
 
     has_rainfall_reg = False
@@ -247,7 +227,14 @@ def get_prediction(
         extra_regressors = getattr(model, "extra_regressors", {}) or {}
         if "rainfall" in extra_regressors:
             has_rainfall_reg = True
-            base_rain = _get_default_future_rainfall(db, clean_crop, canonical_region)
+            base_rain = _get_default_future_rainfall(
+                db, clean_crop, canonical_region, clean_season
+            )
+            if base_rain is None:
+                raise NoSeasonalModelError(
+                    f"Seasonal model for {clean_crop} in {canonical_region} "
+                    f"({clean_season}) requires rainfall history that is missing."
+                )
             simulated_rain = max(50.0, base_rain * (1.0 + rainfall_adjustment_percent / 100.0))
             future["rainfall"] = simulated_rain
 
@@ -257,14 +244,14 @@ def get_prediction(
         base_yield = float(latest["yhat"])
         lower = float(latest["yhat_lower"])
         upper = float(latest["yhat_upper"])
+    except NoSeasonalModelError:
+        raise
     except Exception as exc:
-        print(f"Failed to load local forecast model ({exc}), falling back to regional model.")
-        return get_fallback_prediction(
-            crop=clean_crop,
-            region=canonical_region,
-            variety=clean_variety,
-            cropping_type=clean_cropping,
-        )
+        print(f"Failed to load seasonal forecast model ({exc}).")
+        raise NoSeasonalModelError(
+            f"Seasonal model for {clean_crop} in {canonical_region} "
+            f"({clean_season}) could not be loaded. Retrain the seasonal models."
+        ) from exc
 
     if is_simulated:
         mult = _compute_climate_multiplier(
@@ -280,17 +267,6 @@ def get_prediction(
     adjusted_yield = apply_adjustments(base_yield, clean_variety, clean_cropping)
     adjusted_lower = apply_adjustments(lower, clean_variety, clean_cropping)
     adjusted_upper = apply_adjustments(upper, clean_variety, clean_cropping)
-
-    training_records = metadata.training_records if metadata else 10
-    if training_records < 8:
-        fallback_weight = max(0.0, min(1.0, (8 - training_records) / 8.0))
-        try:
-            fb = get_fallback_prediction(clean_crop, canonical_region, clean_variety, clean_cropping)
-            adjusted_yield = round((1.0 - fallback_weight) * adjusted_yield + fallback_weight * fb["predicted_yield"], 2)
-            adjusted_lower = round((1.0 - fallback_weight) * adjusted_lower + fallback_weight * fb["lower_bound"], 2)
-            adjusted_upper = round((1.0 - fallback_weight) * adjusted_upper + fallback_weight * fb["upper_bound"], 2)
-        except Exception:
-            pass
 
     if not is_simulated:
         cache_entry = ForecastCache(
@@ -311,9 +287,13 @@ def get_prediction(
         "lower_bound": adjusted_lower,
         "upper_bound": adjusted_upper,
         "message": (
-            f"Yield prediction generated for {clean_crop} in {canonical_region} "
-            f"using {clean_variety} variety and {clean_cropping} cropping."
+            f"Seasonal yield prediction generated for {clean_crop} in "
+            f"{canonical_region} during {clean_season} using {clean_variety} "
+            f"variety and {clean_cropping} cropping."
         ),
+        "season": clean_season,
         "model_version": active_model_version,
+        "dataset_version": DATASET_VERSION,
+        "training_records": metadata.training_records,
         "cache_hit": False,
     }

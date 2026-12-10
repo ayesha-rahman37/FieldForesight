@@ -170,13 +170,13 @@ export const YieldInsightsPage: React.FC = () => {
             </h1>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
               <Sparkles className="w-3 h-3 text-emerald-600" />
-              BBS 10-Year Series
+              10-Year Yield History
             </span>
           </div>
           <p className="text-xs text-slate-500 hidden sm:block">
             {t(
               'বাস্তব উপাত্তভিত্তিক বাৎসরিক ফলন ট্রেন্ড এবং আঞ্চলিক কমিউনিটি পরিসংখ্যান।',
-              'Real 10-year historical BBS harvest dynamics and regional benchmarks.'
+              '10-year historical yield dynamics and regional benchmarks.'
             )}
           </p>
         </div>
@@ -284,7 +284,7 @@ export const YieldInsightsPage: React.FC = () => {
                   </ResponsiveContainer>
                 </div>
                 <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
-                  <span>Source: Bangladesh Bureau of Statistics (BBS) & DAE Calibrated Series</span>
+                  <span>Source: district historical yield records (project database)</span>
                   <span className="font-mono text-emerald-800 font-bold">
                     Latest: {chartData[chartData.length - 1]?.yield} t/ha ({chartData[chartData.length - 1]?.year})
                   </span>
@@ -435,7 +435,7 @@ export const YieldInsightsPage: React.FC = () => {
               </span>
               {t(
                 'বাংলাদেশ কৃষি সম্প্রসারণ অধিদপ্তর (DAE) ও নার্স (NARS) পার্টনারদের ১০ বছরের ঐতিহাসিক গড় ফলন থেকে এই জেলার গড় মান হিসাব করা হয়েছে।',
-                'District averages are computed from 10-year historical BBS harvest archives and DAE agro-ecological monitoring data.'
+                'District averages are computed from 10-year historical yield records in the project database.'
               )}
             </div>
           </section>

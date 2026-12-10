@@ -8,6 +8,7 @@ import type { ScenarioResponse } from './types';
 interface ScenarioSliderProps {
   crop: string;
   region: string;
+  season: string;
   variety?: string;
   cropping_type?: string;
 }
@@ -15,6 +16,7 @@ interface ScenarioSliderProps {
 export const ScenarioSlider: React.FC<ScenarioSliderProps> = ({
   crop,
   region,
+  season,
   variety = 'HYV',
   cropping_type = 'single',
 }) => {
@@ -40,7 +42,7 @@ export const ScenarioSlider: React.FC<ScenarioSliderProps> = ({
     }
 
     const currentReqId = ++requestIdRef.current;
-    const reqKey = `${rf}_${temp}_${crop}_${region}_${variety}_${cropping_type}_${currentReqId}`;
+    const reqKey = `${rf}_${temp}_${crop}_${region}_${season}_${variety}_${cropping_type}_${currentReqId}`;
     activeRequestKeyRef.current = reqKey;
 
     setLoading(true);
@@ -55,6 +57,7 @@ export const ScenarioSlider: React.FC<ScenarioSliderProps> = ({
           {
             crop,
             region,
+            season,
             variety,
             cropping_type,
             rainfall_adjustment_percent: rf,
@@ -98,6 +101,7 @@ export const ScenarioSlider: React.FC<ScenarioSliderProps> = ({
           {
             crop,
             region,
+            season,
             variety,
             cropping_type,
             rainfall_adjustment_percent: rf,

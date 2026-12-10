@@ -7,6 +7,7 @@ import type { ScenarioResponse } from '../scenario-planner/types';
 interface SimulationScenariosCardProps {
   crop: string;
   region: string;
+  season: string;
   variety?: string;
   cropping_type?: string;
   baseYield: number;
@@ -20,6 +21,7 @@ interface SimulationScenariosCardProps {
 export const SimulationScenariosCard: React.FC<SimulationScenariosCardProps> = ({
   crop,
   region,
+  season,
   variety = 'HYV',
   cropping_type = 'single',
   onScenarioChange,
@@ -38,7 +40,7 @@ export const SimulationScenariosCard: React.FC<SimulationScenariosCardProps> = (
     setRainfallAdj(0);
     setTempAdj(0);
     onScenarioChange?.(null, 0, 0);
-  }, [crop, region, variety]);
+  }, [crop, region, season, variety]);
 
   const fetchScenarioResult = async (rf: number, temp: number) => {
     const currentReqId = ++requestIdRef.current;
@@ -46,6 +48,7 @@ export const SimulationScenariosCard: React.FC<SimulationScenariosCardProps> = (
       const res = await runScenario({
         crop,
         region,
+        season,
         variety,
         cropping_type,
         rainfall_adjustment_percent: rf,
@@ -73,7 +76,7 @@ export const SimulationScenariosCard: React.FC<SimulationScenariosCardProps> = (
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [rainfallAdj, tempAdj, crop, region, variety, cropping_type]);
+  }, [rainfallAdj, tempAdj, crop, region, season, variety, cropping_type]);
 
   return (
     <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">

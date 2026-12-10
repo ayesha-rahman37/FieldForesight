@@ -30,9 +30,11 @@ interface ParametersCardProps {
   regions: string[];
   selectedCrop: string;
   selectedRegion: string;
+  selectedSeason: string;
   selectedVariety: string;
   onCropChange: (crop: string) => void;
   onRegionChange: (region: string) => void;
+  onSeasonChange: (season: string) => void;
   onVarietyChange: (variety: string) => void;
   onRunForecast: () => void;
   onPlanSaved?: (plan: CropPlanResponse | null) => void;
@@ -47,6 +49,24 @@ const CROP_LABELS: Record<string, string> = {
   Jute: 'Jute (পাট) — Corchorus olitorius',
   Mustard: 'Mustard (সরিষা) — Brassica juncea',
   Lentil: 'Lentil (মসুর) — Lens culinaris',
+};
+
+const SEASONS_BY_CROP: Record<string, string[]> = {
+  Rice: ['Aus', 'Aman', 'Boro'],
+  Maize: ['Rabi', 'Kharif'],
+  Wheat: ['Rabi'],
+  Potato: ['Rabi'],
+  Mustard: ['Rabi'],
+  Lentil: ['Rabi'],
+  Jute: ['Kharif'],
+};
+
+const SEASON_LABELS: Record<string, string> = {
+  Aus: 'Aus (আউশ)',
+  Aman: 'Aman (আমান)',
+  Boro: 'Boro (বোরো)',
+  Rabi: 'Rabi (রবি)',
+  Kharif: 'Kharif (খরিফ)',
 };
 
 const REGION_AGROZONE_LABELS: Record<string, string> = {
@@ -82,9 +102,11 @@ export const ParametersCard: React.FC<ParametersCardProps> = ({
   regions,
   selectedCrop,
   selectedRegion,
+  selectedSeason,
   selectedVariety,
   onCropChange,
   onRegionChange,
+  onSeasonChange,
   onVarietyChange,
   onRunForecast,
   onPlanSaved,
@@ -289,6 +311,35 @@ export const ParametersCard: React.FC<ParametersCardProps> = ({
             </select>
             <ChevronDown />
           </div>
+        </div>
+
+        {/* Season Selection */}
+        <div>
+          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+            Growing Season <span className="text-slate-400 font-normal">(মৌসুম)</span>
+          </label>
+          <div className="relative">
+            <select
+              className="w-full h-10 pl-3 pr-9 rounded-lg border border-slate-200 bg-slate-50/70 text-slate-900 text-xs font-semibold focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 transition cursor-pointer appearance-none"
+              value={selectedSeason}
+              onChange={(e) => onSeasonChange(e.target.value)}
+              disabled={!selectedCrop}
+            >
+              <option value="">{t('মৌসুম নির্বাচন করুন', 'Select Season')}</option>
+              {(SEASONS_BY_CROP[selectedCrop] || []).map((season) => (
+                <option key={season} value={season}>
+                  {SEASON_LABELS[season] || season}
+                </option>
+              ))}
+            </select>
+            <ChevronDown />
+          </div>
+          <p className="mt-1.5 text-[10px] text-slate-500">
+            {t(
+              'Seasonal models are trained per crop, district and season.',
+              'Seasonal models are trained per crop, district and season.'
+            )}
+          </p>
         </div>
 
         {/* Certified Seed Variety */}
@@ -586,7 +637,7 @@ export const ParametersCard: React.FC<ParametersCardProps> = ({
       <div className="mt-4">
         <button
           type="button"
-          disabled={!selectedCrop || !selectedRegion || loading}
+          disabled={!selectedCrop || !selectedRegion || !selectedSeason || loading}
           onClick={onRunForecast}
           className="w-full h-10 bg-[#047857] hover:bg-[#065F46] disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg text-xs font-bold tracking-wider uppercase flex items-center justify-center gap-2 shadow-xs transition-all active:scale-[0.99]"
         >

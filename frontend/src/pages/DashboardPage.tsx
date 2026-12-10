@@ -38,15 +38,31 @@ interface PredictionData {
   predicted_yield: number;
   lower_bound: number;
   upper_bound: number;
+  season: string;
   message: string;
   model_version?: string;
+  dataset_version?: string;
+  training_records?: number;
 }
 
 const STORAGE_KEY = 'fieldforesight_active_forecast';
 
+const SEASONS_BY_CROP: Record<string, string[]> = {
+  Rice: ['Aus', 'Aman', 'Boro'],
+  Maize: ['Rabi', 'Kharif'],
+  Wheat: ['Rabi'],
+  Potato: ['Rabi'],
+  Mustard: ['Rabi'],
+  Lentil: ['Rabi'],
+  Jute: ['Kharif'],
+};
+
+const defaultSeasonFor = (crop: string): string => SEASONS_BY_CROP[crop]?.[0] ?? '';
+
 interface StoredForecast {
   crop: string;
   region: string;
+  season: string;
   variety: string;
   prediction: PredictionData;
   predictionId: number | null;
@@ -105,6 +121,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   const [selectedCrop, setSelectedCrop] = useState(initialCrop || savedForecast?.crop || '');
   const [selectedRegion, setSelectedRegion] = useState(initialRegion || savedForecast?.region || '');
+  const [selectedSeason, setSelectedSeason] = useState(
+    savedForecast?.season || defaultSeasonFor(initialCrop || savedForecast?.crop || '')
+  );
   const [selectedVariety, setSelectedVariety] = useState<string>(savedForecast?.variety || 'HYV');
 
   const [prediction, setPrediction] = useState<PredictionData | null>(savedForecast?.prediction || null);
@@ -132,8 +151,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const mountRef = useRef(false);
 
   const runForecast = useCallback(
-    async (crop = selectedCrop, region = selectedRegion, variety = selectedVariety) => {
-      if (!crop || !region) return;
+    async (
+      crop = selectedCrop,
+      region = selectedRegion,
+      variety = selectedVariety,
+      season = selectedSeason
+    ) => {
+      if (!crop || !region || !season) return;
       setForecastStarted(true);
       setLoading(true);
       setError(false);
@@ -144,6 +168,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         const res = await api.post<PredictionData>('/api/predict', {
           crop,
           region,
+          season,
           variety,
           cropping_type: 'single',
         });
@@ -152,6 +177,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         saveForecastToStorage({
           crop,
           region,
+          season: res.data.season || season,
           variety,
           prediction: res.data,
           predictionId: res.data.prediction_id ?? null,
@@ -168,7 +194,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         setLoading(false);
       }
     },
-    [selectedCrop, selectedRegion, selectedVariety]
+    [selectedCrop, selectedRegion, selectedSeason, selectedVariety]
   );
 
   useEffect(() => {
@@ -187,7 +213,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       });
 
     // If no active prediction in localStorage, check if user has a saved prediction in account history
-    if (!savedForecast && localStorage.getItem('access_token')) {
+    if (!savedForecast && user) {
       api
         .get<any[]>('/api/predictions/history')
         .then((res) => {
@@ -198,11 +224,13 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               predicted_yield: latest.predicted_yield,
               lower_bound: latest.lower_bound,
               upper_bound: latest.upper_bound,
+              season: latest.season || defaultSeasonFor(latest.crop),
               message: `Restored from your account history (${latest.crop} in ${latest.region})`,
               model_version: 'persisted-history-v1',
             };
             setSelectedCrop(latest.crop);
             setSelectedRegion(latest.region);
+            setSelectedSeason(latest.season || defaultSeasonFor(latest.crop));
             if (latest.variety) setSelectedVariety(latest.variety);
             setPrediction(restoredPred);
             setPredictionId(latest.id);
@@ -210,6 +238,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             saveForecastToStorage({
               crop: latest.crop,
               region: latest.region,
+              season: latest.season || defaultSeasonFor(latest.crop),
               variety: latest.variety || 'HYV',
               prediction: restoredPred,
               predictionId: latest.id,
@@ -239,9 +268,18 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     : prediction?.upper_bound ?? 0;
   const baselineDelta = scenarioResult ? scenarioResult.adjusted_yield - baseYield : 0;
 
-  const handlePresetSelect = (presetCrop: string, presetRegion: string) => {
+  const handlePresetSelect = (presetCrop: string, presetRegion: string, presetSeason?: string) => {
     setSelectedCrop(presetCrop);
     setSelectedRegion(presetRegion);
+    setSelectedSeason(presetSeason || defaultSeasonFor(presetCrop));
+  };
+
+  const handleCropChange = (crop: string) => {
+    setSelectedCrop(crop);
+    const options = SEASONS_BY_CROP[crop] || [];
+    if (!options.includes(selectedSeason)) {
+      setSelectedSeason(options[0] || '');
+    }
   };
 
   const handleClearForecast = () => {
@@ -293,9 +331,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 regions={regions}
                 selectedCrop={selectedCrop}
                 selectedRegion={selectedRegion}
+                selectedSeason={selectedSeason}
                 selectedVariety={selectedVariety}
-                onCropChange={(c) => setSelectedCrop(c)}
+                onCropChange={handleCropChange}
                 onRegionChange={(r) => setSelectedRegion(r)}
+                onSeasonChange={(s) => setSelectedSeason(s)}
                 onVarietyChange={(v) => setSelectedVariety(v)}
                 onRunForecast={() => void runForecast()}
                 loading={loading}
@@ -371,16 +411,16 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {[
-                      { crop: 'Rice', region: 'Rangpur', label: t('ধান — রংপুর', 'Rice — Rangpur') },
-                      { crop: 'Wheat', region: 'Dhaka', label: t('গম — ঢাকা', 'Wheat — Dhaka') },
-                      { crop: 'Maize', region: 'Rajshahi', label: t('ভুট্টা — রাজশাহী', 'Maize — Rajshahi') },
-                      { crop: 'Potato', region: 'Bogura', label: t('আলু — বগুড়া', 'Potato — Bogura') },
-                      { crop: 'Mustard', region: 'Tangail', label: t('সরিষা — টাঙ্গাইল', 'Mustard — Tangail') },
+                      { crop: 'Rice', region: 'Rangpur', season: 'Boro', label: t('ধান — রংপুর', 'Rice — Rangpur') },
+                      { crop: 'Wheat', region: 'Dhaka', season: 'Rabi', label: t('গম — ঢাকা', 'Wheat — Dhaka') },
+                      { crop: 'Maize', region: 'Rajshahi', season: 'Rabi', label: t('ভুট্টা — রাজশাহী', 'Maize — Rajshahi') },
+                      { crop: 'Potato', region: 'Bogura', season: 'Rabi', label: t('আলু — বগুড়া', 'Potato — Bogura') },
+                      { crop: 'Mustard', region: 'Tangail', season: 'Rabi', label: t('সরিষা — টাঙ্গাইল', 'Mustard — Tangail') },
                     ].map((preset) => (
                       <button
                         key={`${preset.crop}-${preset.region}`}
                         type="button"
-                        onClick={() => handlePresetSelect(preset.crop, preset.region)}
+                        onClick={() => handlePresetSelect(preset.crop, preset.region, preset.season)}
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                           selectedCrop === preset.crop && selectedRegion === preset.region
                             ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs'
@@ -445,9 +485,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               regions={regions}
               selectedCrop={selectedCrop}
               selectedRegion={selectedRegion}
+              selectedSeason={selectedSeason}
               selectedVariety={selectedVariety}
-              onCropChange={(c) => setSelectedCrop(c)}
+              onCropChange={handleCropChange}
               onRegionChange={(r) => setSelectedRegion(r)}
+              onSeasonChange={(s) => setSelectedSeason(s)}
               onVarietyChange={(v) => setSelectedVariety(v)}
               onRunForecast={() => void runForecast()}
               onPlanSaved={(plan) => setSavedPlanId(plan?.id ?? null)}
@@ -461,6 +503,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <SimulationScenariosCard
               crop={selectedCrop}
               region={selectedRegion}
+              season={selectedSeason}
               variety={selectedVariety}
               baseYield={baseYield}
               onScenarioChange={(res, rf, temp) => {
@@ -471,6 +514,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   saveForecastToStorage({
                     crop: selectedCrop,
                     region: selectedRegion,
+                    season: selectedSeason,
                     variety: selectedVariety,
                     prediction,
                     predictionId,
@@ -522,6 +566,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <AdvisoryRisksCard
               crop={selectedCrop}
               region={selectedRegion}
+              season={selectedSeason}
               yieldVal={displayedYield}
               variety={selectedVariety}
               predictionId={predictionId}
@@ -550,6 +595,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <WarningCards
                 crop={selectedCrop}
                 region={selectedRegion}
+                season={selectedSeason}
                 variety={selectedVariety}
                 yieldVal={displayedYield}
               />

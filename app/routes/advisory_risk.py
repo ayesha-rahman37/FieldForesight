@@ -1,9 +1,9 @@
 import json
 import logging
 import os
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.orm import Session
 
@@ -21,8 +21,10 @@ from app.models.user import User
 from app.scripts.seed_samir_data import seed_samir_data
 from app.services.auth_service import get_current_admin, get_current_user, get_optional_current_user
 from app.services.groq_service import generate_bangla_advisory_groq, generate_fallback_advisory
+from app.services.prediction_service import NoSeasonalModelError
 from app.services.llm_runtime import get_advisory_metrics, run_connectivity_check
 from app.services.dhaka_time import dhaka_today
+from app.services import rulebook_service
 from app.services.honesty_gate import filter_farmer_items
 from app.services.haor_alert_service import evaluate_haor_alert
 from app.services.prediction_service import get_prediction
@@ -54,6 +56,38 @@ class RiskAlertItem(BaseModel):
 RiskAlert = RiskAlertItem
 
 
+# Rulebook section I (Issue 2): alert id -> rulebook rule id(s).
+_ALERT_RULE_MAP = {
+    "alert-yield-critical": ["G-Y1a"],
+    "alert-yield-moderate": ["G-Y1b"],
+    "alert-uncertainty-spread": ["G-U1"],
+    "alert-salinity-vulnerability": ["SAL-1"],
+    "alert-drought-irrigation": ["A-I2m"],
+    "alert-ndvi-stunted": ["G-N1"],
+    "alert-sim-drought": ["SIM-D"],
+    "alert-sim-flood": ["SIM-F"],
+    "alert-sim-heat": ["SIM-H"],
+    "alert-general-pest": ["PEST-1"],
+}
+
+
+def _rule_ids_for_alerts(alerts: List[Dict[str, Any]]) -> List[str]:
+    """Rulebook rule ids for gated alerts (section I mapping; haor -> C-X1m)."""
+    ids: List[str] = []
+    for alert in alerts:
+        aid = str(alert.get("id", ""))
+        mapped = ["C-X1m"] if aid.startswith("alert-haor") else _ALERT_RULE_MAP.get(aid, [])
+        for rid in mapped:
+            if rid not in ids:
+                ids.append(rid)
+    return ids
+
+
+
+def _escape_ilike(value: str) -> str:
+    """Escape LIKE wildcards so %/_ in user input match literally."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
 class AdvisoryGenerateRequest(BaseModel):
     crop: str = "Rice"
     region: str = "Rangpur"
@@ -66,6 +100,20 @@ class AdvisoryGenerateRequest(BaseModel):
     rainfall_adjustment_percent: float = 0.0
     temperature_adjustment_percent: float = 0.0
     days_since_sowing: Optional[int] = None
+    season: Optional[str] = None
+
+
+class AdvisoryRuleSource(BaseModel):
+    name: str
+    url: Optional[str] = None
+
+
+class AdvisoryRuleItem(BaseModel):
+    kind: str  # 'do' | 'dont'
+    text: str
+    rule_ids: List[str] = []
+    sources: List[AdvisoryRuleSource] = []
+    verified: bool = False
 
 
 class AdvisoryResponse(BaseModel):
@@ -90,6 +138,9 @@ class AdvisoryResponse(BaseModel):
     model: Optional[str] = None
     is_fallback: bool = False
     verified: bool = False
+    rule_ids: List[str] = []
+    advisory_rule_items: List[AdvisoryRuleItem] = []
+    rulebook_version: Optional[str] = None
 
 
 class RegionalContextResponse(BaseModel):
@@ -147,10 +198,41 @@ def _resolve_days_since_sowing(
         return None
     return max(0, (dhaka_today() - plan.sowing_date).days)
 
+def _resolve_season(
+    db: Session,
+    current_user: Optional[User],
+    crop: str,
+    region: str,
+    requested: Optional[str],
+) -> Optional[str]:
+    """Season for the exact-match BBS baseline (K-B2); never guessed.
+
+    Explicit request value wins; otherwise the user's latest active
+    plan for this crop+district supplies its stored season. Returns
+    None when unknown (baseline lookup then returns None — K-B2).
+    """
+    if requested:
+        return requested.strip()
+    if current_user is None:
+        return None
+    plan = (
+        db.query(CropPlan)
+        .filter(
+            CropPlan.user_id == current_user.id,
+            CropPlan.crop.ilike(crop.strip()),
+            CropPlan.district.ilike(region.strip()),
+            CropPlan.is_active.is_(True),
+        )
+        .order_by(CropPlan.created_at.desc())
+        .first()
+    )
+    return plan.season.strip() if plan is not None and plan.season else None
+
 
 def _resolve_yield_and_bounds(
     crop: str,
     region: str,
+    season: Optional[str],
     variety: str,
     cropping_type: str,
     predicted_yield: Optional[float],
@@ -158,9 +240,13 @@ def _resolve_yield_and_bounds(
     upper_bound: Optional[float],
     prediction_id: Optional[int],
     db: Session,
+    current_user_id: Optional[int] = None,
 ) -> tuple[float, float, float]:
     if prediction_id is not None:
         hist = db.query(PredictionHistory).filter(PredictionHistory.id == prediction_id).first()
+        # Ownership: another user's prediction must never be reused.
+        if hist is not None and hist.user_id is not None and current_user_id is not None and hist.user_id != current_user_id:
+            hist = None
         if hist:
             y = predicted_yield if predicted_yield is not None else hist.predicted_yield
             lb = lower_bound if lower_bound is not None else hist.lower_bound
@@ -172,11 +258,20 @@ def _resolve_yield_and_bounds(
         ub = upper_bound if upper_bound is not None else round(predicted_yield * 1.08, 2)
         return predicted_yield, lb, ub
 
-    try:
-        pred = get_prediction(crop=crop, region=region, variety=variety, cropping_type=cropping_type, db=db)
-        return pred["predicted_yield"], pred["lower_bound"], pred["upper_bound"]
-    except Exception:
-        return 4.2, round(4.2 * 0.92, 2), round(4.2 * 1.08, 2)
+    if not season or not str(season).strip():
+        raise NoSeasonalModelError(
+            "A season is required to look up a seasonal yield model. "
+            "No annual fallback is used."
+        )
+    pred = get_prediction(
+        crop=crop,
+        region=region,
+        season=season,
+        variety=variety,
+        cropping_type=cropping_type,
+        db=db,
+    )
+    return pred["predicted_yield"], pred["lower_bound"], pred["upper_bound"]
 
 
 @router.get("/risk/thresholds", response_model=List[RiskThresholdResponse])
@@ -190,7 +285,7 @@ def get_risk_thresholds(
 
     query = db.query(RiskThreshold)
     if crop and crop.strip():
-        query = query.filter((RiskThreshold.crop.ilike(f"%{crop.strip()}%")) | (RiskThreshold.crop == "All"))
+        query = query.filter((RiskThreshold.crop.ilike(f"%{_escape_ilike(crop.strip())}%", escape="\\")) | (RiskThreshold.crop == "All"))
     return query.all()
 
 
@@ -198,6 +293,7 @@ def get_risk_thresholds(
 def get_risk_alerts(
     crop: str = Query("Rice"),
     region: str = Query("Rangpur"),
+    season: Optional[str] = Query(None),
     variety: str = Query("HYV"),
     yield_val: Optional[float] = Query(None, alias="yield"),
     days_since_sowing: Optional[int] = Query(None),
@@ -205,17 +301,26 @@ def get_risk_alerts(
     current_user: Optional[User] = Depends(get_optional_current_user),
 ):
     canonical_region = normalize_region_name(region)
-    evaluated_yield, lower, upper = _resolve_yield_and_bounds(
-        crop=crop,
-        region=canonical_region,
-        variety=variety,
-        cropping_type="single",
-        predicted_yield=yield_val,
-        lower_bound=None,
-        upper_bound=None,
-        prediction_id=None,
-        db=db,
+    resolved_season = _resolve_season(
+        db, current_user, crop, canonical_region, season
     )
+    try:
+        evaluated_yield, lower, upper = _resolve_yield_and_bounds(
+            crop=crop,
+            region=canonical_region,
+            season=resolved_season,
+            variety=variety,
+            cropping_type="single",
+            predicted_yield=yield_val,
+            lower_bound=None,
+            upper_bound=None,
+            prediction_id=None,
+            db=db,
+        )
+    except NoSeasonalModelError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     risk_eval = calculate_risk_and_alerts(
         crop=crop,
@@ -226,6 +331,7 @@ def get_risk_alerts(
         upper_bound=upper,
         db=db,
         days_since_sowing=days_since_sowing,
+        season=resolved_season,
     )
 
     alerts = [RiskAlertItem(**a) for a in risk_eval["alerts"]]
@@ -266,7 +372,7 @@ def get_risk_alerts(
                         description_en=haor_alert.description_en,
                         action_bn=haor_alert.action_bn,
                         action_en=haor_alert.action_en,
-                        source_doc="app/data/haor_flood_rules.json (C-X1, docs/rule-config.md section C)",
+                        source_doc="app/data/haor_flood_rules.json (C-X1, rulebook/rules.yaml section C)",
                         trigger_inputs={
                             "district": canonical_region,
                             "expected_harvest_date": crop_plan_dict.get("expected_harvest_date"),
@@ -320,6 +426,56 @@ def _rule_built_advisory(gated_alerts: list) -> dict:
     }
 
 
+def _utcnow_naive():
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _cached_forecast_day(db: Session, region: str) -> Dict[str, Any]:
+    """Fresh cached forecast day-0 for rule matching; {} when unavailable.
+
+    Sync cache read only — no network call on the advisory path. Missing
+    or stale cache means numeric rules simply do not match (grounded:
+    unevaluable conditions never match).
+    """
+    try:
+        from app.models.weather_forecast_cache import WeatherForecastCache
+        from app.services.weather_forecast_service import _get_cache_ttl_hours, _deserialize_forecast
+
+        row = (
+            db.query(WeatherForecastCache)
+            .filter(WeatherForecastCache.region == region)
+            .first()
+        )
+        if row is None or row.fetched_at is None:
+            return {}
+        age_hours = (_utcnow_naive() - row.fetched_at).total_seconds() / 3600
+        if age_hours > _get_cache_ttl_hours():
+            return {}
+        days = _deserialize_forecast(row.forecast_data) if row.forecast_data else []
+        return dict(days[0]) if days else {}
+    except Exception:
+        return {}
+
+
+def _reliability_label(predicted_yield: float, lower: float, upper: float) -> str:
+    """Display label derived ONLY from the given prediction interval width.
+
+    Not an agronomic claim: it describes interval spread of the model
+    output passed in. The numeric bounds themselves are also sent to
+    the LLM as grounded input.
+    """
+    if not predicted_yield or predicted_yield <= 0:
+        return "unknown"
+    spread_pct = max(0.0, (float(upper) - float(lower)) / float(predicted_yield) * 100.0)
+    if spread_pct <= 15:
+        return "high"
+    if spread_pct <= 30:
+        return "medium"
+    return "low"
+
+
 def _compute_advisory(
     req: AdvisoryGenerateRequest,
     db: Session,
@@ -327,9 +483,11 @@ def _compute_advisory(
     persist: bool = True,
 ) -> AdvisoryResponse:
     canonical_region = normalize_region_name(req.region)
+    season = _resolve_season(db, current_user, req.crop, canonical_region, req.season)
     evaluated_yield, lower, upper = _resolve_yield_and_bounds(
         crop=req.crop,
         region=canonical_region,
+        season=season,
         variety=req.variety,
         cropping_type=req.cropping_type,
         predicted_yield=req.predicted_yield,
@@ -337,6 +495,7 @@ def _compute_advisory(
         upper_bound=req.upper_bound,
         prediction_id=req.prediction_id,
         db=db,
+        current_user_id=current_user.id if current_user is not None else None,
     )
 
     days_since_sowing = _resolve_days_since_sowing(
@@ -354,83 +513,75 @@ def _compute_advisory(
         rainfall_adjustment_percent=req.rainfall_adjustment_percent,
         temperature_adjustment_percent=req.temperature_adjustment_percent,
         days_since_sowing=days_since_sowing,
+        season=season,
     )
 
     gated_alerts = _gated_alert_dicts(risk_eval["alerts"], context="advisory")
-    if not _free_text_advisory_enabled():
-        # Default: build advisory/checklist/yellow line ONLY from
-        # honesty-gated matched alerts. No free LLM text, no
-        # generate_fallback_advisory templates.
-        groq_result = _rule_built_advisory(gated_alerts)
-        advisory_text = str(groq_result.get("advisory_text") or "").strip()
-        action_items = [
-            str(item).strip()
-            for item in (groq_result.get("action_items") or [])
-            if str(item).strip()
-        ]
+
+    # --- Grounded advisory: LLM writes ONLY from matched rulebook rules ---
+    # Input: matched enabled rules + forecast + crop/district/season/stage
+    # + model yield with reliability label. No matched rule -> NO LLM call,
+    # neutral line. Validation failure -> rules' advice verbatim.
+    from app.services import grounded_advisory_service
+
+    forecast_day = _cached_forecast_day(db, canonical_region)
+    matched_rules = rulebook_service.match_rules(
+        crop=req.crop,
+        season=season,
+        region=canonical_region,
+        days_since_sowing=days_since_sowing,
+        forecast=forecast_day or None,
+        variety=req.variety,
+    )
+    matched_ids = [r["id"] for r in matched_rules]
+    all_rule_ids = _rule_ids_for_alerts(gated_alerts)
+    for rid in matched_ids:
+        if rid not in all_rule_ids:
+            all_rule_ids.append(rid)
+
+    advisory_rule_items: List[AdvisoryRuleItem] = []
+    precaution_alert: Optional[str] = None
+    if matched_rules:
+        ctx = {
+            "crop": req.crop,
+            "district": canonical_region,
+            "season": season,
+            "stage_id": rulebook_service.stage_at(req.crop, season, days_since_sowing),
+            "days_since_sowing": days_since_sowing,
+            "forecast": forecast_day,
+            "yield": {
+                "predicted_yield_t_ha": evaluated_yield,
+                "lower_bound_t_ha": lower,
+                "upper_bound_t_ha": upper,
+                "reliability_label": _reliability_label(evaluated_yield, lower, upper),
+            },
+        }
+        if _free_text_advisory_enabled():
+            grounded = grounded_advisory_service.generate_grounded_advisory(matched_rules, ctx)
+        else:
+            grounded = grounded_advisory_service.verbatim_advisory(matched_rules)
+        advisory_rule_items = [AdvisoryRuleItem(**i) for i in grounded["items"]]
+        do_texts = [i["text"] for i in grounded["items"] if i["kind"] == "do"]
+        dont_texts = [i["text"] for i in grounded["items"] if i["kind"] == "dont"]
+        advisory_text = "\n".join(do_texts).strip() or NEUTRAL_ADVICE_BN
+        action_items = do_texts
+        precaution_alert = " ".join(dont_texts).strip() or None
+        provider = grounded.get("provider") or "rule_engine"
+        model = grounded.get("model")
+        source = grounded.get("source") or "rule_engine"
+        is_fallback = bool(grounded.get("is_fallback", source == "rule_engine"))
+        verified = bool(advisory_rule_items) and all(i.verified for i in advisory_rule_items)
+        groq_result = {"precaution_alert": precaution_alert}
     else:
-        try:
-            groq_result = generate_bangla_advisory_groq(
-                crop=req.crop,
-                region=canonical_region,
-                variety=req.variety,
-                predicted_yield=evaluated_yield,
-                risk_level=risk_eval["risk_level"],
-                risk_factors=risk_eval["risk_factors"],
-                ndvi_status=(
-                    None
-                    if risk_eval.get("ndvi_context", {}).get("excluded_below_min_days")
-                    else risk_eval.get("ndvi_context", {}).get("status")
-                ),
-                cropping_type=req.cropping_type,
-                rainfall_adjustment_percent=req.rainfall_adjustment_percent,
-                temperature_adjustment_percent=req.temperature_adjustment_percent,
-            )
-        except Exception as exc:  # never break the advisory because of an LLM issue
-            logger.warning("advisory_service_error error_type=%s", type(exc).__name__)
-            groq_result = generate_fallback_advisory(
-                crop=req.crop,
-                region=canonical_region,
-                variety=req.variety,
-                predicted_yield=evaluated_yield,
-                risk_level=risk_eval["risk_level"],
-                risk_factors=risk_eval["risk_factors"],
-                rainfall_adjustment_percent=req.rainfall_adjustment_percent,
-                temperature_adjustment_percent=req.temperature_adjustment_percent,
-            )
-
-    advisory_text = str(groq_result.get("advisory_text") or "").strip()
-    action_items = [
-        str(item).strip()
-        for item in (groq_result.get("action_items") or [])
-        if str(item).strip()
-    ]
-    if _free_text_advisory_enabled() and (not advisory_text or not action_items):
-        fallback_result = generate_fallback_advisory(
-            crop=req.crop,
-            region=canonical_region,
-            variety=req.variety,
-            predicted_yield=evaluated_yield,
-            risk_level=risk_eval["risk_level"],
-            risk_factors=risk_eval["risk_factors"],
-            rainfall_adjustment_percent=req.rainfall_adjustment_percent,
-            temperature_adjustment_percent=req.temperature_adjustment_percent,
-        )
-        groq_result = fallback_result
-        advisory_text = str(fallback_result.get("advisory_text") or "").strip()
-        action_items = [str(item) for item in fallback_result.get("action_items", [])]
-
-    provider = (
-        groq_result.get("provider")
-        or groq_result.get("llm_provider")
-        or "rule_engine"
-    )
-    model = groq_result.get("model") or groq_result.get("llm_model")
-    source = groq_result.get("source") or (
-        "rule_engine" if provider == "rule_engine" else "llm"
-    )
-    is_fallback = bool(groq_result.get("is_fallback", source == "rule_engine"))
-    verified = bool(groq_result.get("verified", False))
+        # No matched rule: LLM is NOT called; neutral line only.
+        advisory_text = NEUTRAL_ADVICE_BN
+        action_items = []
+        provider = "rule_engine"
+        model = "no-matched-rules"
+        source = "rule_engine"
+        is_fallback = True
+        verified = False
+        groq_result = {"precaution_alert": None}
 
     entry_id = None
     if persist:
@@ -449,6 +600,8 @@ def _compute_advisory(
             advisory_text=advisory_text,
             action_items=json.dumps(action_items, ensure_ascii=False),
             warning_alerts=json.dumps(gated_alerts, ensure_ascii=False),
+            rule_ids=json.dumps(all_rule_ids, ensure_ascii=False),
+            rulebook_version=rulebook_service.rulebook_version(),
             llm_provider=provider,
             llm_model=model,
         )
@@ -473,7 +626,7 @@ def _compute_advisory(
         risk_score=risk_eval["risk_score"],
         advisory_text=advisory_text,
         action_items=action_items,
-        precaution_alert=groq_result.get("precaution_alert"),
+        precaution_alert=precaution_alert,
         warning_alerts=alerts_list,
         llm_provider=provider,
         llm_model=model,
@@ -482,6 +635,9 @@ def _compute_advisory(
         model=model,
         is_fallback=is_fallback,
         verified=verified,
+        rule_ids=all_rule_ids,
+        advisory_rule_items=advisory_rule_items,
+        rulebook_version=rulebook_service.rulebook_version(),
     )
 
 
@@ -491,13 +647,19 @@ def generate_advisory_post(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return _compute_advisory(req=req, db=db, current_user=current_user, persist=True)
+    try:
+        return _compute_advisory(req=req, db=db, current_user=current_user, persist=True)
+    except NoSeasonalModelError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/advisory/generate", response_model=AdvisoryResponse)
 def generate_advisory_get(
     crop: str = Query("Rice"),
     region: str = Query("Rangpur"),
+    season: Optional[str] = Query(None),
     variety: str = Query("HYV"),
     yield_val: Optional[float] = Query(None, alias="yield"),
     prediction_id: Optional[int] = Query(None),
@@ -507,11 +669,17 @@ def generate_advisory_get(
     req = AdvisoryGenerateRequest(
         crop=crop,
         region=region,
+        season=season,
         variety=variety,
         predicted_yield=yield_val,
         prediction_id=prediction_id,
     )
-    return _compute_advisory(req=req, db=db, current_user=current_user, persist=False)
+    try:
+        return _compute_advisory(req=req, db=db, current_user=current_user, persist=False)
+    except NoSeasonalModelError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/advisory/connectivity")
@@ -541,20 +709,18 @@ def get_advisory_history(
     region: Optional[str] = Query(None),
     limit: int = Query(10, le=50),
     db: Session = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
-    query = db.query(AdvisoryHistory)
-    if current_user:
-        query = query.filter(
-            (AdvisoryHistory.user_id == current_user.id) | (AdvisoryHistory.user_id.is_(None))
-        )
+    query = db.query(AdvisoryHistory).filter(
+        AdvisoryHistory.user_id == current_user.id
+    )
     if crop and crop.strip():
-        query = query.filter(AdvisoryHistory.crop.ilike(f"%{crop.strip()}%"))
+        query = query.filter(AdvisoryHistory.crop.ilike(f"%{_escape_ilike(crop.strip())}%", escape="\\"))
     if region and region.strip():
         canonical_region = normalize_region_name(region)
         query = query.filter(
-            (AdvisoryHistory.region.ilike(f"%{canonical_region}%"))
-            | (AdvisoryHistory.region.ilike(f"%{region.strip()}%"))
+            (AdvisoryHistory.region.ilike(f"%{_escape_ilike(canonical_region)}%", escape="\\"))
+            | (AdvisoryHistory.region.ilike(f"%{_escape_ilike(region.strip())}%", escape="\\"))
         )
 
     records = query.order_by(AdvisoryHistory.created_at.desc()).limit(limit).all()

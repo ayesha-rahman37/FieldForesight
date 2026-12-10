@@ -1,0 +1,9 @@
+{
+  "_note": "Internal team-provisional parameters per rulebook H-R1..H-R6 / G-Y1a / G-Y1b / G-U1 / G-N1 and K-B1..K-B5: fixed yield defaults 4.2/3.4/2.8 REMOVED (H-R1) — yield alerts fire only from DB risk_thresholds rows (team-provisional, source: null, verified: false). BBS district-season baseline is now wired as informational context (app/services/baseline_service.py, K-B1); deficit-% alert thresholds stay null/team-provisional. Fixed NDVI trigger INVALID (H-R3) — removed; NDVI informational only until the K-V MODIS VCI pipeline runs. 18% spread is internal scoring only, never a farmer alert (H-R5/G-U1/H-R6).",
+  "status": "internal_provisional",
+  "verified": false,
+  "source": null,
+  "yield_threshold_defaults": null,
+  "ndvi_trigger": null,
+  "uncertainty_spread_pct_internal_only": 18.0
+}

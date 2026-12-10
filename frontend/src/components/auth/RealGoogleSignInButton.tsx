@@ -47,7 +47,11 @@ export const RealGoogleSignInButton: React.FC<RealGoogleSignInButtonProps> = ({ 
     try {
       await loginFn(response.credential);
       const params = new URLSearchParams(loc.search);
-      const redirect = params.get('redirect') || '/dashboard';
+      const rawRedirect = params.get('redirect') || '/dashboard';
+      const redirect =
+        rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && !rawRedirect.includes('\\')
+          ? rawRedirect
+          : '/dashboard';
       navFn(redirect);
     } catch (err: any) {
       const detail = formatApiDetail(err?.response?.data?.detail);
@@ -133,10 +137,11 @@ export const RealGoogleSignInButton: React.FC<RealGoogleSignInButtonProps> = ({ 
   }, [clientId, language]);
 
   const handleFallbackClick = () => {
+    const origin = window.location.origin;
     const msg =
       language === 'bn'
-        ? 'গুগল ক্লাউড কনসোলে এই অরিজিন (http://localhost:5173) সক্রিয় হতে ২-৫ মিনিট সময় লাগতে পারে। অনুগ্রহ করে কিছুক্ষণ পর পেজটি রিফ্রেশ (Ctrl+F5) করুন।'
-        : 'Google Cloud settings for origin http://localhost:5173 may take 2-5 minutes to take effect. Please refresh the page (Ctrl+F5) in a moment.';
+        ? `গুগল ক্লাউড কনসোলের Authorized JavaScript origins-এ এই অরিজিন (${origin}) যোগ করুন। পরিবর্তন কার্যকর হতে ২-৫ মিনিট সময় লাগতে পারে। এরপর পেজটি রিফ্রেশ (Ctrl+F5) করুন।`
+        : `Add this origin (${origin}) to Authorized JavaScript origins in the Google Cloud Console. Changes may take 2-5 minutes to take effect, then refresh the page (Ctrl+F5).`;
     onError?.(msg);
   };
 

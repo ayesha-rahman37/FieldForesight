@@ -24,6 +24,7 @@ def scenario(
         return compute(
             crop=request.crop,
             region=request.region,
+            season=request.season,
             variety=request.variety,
             cropping_type=request.cropping_type,
             rainfall_pct=request.rainfall_adjustment_percent,
@@ -35,7 +36,7 @@ def scenario(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"সার্ভিস সাময়িকভাবে অনুপলব্ধ: {str(exc)}") from exc
+        raise HTTPException(status_code=503, detail="সার্ভিস সাময়িকভাবে অনুপলব্ধ") from exc
 
 
 @router.post("/stream")
@@ -61,6 +62,7 @@ def scenario_stream(
             res = compute(
                 crop=request.crop,
                 region=request.region,
+                season=request.season,
                 variety=request.variety,
                 cropping_type=request.cropping_type,
                 rainfall_pct=request.rainfall_adjustment_percent,

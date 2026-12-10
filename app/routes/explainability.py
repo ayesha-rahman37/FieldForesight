@@ -15,7 +15,7 @@ def get_explainability(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    explanation = get_explanation(prediction_id, db)
+    explanation = get_explanation(prediction_id, db, user_id=current_user.id)
     if not explanation:
         raise HTTPException(status_code=404, detail="Prediction id not found")
     return explanation

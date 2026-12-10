@@ -29,6 +29,7 @@ dnspython==2.8.0
 durationpy==0.11
 email-validator==2.3.0
 fastapi==0.141.1
+redis==5.2.1
 filelock==4.2.4
 flatbuffers==25.12.19
 fonttools==4.63.0
@@ -142,7 +143,6 @@ shapely==2.1.2
 shellingham==1.5.4
 six==1.17.0
 sniffio==1.3.1
-sqladmin==0.32.0
 SQLAlchemy==2.0.54
 sse-starlette==3.6.0
 stanio==0.5.1
@@ -174,4 +174,4 @@ WTForms==3.2.2
 xxhash==4.0.2
 yarl==1.25.1
 zstandard==0.25.0
-langchain-google-genai>=2.0.0
+langchain-google-genai==4.5.4

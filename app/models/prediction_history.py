@@ -15,6 +15,7 @@ class PredictionHistory(Base):
 
     crop = Column(String(100), nullable=False)
     region = Column(String(100), nullable=False)
+    season = Column(String(20), nullable=True)
     variety = Column(String(50), nullable=False)
     cropping_type = Column(String(50), nullable=False)
 

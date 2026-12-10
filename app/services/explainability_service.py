@@ -156,7 +156,20 @@ def _compute_contributions(avg_rainfall: float, avg_temp: float, ndvi_val: float
     }
 
 
-def get_explanation(prediction_id: int, db: Session) -> ExplainabilityResponse | None:
+def get_explanation(
+    prediction_id: int, db: Session, user_id: int | None = None
+) -> ExplainabilityResponse | None:
+    # Ownership: when a user is known, the prediction must belong to them
+    # (guest rows with user_id NULL stay readable by their creator flow only
+    # via the prediction route; authenticated cross-user access is denied).
+    _owner_row = (
+        db.query(PredictionHistory.user_id)
+        .filter(PredictionHistory.id == prediction_id)
+        .first()
+    )
+    if user_id is not None:
+        if _owner_row is None or _owner_row[0] != user_id:
+            return None
     cached = (
         db.query(ExplainabilityCache)
         .filter(ExplainabilityCache.prediction_id == prediction_id)

@@ -23,7 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install lightweight CPU-only PyTorch first to avoid massive CUDA binaries (~5GB savings)
-RUN pip install torch --index-url https://download.pytorch.org/whl/cpu
+RUN pip install "torch==2.14.1" --index-url https://download.pytorch.org/whl/cpu
 
 # Copy and install python dependencies
 COPY requirements.txt .
@@ -48,7 +48,7 @@ EXPOSE 8000
 
 # Health check to ensure FastAPI is responding
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD curl -f http://localhost:${PORT:-8000}/docs || exit 1
+    CMD curl -f http://localhost:${PORT:-8000}/ || exit 1
 
 # Start Uvicorn server dynamically binding to Render/Cloud $PORT
 CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

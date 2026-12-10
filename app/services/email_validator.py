@@ -51,22 +51,40 @@ _RESOLVED_DOMAINS_CACHE = {
 }
 
 
+_DNS_CACHE_MAX = 4096
+_DNS_TIMEOUT_SECONDS = 2.0
+
+
 def _verify_domain_dns(domain: str) -> bool:
     """
     Checks if a domain has active DNS resolution on the internet.
-    Caches verified domains in memory.
+    Cached (bounded) with a hard timeout so a slow resolver cannot hang
+    the request thread (#5).
     """
+    from concurrent.futures import ThreadPoolExecutor
+    from concurrent.futures import TimeoutError as _FuturesTimeout
+
     domain = domain.lower()
     if domain in _RESOLVED_DOMAINS_CACHE:
         return _RESOLVED_DOMAINS_CACHE[domain]
 
-    try:
+    def _lookup() -> bool:
         socket.getaddrinfo(domain, None, socket.AF_UNSPEC, socket.SOCK_STREAM)
-        _RESOLVED_DOMAINS_CACHE[domain] = True
         return True
+
+    try:
+        executor = ThreadPoolExecutor(max_workers=1)
+        try:
+            result = executor.submit(_lookup).result(timeout=_DNS_TIMEOUT_SECONDS)
+        finally:
+            executor.shutdown(wait=False)
     except Exception:
-        _RESOLVED_DOMAINS_CACHE[domain] = False
-        return False
+        result = False
+
+    if len(_RESOLVED_DOMAINS_CACHE) >= _DNS_CACHE_MAX:
+        _RESOLVED_DOMAINS_CACHE.pop(next(iter(_RESOLVED_DOMAINS_CACHE)), None)
+    _RESOLVED_DOMAINS_CACHE[domain] = result
+    return result
 
 
 def validate_email_address(

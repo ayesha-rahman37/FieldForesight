@@ -43,7 +43,32 @@ def read_date(text):
     return None
 
 
+ALLOWED_HOSTS = {"www.bamis.gov.bd", "dae.gov.bd", "mofood.gov.bd", "market.dam.gov.bd"}
+
+
+def assert_public_host(url):
+    """SSRF guard (#9): fixed gov-host allowlist + block private/reserved IPs.
+
+    The URLs fetched here are module constants, but defense-in-depth:
+    reject non-allowlisted hosts and any hostname resolving to a
+    non-public address before connecting. (DNS-rebinding TOCTOU between
+    this check and urlopen remains a documented residual.)
+    """
+    import ipaddress
+    import socket
+
+    parsed = urlsplit(url)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or host not in ALLOWED_HOSTS:
+        raise ValueError(f"Blocked non-allowlisted host: {host or url}")
+    for info in socket.getaddrinfo(host, None):
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            raise ValueError(f"Blocked non-public resolved IP for {host}")
+
+
 def fetch(url):
+    assert_public_host(url)
     request = Request(url, headers={"User-Agent": "FieldForesight/1.0 (public government data reader)", "Cache-Control": "no-cache"})
     with urlopen(request, timeout=6) as res:
         if urlsplit(res.url).hostname != urlsplit(url).hostname:

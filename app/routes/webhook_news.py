@@ -1,8 +1,9 @@
 import os
-from typing import List, Optional
+from hmac import compare_digest
+from typing import Annotated, List, Optional
 from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Header, status
-from pydantic import BaseModel
+from fastapi import APIRouter, Body, Depends, HTTPException, Header, Query, status
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -10,15 +11,26 @@ from app.models.agri_alert import AgriAlert
 
 router = APIRouter(prefix="/api/webhooks", tags=["Webhooks"])
 
-WEBHOOK_SECRET = os.getenv("N8N_WEBHOOK_SECRET", "super-secret-fieldforesight-key")
+# No hardcoded default: the secret MUST come from the environment.
+# Unset -> fail closed (503) rather than trusting a known/default value.
+WEBHOOK_SECRET = os.getenv("N8N_WEBHOOK_SECRET", "").strip()
+MAX_WEBHOOK_ITEMS = 100
 
 
 class NewsAlertItem(BaseModel):
-    title: str
-    url: str
-    summary: Optional[str] = None
-    district: Optional[str] = "National"
-    risk_tag: Optional[str] = "General"
+    @field_validator("url")
+    @classmethod
+    def _validate_url(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not (v.startswith("https://") or v.startswith("http://")):
+            raise ValueError("url must be http(s)")
+        return v
+
+    title: str = Field(..., max_length=500)
+    url: str = Field(..., max_length=2000)
+    summary: Optional[str] = Field(None, max_length=5000)
+    district: Optional[str] = Field("National", max_length=100)
+    risk_tag: Optional[str] = Field("General", max_length=100)
 
 
 class NewsAlertResponse(BaseModel):
@@ -36,7 +48,7 @@ class NewsAlertResponse(BaseModel):
 
 @router.post("/agri-news", status_code=status.HTTP_201_CREATED)
 def receive_scraped_agri_news(
-    payload: List[NewsAlertItem],
+    payload: Annotated[List[NewsAlertItem], Body(max_length=MAX_WEBHOOK_ITEMS)],
     x_webhook_secret: Optional[str] = Header(None, alias="X-Webhook-Secret"),
     db: Session = Depends(get_db),
 ):
@@ -44,7 +56,12 @@ def receive_scraped_agri_news(
     Webhook endpoint called by n8n scheduled workflow.
     Validates X-Webhook-Secret, deduplicates by URL, and persists agricultural alerts.
     """
-    if x_webhook_secret != WEBHOOK_SECRET:
+    if not WEBHOOK_SECRET:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Webhook secret not configured (set N8N_WEBHOOK_SECRET)",
+        )
+    if not x_webhook_secret or not compare_digest(x_webhook_secret, WEBHOOK_SECRET):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invalid or missing X-Webhook-Secret header",
@@ -90,7 +107,7 @@ def receive_scraped_agri_news(
 @router.get("/alerts", response_model=List[NewsAlertResponse])
 def get_latest_alerts(
     district: Optional[str] = None,
-    limit: int = 10,
+    limit: int = Query(10, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
     """

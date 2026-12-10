@@ -24,14 +24,6 @@ export const streamScenario = async (
   signal?: AbortSignal
 ): Promise<void> => {
   const baseURL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
-  const token = localStorage.getItem('access_token');
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
   const res = await fetch(`${baseURL}/api/scenario/stream`, {
     method: 'POST',
     headers,

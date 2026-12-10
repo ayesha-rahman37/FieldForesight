@@ -5,11 +5,10 @@ Decides what a farmer should do or avoid in the next few days from
 (existing forecast service output).
 
 Rules are NOT hardcoded here:
-- Decision structure and thresholds live in app/data/action_rules.json.
-- Every threshold in that file is copied from docs/rule-config.md, which
-  is also loaded into Neo4j as (:Rule) nodes. At runtime this service
-  fetches rule source/enabled/verified from Neo4j first and falls back
-  to parsing docs/rule-config.md when the graph is unavailable.
+- Decision structure and thresholds live in the `decisions` section of
+  rulebook/rules.yaml (the single source of truth, in git). Rule
+  source/enabled/verified are fetched from Neo4j (:Rule nodes) first
+  and fall back to rulebook/rules.yaml when the graph is unavailable.
 - A rule with any null required value, or whose referenced rule-config
   rule is disabled, is DISABLED and never triggers.
 
@@ -19,7 +18,6 @@ certainty about future weather.
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 import re
@@ -33,8 +31,6 @@ from app.services.risk_service import HAOR_FLOOD_REGIONS
 logger = logging.getLogger(__name__)
 
 _SERVICE_DIR = Path(__file__).resolve().parent
-ACTION_RULES_PATH = _SERVICE_DIR.parent / "data" / "action_rules.json"
-
 FORECAST_UNAVAILABLE_BN = "পূর্বাভাস এখন পাওয়া যাচ্ছে না"
 FORECAST_UNAVAILABLE_EN = "Forecast is currently unavailable"
 NO_PLAN_BN = "পরামর্শ পেতে বপনের তারিখ যোগ করুন"
@@ -61,50 +57,31 @@ _RULE_ID_RE = re.compile(r"^[A-Z]-[A-Z0-9]+$")
 
 
 # ---------------------------------------------------------------------------
-# Rule loading: Neo4j first, docs/rule-config.md fallback
+# Rule loading: Neo4j first, rulebook/rules.yaml fallback (via rulebook_service)
 # ---------------------------------------------------------------------------
-def _md_candidates() -> List[Path]:
-    return [
-        _SERVICE_DIR.parents[1] / "docs" / "rule-config.md",
-        Path.cwd() / "docs" / "rule-config.md",
-        _SERVICE_DIR.parent.parent / "docs" / "rule-config.md",
-    ]
-
-
-def load_md_rules(path: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
-    """Parse docs/rule-config.md tables into {rule_id: meta}."""
-    candidates = [path] if path else _md_candidates()
-    md_path = next((p for p in candidates if p and Path(p).exists()), None)
-    if md_path is None:
-        logger.warning("rule-config.md not found in %s", candidates)
-        return {}
+def load_rulebook_meta(path: Optional[Path] = None) -> Dict[str, Dict[str, Any]]:
+    """Rule meta {rule_id: meta} from rulebook_service (single YAML reader)."""
+    from app.services import rulebook_service
 
     rules: Dict[str, Dict[str, Any]] = {}
-    for line in Path(md_path).read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line.startswith("|"):
-            continue
-        cells = [c.strip() for c in line.strip("|").split("|")]
-        if len(cells) < 6 or not _RULE_ID_RE.match(cells[0]):
-            continue
-        flag_cell = cells[5].lower()
-        enabled = flag_cell.startswith("true")
-        verified = False
-        if "/" in flag_cell:
-            verified = flag_cell.split("/", 1)[1].strip().startswith("true")
-        source_cell = cells[4]
-        source_name, _, source_url = source_cell.partition(" — ")
-        rules[cells[0]] = {
-            "rule_id": cells[0],
-            "crop_season_stage": cells[1],
-            "condition_text": cells[2],
-            "advice": cells[3],
-            "source_name": source_name.strip(),
-            "source_url": source_url.strip(),
-            "enabled": enabled,
-            "verified": verified,
+    for rule in rulebook_service.list_rules():
+        source = rule.get("source") or {}
+        rules[rule["id"]] = {
+            "rule_id": rule["id"],
+            "crop_season_stage": f"{rule.get('crop')} / {rule.get('season')} / {rule.get('stage_text')}",
+            "condition_text": rule.get("condition_text") or "",
+            "advice": rule.get("advice_en") or "",
+            "source_name": source.get("name") or "",
+            "source_url": source.get("url") or "",
+            "enabled": bool(rule.get("enabled")),
+            "verified": bool(rule.get("verified")),
+            "flag_note": rule.get("enabled_note") or "",
         }
     return rules
+
+
+# Backwards-compatible alias (old docs/rule-config.md loader).
+load_md_rules = load_rulebook_meta
 
 
 def load_graph_rules() -> Optional[Dict[str, Dict[str, Any]]]:
@@ -147,7 +124,7 @@ def load_graph_rules() -> Optional[Dict[str, Dict[str, Any]]]:
             }
         driver.close()
     except Exception as exc:  # graph unavailable -> md fallback
-        logger.warning("Neo4j rule load failed, falling back to rule-config.md: %s", exc)
+        logger.warning("Neo4j rule load failed, falling back to rulebook/rules.yaml: %s", exc)
         return None
     return rules or None
 
@@ -156,13 +133,14 @@ def get_rule_meta() -> Tuple[Dict[str, Dict[str, Any]], str]:
     graph = load_graph_rules()
     if graph:
         return graph, "Neo4j"
-    return load_md_rules(), "docs/rule-config.md"
+    return load_rulebook_meta(), "rulebook/rules.yaml"
 
 
 def load_action_rules(path: Optional[Path] = None) -> List[Dict[str, Any]]:
-    config_path = Path(path) if path else ACTION_RULES_PATH
-    data = json.loads(Path(config_path).read_text(encoding="utf-8"))
-    return list(data.get("rules", []))
+    """Decision rules from rulebook_service (decisions section of rules.yaml)."""
+    from app.services import rulebook_service
+
+    return rulebook_service.list_decisions()
 
 
 # ---------------------------------------------------------------------------
@@ -461,7 +439,7 @@ def build_daily_actions(
     forecast: Optional[Dict[str, Any]],
     today: Optional[date] = None,
     meta: Optional[Dict[str, Dict[str, Any]]] = None,
-    meta_source: str = "docs/rule-config.md",
+    meta_source: str = "rulebook/rules.yaml",
     action_rules: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Build Today's Actions for one crop plan + district forecast.

@@ -22,10 +22,17 @@ def prepare_yield_features(df: pd.DataFrame) -> pd.DataFrame:
     )
 
     data = data.sort_values("year")
-    data = data.drop_duplicates(
-        subset=["year"],
-        keep="last"
-    )
+    # A season is part of the observation key. Only exact
+    # crop + region + season + year duplicates are removed; distinct
+    # seasons in the same year must all survive.
+    dedupe_keys = [
+        column
+        for column in ("crop", "region", "season", "year")
+        if column in data.columns
+    ]
+    if "year" not in dedupe_keys:
+        dedupe_keys.append("year")
+    data = data.drop_duplicates(subset=dedupe_keys, keep="last")
     data = data.reset_index(drop=True)
 
     data["ds"] = pd.to_datetime(

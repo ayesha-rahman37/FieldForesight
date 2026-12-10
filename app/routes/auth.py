@@ -3,7 +3,7 @@ import os
 from datetime import datetime, timedelta, timezone
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
@@ -20,7 +20,15 @@ from app.schemas.auth import (
     TokenResponse,
     UserResponse,
 )
-from app.services.auth_service import get_current_user, security
+from app.services.auth_service import (
+    SESSION_COOKIE_NAME,
+    clear_session_cookie,
+    create_session,
+    get_current_user,
+    hash_session_token,
+    security_optional,
+    set_session_cookie,
+)
 from app.services.security import hash_password, verify_password
 from app.services.email_validator import validate_email_address
 
@@ -32,7 +40,7 @@ def _utcnow_naive():
 
 
 @router.post("/register", response_model=TokenResponse)
-def register_user(data: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+def register_user(data: RegisterRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     lang = request.headers.get("Accept-Language", "en")
     is_valid, err_msg = validate_email_address(data.email, language=lang)
     if not is_valid:
@@ -76,31 +84,21 @@ def register_user(data: RegisterRequest, request: Request, db: Session = Depends
             )
             db.add(pref)
 
-        session_token = secrets.token_urlsafe(32)
-        expires_at = _utcnow_naive() + timedelta(hours=24)
-
-        new_session = UserSession(
-            user_id=new_user.id,
-            session_token=session_token,
-            expires_at=expires_at,
-        )
-        db.add(new_session)
+        session_token = create_session(db, new_user.id)
         db.commit()
     except HTTPException:
         db.rollback()
         raise
     except Exception as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail=f"Registration failed: {exc}") from exc
+        raise HTTPException(status_code=500, detail="Registration failed") from exc
 
-    return {
-        "access_token": session_token,
-        "token_type": "bearer",
-    }
+    set_session_cookie(response, session_token)
+    return {"token_type": "cookie"}
 
 
 @router.post("/login", response_model=TokenResponse)
-def login_user(data: LoginRequest, db: Session = Depends(get_db)):
+def login_user(data: LoginRequest, response: Response, db: Session = Depends(get_db)):
     identity = data.username.strip()
     user = db.query(User).filter(User.username == identity).first()
     if user is None and identity:
@@ -120,78 +118,74 @@ def login_user(data: LoginRequest, db: Session = Depends(get_db)):
             detail="User account is inactive",
         )
 
-    session_token = secrets.token_urlsafe(32)
-    expires_at = _utcnow_naive() + timedelta(hours=24)
-
-    new_session = UserSession(
-        user_id=user.id,
-        session_token=session_token,
-        expires_at=expires_at,
-    )
-    db.add(new_session)
+    session_token = create_session(db, user.id)
     db.commit()
 
-    return {
-        "access_token": session_token,
-        "token_type": "bearer",
-    }
+    set_session_cookie(response, session_token)
+    return {"token_type": "cookie"}
 
 
 @router.post("/oauth/google", response_model=TokenResponse)
-def google_oauth_login(data: GoogleOAuthRequest, request: Request, db: Session = Depends(get_db)):
+def google_oauth_login(data: GoogleOAuthRequest, request: Request, response: Response, db: Session = Depends(get_db)):
     """
-    Verifies Google ID token from Google Identity Services (GIS).
-    Provisions or looks up user by email, and issues secure 24-hr session token.
+    Verifies a Google ID token with the official Google library ONLY.
+
+    - Missing GOOGLE_CLIENT_ID -> 500 (audience is never None).
+    - Any verification exception -> 401. There is NO unverified-payload
+      fallback: email/sub from an unverified token are never trusted.
+    - Claims are re-checked (iss/aud/exp/sub/email); email_verified is
+      intentionally not required.
+    - User lookup: google_sub first; email match with empty google_sub
+      links the account; email match with a DIFFERENT google_sub -> 409.
     """
-    token_str = data.credential.strip()
     google_client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    if not google_client_id:
+        raise HTTPException(status_code=500, detail="Google auth not configured")
 
-    email = None
-    name = None
-
-    # 1. Attempt official Google cryptographic token verification
     try:
         from google.oauth2 import id_token
         from google.auth.transport import requests as google_requests
 
-        req = google_requests.Request()
         id_info = id_token.verify_oauth2_token(
-            token_str,
-            req,
-            google_client_id if google_client_id else None,
+            data.credential.strip(),
+            google_requests.Request(),
+            google_client_id,
         )
-        email = id_info.get("email")
-        name = id_info.get("name") or id_info.get("given_name")
     except Exception:
-        # 2. Fallback: Parse unverified JWT payload for testing / offline execution
-        try:
-            import json
-            import base64
+        raise HTTPException(status_code=401, detail="Invalid Google token")
 
-            parts = token_str.split(".")
-            if len(parts) >= 2:
-                padded = parts[1] + "=" * ((4 - len(parts[1]) % 4) % 4)
-                decoded = base64.urlsafe_b64decode(padded.encode("utf-8")).decode("utf-8")
-                payload = json.loads(decoded)
-                email = payload.get("email")
-                name = payload.get("name")
-        except Exception:
-            pass
+    iss = id_info.get("iss")
+    aud = id_info.get("aud")
+    exp = id_info.get("exp")
+    sub = id_info.get("sub")
+    email = id_info.get("email")
+    name = id_info.get("name") or id_info.get("given_name")
 
-    if not email:
-        raise HTTPException(
-            status_code=401,
-            detail="গুগল অথেনটিকেশন ব্যর্থ হয়েছে। অনুগ্রহ করে পুনরায় চেষ্টা করুন।",
-        )
+    if iss not in ("accounts.google.com", "https://accounts.google.com"):
+        raise HTTPException(status_code=401, detail="Invalid Google token issuer")
+    if aud != google_client_id:
+        raise HTTPException(status_code=401, detail="Invalid Google token audience")
+    if not exp or float(exp) < datetime.now(timezone.utc).timestamp():
+        raise HTTPException(status_code=401, detail="Google token expired")
+    if not sub or not email:
+        raise HTTPException(status_code=401, detail="Google token missing required claims")
 
     lang = request.headers.get("Accept-Language", "en")
     is_valid, err_msg = validate_email_address(email, language=lang)
     if not is_valid:
         raise HTTPException(status_code=400, detail=err_msg)
 
-    # 3. Lookup user or Auto-provision new Farmer account
-    user = db.query(User).filter(User.email == email).first()
-    if not user:
+    # Lookup by google_sub first; then email (link or conflict).
+    user = db.query(User).filter(User.google_sub == sub).first()
+    if user is None:
+        by_email = db.query(User).filter(User.email == email).first()
+        if by_email is not None:
+            if by_email.google_sub:
+                raise HTTPException(status_code=409, detail="Account already linked to a different Google account")
+            by_email.google_sub = sub
+            user = by_email
+            db.commit()
+    if user is None:
         farmer_role = db.query(Role).filter(Role.name == "farmer").first()
         if not farmer_role:
             farmer_role = Role(name="farmer")
@@ -205,6 +199,7 @@ def google_oauth_login(data: GoogleOAuthRequest, request: Request, db: Session =
         user = User(
             username=username,
             email=email,
+            google_sub=sub,
             password_hash="oauth_managed_google",
             role_id=farmer_role.id,
             is_active=True,
@@ -226,22 +221,11 @@ def google_oauth_login(data: GoogleOAuthRequest, request: Request, db: Session =
             detail="User account is inactive",
         )
 
-    # 4. Issue secure 24-hr session token
-    session_token = secrets.token_urlsafe(32)
-    expires_at = _utcnow_naive() + timedelta(hours=24)
-
-    new_session = UserSession(
-        user_id=user.id,
-        session_token=session_token,
-        expires_at=expires_at,
-    )
-    db.add(new_session)
+    session_token = create_session(db, user.id)
     db.commit()
 
-    return {
-        "access_token": session_token,
-        "token_type": "bearer",
-    }
+    set_session_cookie(response, session_token)
+    return {"token_type": "cookie"}
 
 
 @router.get("/me", response_model=UserResponse)
@@ -261,17 +245,22 @@ def get_my_profile(current_user: User = Depends(get_current_user), db: Session =
 
 @router.post("/logout")
 def logout_user(
-    credentials: HTTPAuthorizationCredentials = Depends(security),
+    request: Request,
+    response: Response,
+    credentials: HTTPAuthorizationCredentials | None = Depends(security_optional),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    (
-        db.query(UserSession)
-        .filter(
-            UserSession.user_id == current_user.id,
-            UserSession.session_token == credentials.credentials,
+    raw_token = request.cookies.get(SESSION_COOKIE_NAME) or (credentials.credentials if credentials else None)
+    if raw_token:
+        (
+            db.query(UserSession)
+            .filter(
+                UserSession.user_id == current_user.id,
+                UserSession.session_token == hash_session_token(raw_token),
+            )
+            .delete()
         )
-        .delete()
-    )
-    db.commit()
+        db.commit()
+    clear_session_cookie(response)
     return {"message": "Logged out successfully"}

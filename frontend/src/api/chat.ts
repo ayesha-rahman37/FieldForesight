@@ -112,22 +112,12 @@ export const streamChat = async (
 
   const baseURL = import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? 'https://fieldforesight.onrender.com' : 'http://localhost:8000');
 
-  const token = localStorage.getItem('access_token');
-
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    Accept: 'text/event-stream',
-  };
-
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
   const response = await fetch(
     `${baseURL}/api/chat/stream`,
     {
       method: 'POST',
       headers,
+      credentials: 'include',
       body: JSON.stringify(payload),
       signal,
     }

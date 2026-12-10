@@ -32,11 +32,19 @@ interface AdvisoryResponse {
   model?: string;
   is_fallback?: boolean;
   verified?: boolean;
+  advisory_rule_items?: Array<{
+    kind: string;
+    text: string;
+    rule_ids: string[];
+    sources?: Array<{ name: string; url?: string | null }>;
+    verified?: boolean;
+  }>;
 }
 
 interface BanglaAdvisorySectionProps {
   crop: string;
   region: string;
+  season?: string;
   yieldVal: number;
   variety?: string;
   predictionId?: number | null;
@@ -46,6 +54,7 @@ interface BanglaAdvisorySectionProps {
 export const BanglaAdvisorySection: React.FC<BanglaAdvisorySectionProps> = ({
   crop,
   region,
+  season,
   yieldVal,
   variety = 'HYV',
   predictionId,
@@ -66,6 +75,7 @@ export const BanglaAdvisorySection: React.FC<BanglaAdvisorySectionProps> = ({
       const res = await api.post<AdvisoryResponse>('/api/advisory/generate', {
         crop,
         region,
+        season,
         variety,
         predicted_yield: yieldVal,
         prediction_id: predictionId || undefined,
@@ -78,7 +88,7 @@ export const BanglaAdvisorySection: React.FC<BanglaAdvisorySectionProps> = ({
       // Fallback to GET endpoint
       try {
         const getRes = await api.get<AdvisoryResponse>('/api/advisory/generate', {
-          params: { crop, region, variety, yield: yieldVal, prediction_id: predictionId || undefined },
+          params: { crop, region, season, variety, yield: yieldVal, prediction_id: predictionId || undefined },
         });
         setData(getRes.data);
         if (onAdvisoryLoaded) {
@@ -254,9 +264,29 @@ export const BanglaAdvisorySection: React.FC<BanglaAdvisorySectionProps> = ({
       <div className="p-4 rounded-xl bg-[#F4F1EA] border border-[#E2DDD2] text-[#1F2925] relative">
         <div className="flex items-start gap-3">
           <span className="text-xl select-none">📢</span>
-          <p className="text-[14px] sm:text-[15px] leading-relaxed font-normal text-slate-800">
-            {data.advisory_text}
-          </p>
+          <div>
+            <p className="text-[14px] sm:text-[15px] leading-relaxed font-normal text-slate-800">
+              {data.advisory_text}
+            </p>
+            {data.advisory_rule_items && data.advisory_rule_items.length > 0 && (
+              <div className="mt-2 space-y-1">
+                {data.advisory_rule_items.map((item, idx) => (
+                  <div key={idx} className="text-[12px] leading-relaxed text-slate-700">
+                    <span className={item.kind === 'dont' ? 'text-red-700 font-bold' : 'text-emerald-800 font-bold'}>
+                      {item.kind === 'dont' ? '✗ ' : '✓ '}
+                    </span>
+                    {item.text}{' '}
+                    {item.rule_ids.map((rid) => (
+                      <span key={rid} className="inline-block px-1.5 py-0.5 mx-0.5 rounded bg-emerald-100 border border-emerald-300 text-emerald-900 text-[10px] font-bold align-middle">{rid}</span>
+                    ))}
+                    <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold align-middle ${item.verified ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'}`}>
+                      {item.verified ? t('যাচাইকৃত', 'Verified') : t('যাচাই হয়নি', 'Not verified')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

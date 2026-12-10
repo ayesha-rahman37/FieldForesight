@@ -8,7 +8,7 @@ from app.schemas.personalization import (
     SavePreferenceRequest,
     SaveResponse,
 )
-from app.services.auth_service import get_current_user, get_optional_current_user
+from app.services.auth_service import get_current_user
 from app.services.personalization_service import get_user_preferences, save_preference
 
 router = APIRouter()
@@ -18,14 +18,16 @@ router = APIRouter()
 def save_preferences(
     request: SavePreferenceRequest,
     db: Session = Depends(get_db),
-    current_user: User | None = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
-    user_id = current_user.id if current_user else request.user_id
+    # Ownership: always act on the authenticated user's own preferences;
+    # any client-supplied user_id is ignored.
+    user_id = current_user.id
     try:
         save_preference(user_id, request.crop, request.region, db)
     except Exception as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail=f"Failed to save preferences: {exc}") from exc
+        raise HTTPException(status_code=500, detail="Failed to save preferences") from exc
     return SaveResponse(success=True, message="Preferences saved")
 
 
@@ -41,7 +43,7 @@ def get_my_preferences(
 def get_user_preferences_by_id(
     user_id: int,
     db: Session = Depends(get_db),
-    current_user: User | None = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
-    target_id = current_user.id if current_user else user_id
-    return get_user_preferences(target_id, db)
+    # Ownership: users may only read their own preferences.
+    return get_user_preferences(current_user.id, db)

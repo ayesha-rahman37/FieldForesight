@@ -1,4 +1,5 @@
 import asyncio
+import os
 
 import json
 import time
@@ -6,15 +7,15 @@ import uuid
 from collections import defaultdict
 from typing import Dict, List
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.database import SessionLocal
+from app.database import get_db, SessionLocal
 from app.models.user import User
 from app.models.chat_message import ChatMessage
 from app.schemas.chat import ChatRequest, ChatResponse, ChatStreamRequest
-from app.services.auth_service import get_current_user
+from app.services.auth_service import get_current_user, get_optional_current_user
 from app.services.chat_service import generate_chat_response
 from app.services.langgraph_agent import (
     run_agent_turn,
@@ -127,7 +128,14 @@ def chat_agent_endpoint(
             flush=True,
         )
 
-        return generate_chat_response(request)
+        # Fail closed: never serve the unguarded fallback generator.
+        return ChatResponse(
+            reply="দুঃখিত, এই মুহূর্তে উত্তর তৈরি করা যাচ্ছে না। অনুগ্রহ করে কিছুক্ষণ পরে আবার চেষ্টা করুন।",
+            conversation_id=conv_id,
+            sources=[],
+            tools_used=[],
+            trace_steps=["service_unavailable"],
+        )
 
 
 # ============================================================
@@ -135,8 +143,23 @@ def chat_agent_endpoint(
 # ============================================================
 
 @router.get("/graph/status")
-def graph_status_endpoint():
+def graph_status_endpoint(
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    # Public in dev (health probe); authenticated in production (#12).
+    if os.getenv("ENVIRONMENT", "").strip().lower() == "production":
+        from fastapi.security import HTTPAuthorizationCredentials
 
+        auth_header = request.headers.get("Authorization", "")
+        credentials = (
+            HTTPAuthorizationCredentials(scheme="Bearer", credentials=auth_header[7:].strip())
+            if auth_header.startswith("Bearer ")
+            else None
+        )
+        user = get_optional_current_user(request, credentials, db)
+        if not user:
+            raise HTTPException(status_code=401, detail="Authentication required")
     return check_graph_connection()
 
 
@@ -219,6 +242,7 @@ def chat_stream_endpoint(
 
             if (
                 simulate_failure
+                and os.getenv("ALLOW_SIMULATE_FAILURE", "").strip().lower() in ("1", "true", "yes", "on")
                 and request.message == "SIMULATE_IMMEDIATE_FAIL"
             ):
 

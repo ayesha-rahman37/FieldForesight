@@ -15,6 +15,7 @@ import { ErrorState } from '../../components/common/ErrorState';
 interface AdvisoryRisksCardProps {
   crop: string;
   region: string;
+  season?: string;
   yieldVal: number;
   variety?: string;
   predictionId?: number | null;
@@ -43,11 +44,19 @@ interface AdvisoryResponse {
   model?: string;
   is_fallback?: boolean;
   verified?: boolean;
+  advisory_rule_items?: Array<{
+    kind: string;
+    text: string;
+    rule_ids: string[];
+    sources?: Array<{ name: string; url?: string | null }>;
+    verified?: boolean;
+  }>;
 }
 
 export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
   crop,
   region,
+  season,
   yieldVal,
   variety = 'HYV',
   predictionId,
@@ -71,6 +80,7 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
       const res = await api.post<AdvisoryResponse>('/api/advisory/generate', {
         crop,
         region,
+        season,
         variety,
         predicted_yield: yieldVal,
         lower_bound: lowerBound,
@@ -86,6 +96,7 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
           params: {
             crop,
             region,
+            season,
             variety,
             yield: yieldVal,
             prediction_id: predictionId || undefined,
@@ -106,7 +117,7 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
       window.speechSynthesis.cancel();
       setSpeaking(false);
     }
-  }, [crop, region, yieldVal, variety, predictionId, rainfallAdj, tempAdj]);
+  }, [crop, region, season, yieldVal, variety, predictionId, rainfallAdj, tempAdj]);
 
   const toggleActionItem = (index: number) => {
     setCompletedItems((prev) => ({
@@ -248,6 +259,39 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
                 <p className="text-xs text-slate-700 leading-relaxed mt-1.5 font-medium">
                   {advisory.advisory_text}
                 </p>
+                {advisory.advisory_rule_items && advisory.advisory_rule_items.length > 0 && (
+                  <div className="mt-2 space-y-1.5">
+                    {advisory.advisory_rule_items.map((item, idx) => (
+                      <div key={idx} className="text-[11px] leading-relaxed">
+                        <span className={item.kind === 'dont' ? 'text-red-700 font-bold' : 'text-emerald-800 font-bold'}>
+                          {item.kind === 'dont' ? '✗ ' : '✓ '}
+                        </span>
+                        <span className="text-slate-800">{item.text}</span>{' '}
+                        {item.rule_ids.map((rid) => (
+                          <span key={rid} className="inline-block px-1.5 py-0.5 mx-0.5 rounded bg-emerald-100 border border-emerald-300 text-emerald-900 text-[10px] font-bold align-middle">
+                            {rid}
+                          </span>
+                        ))}
+                        {item.sources && item.sources.length > 0 && (
+                          <span className="text-slate-500">
+                            {' — '}
+                            {item.sources.map((src, si) => (
+                              <span key={si}>
+                                {si > 0 ? '; ' : ''}
+                                {src.url ? (
+                                  <a href={src.url} target="_blank" rel="noreferrer" className="underline">{src.name}</a>
+                                ) : src.name}
+                              </span>
+                            ))}
+                          </span>
+                        )}{' '}
+                        <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold align-middle ${item.verified ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'}`}>
+                          {item.verified ? t('যাচাইকৃত', 'Verified') : t('যাচাই হয়নি', 'Not verified')}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 

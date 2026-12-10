@@ -3,6 +3,13 @@ FieldForesight Agent Tool Registry:
 Wraps internal ML, Remote Sensing, Database, and Neo4j Graph queries
 as LangChain structured tools for the LangGraph Agronomic Agent.
 Guarantees non-empty JSON string responses for strict Groq API tool-call compliance.
+
+Guardrails integrated:
+- Tool capability policy & argument validation
+- Execution caps (max 4 tool calls/turn, max 2 same tool/turn)
+- Sanitized errors (no internal details to model)
+- Provenance tags on all results (source_type, trust_level)
+- Retrieved-text screening for instruction patterns
 """
 
 import json
@@ -11,7 +18,7 @@ from langchain_core.tools import tool
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
-from app.services.prediction_service import get_prediction
+from app.services.prediction_service import NoSeasonalModelError, get_prediction
 from app.services.ndvi_service import get_ndvi_for_region
 from app.models.agri_alert import AgriAlert
 from app.services.graph_service import (
@@ -20,6 +27,11 @@ from app.services.graph_service import (
     query_variety_recommendation,
 )
 from app.services.rag_service import retrieve
+from app.services.guardrails import (
+    create_safe_tool_wrapper,
+    get_tool_call_tracker,
+    ValidationError,
+)
 
 
 def _safe_json(data: Any) -> str:
@@ -29,22 +41,35 @@ def _safe_json(data: Any) -> str:
     return json.dumps(data, ensure_ascii=False)
 
 
-@tool
-def tool_predict_crop_yield(crop: str, region: str, variety: str = "Standard HYV") -> str:
-    """
-    Calculates the 10-year calibrated statistical Prophet crop yield forecast
-    for any of the 64 districts in Bangladesh with 95% confidence intervals.
-    
-    Args:
-        crop: Agricultural crop name in English (Rice, Wheat, Maize, Potato, Mustard, Jute, Lentil).
-        region: District name in Bangladesh (e.g., Rangpur, Dinajpur, Bogura, Dhaka, Rajshahi).
-        variety: Seed variety name (default 'Standard HYV' or specific certified variety).
-    """
+# ============================================================
+# CORE TOOL IMPLEMENTATIONS (without guardrails)
+
+def _tool_error(tool_name: str, exc: Exception, label: str) -> str:
+    """Sanitized core error: generic shape to the model, real exc logged."""
+    import logging
+
+    logging.getLogger("fieldforesight.agent_tools").error(
+        "%s failed: %s", label, exc, exc_info=True
+    )
+    return _safe_json({"status": "tool_error", "tool": tool_name,
+                       "message": "The tool encountered an error and could not complete the request."})
+
+
+# ============================================================
+
+def _predict_crop_yield_core(
+    crop: str,
+    region: str,
+    season: str,
+    variety: str = "Standard HYV",
+) -> str:
+    """Core yield prediction logic (seasonal model only)."""
     db: Session = SessionLocal()
     try:
         pred = get_prediction(
             crop=crop,
             region=region,
+            season=season,
             variety=variety,
             db=db,
         )
@@ -59,21 +84,21 @@ def tool_predict_crop_yield(crop: str, region: str, variety: str = "Standard HYV
             "unit": "metric tonnes per hectare (t/ha)",
         }
         return _safe_json(result)
+    except NoSeasonalModelError as exc:
+        return _safe_json({
+            "status": "no_seasonal_model",
+            "tool": "tool_predict_crop_yield",
+            "message": str(exc),
+            "season": season,
+        })
     except Exception as exc:
-        return _safe_json({"error": f"Failed to calculate yield prediction: {str(exc)}"})
+        return _tool_error("tool_predict_crop_yield", exc, "yield prediction")
     finally:
         db.close()
 
 
-@tool
-def tool_get_satellite_vegetation_health(region: str) -> str:
-    """
-    Retrieves Copernicus Sentinel-2 L2A multispectral canopy vegetation health (NDVI)
-    for a specific district in Bangladesh.
-    
-    Args:
-        region: District name in Bangladesh (e.g., Rangpur, Dinajpur, Bogura, Dhaka).
-    """
+def _get_satellite_vegetation_health_core(region: str) -> str:
+    """Core NDVI retrieval logic."""
     db: Session = SessionLocal()
     try:
         ndvi_res = get_ndvi_for_region(region, db=db)
@@ -91,20 +116,13 @@ def tool_get_satellite_vegetation_health(region: str) -> str:
         }
         return _safe_json(result)
     except Exception as exc:
-        return _safe_json({"error": f"Failed to retrieve Sentinel-2 NDVI: {str(exc)}"})
+        return _tool_error("tool_get_satellite_vegetation_health", exc, "NDVI lookup")
     finally:
         db.close()
 
 
-@tool
-def tool_get_live_disaster_and_market_alerts(district: Optional[str] = None) -> str:
-    """
-    Queries real-time automated ground news, floods, droughts, fertilizer supply,
-    and market price alerts scraped by the n8n orchestrator into PostgreSQL.
-    
-    Args:
-        district: Optional district name to filter ground incidents (e.g. Rangpur, Dinajpur).
-    """
+def _get_live_disaster_and_market_alerts_core(district: Optional[str] = None) -> str:
+    """Core alerts retrieval logic."""
     db: Session = SessionLocal()
     try:
         query = db.query(AgriAlert)
@@ -126,81 +144,41 @@ def tool_get_live_disaster_and_market_alerts(district: Optional[str] = None) -> 
         ]
         return _safe_json(result)
     except Exception as exc:
-        return _safe_json([{"error": f"Failed to query live ground alerts: {str(exc)}"}])
+        return _tool_error("tool_get_live_disaster_and_market_alerts", exc, "alerts query")
     finally:
         db.close()
 
 
-@tool
-def tool_query_agricultural_knowledge_graph(crop: str) -> str:
-    """
-    Performs multi-hop Cypher traversal in the Neo4j Knowledge Graph to find
-    diseases, field symptoms, certified IPM management protocols, and chemical safety rules
-    for a specific agricultural crop.
-    
-    Args:
-        crop: Crop name in English or Bengali (e.g. 'Rice', 'Potato', 'Wheat', 'Mustard', 'ধান', 'আলু').
-    """
+def _query_agricultural_knowledge_graph_core(crop: str) -> str:
+    """Core knowledge graph query logic."""
     try:
         data = query_crop_disease_graph(crop)
         return _safe_json(data)
     except Exception as exc:
-        return _safe_json([{"error": f"Knowledge Graph traversal error: {str(exc)}"}])
+        return _tool_error("tool_query_agricultural_knowledge_graph", exc, "graph query")
 
 
-@tool
-def tool_diagnose_symptom_via_graph(symptom_description: str) -> str:
-    """
-    Performs reverse Graph traversal in the Neo4j Knowledge Graph to identify
-    the disease and crop from a farmer's observed visual field symptoms
-    (e.g., 'সাদা শীষ', 'চোখের দাগ', 'গাছ পুড়ে যাওয়া', 'কুয়াশায় ধসা').
-    
-    Args:
-        symptom_description: Visual symptom keyword or phrase in Bangla or English.
-    """
+def _diagnose_symptom_via_graph_core(symptom_description: str) -> str:
+    """Core symptom diagnosis logic."""
     try:
         data = find_disease_by_symptom(symptom_description)
         return _safe_json(data)
     except Exception as exc:
-        return _safe_json([{"error": f"Symptom graph diagnosis error: {str(exc)}"}])
+        return _tool_error("tool_diagnose_symptom_via_graph", exc, "symptom diagnosis")
 
 
-@tool
-def tool_recommend_crop_varieties(crop: str, district: Optional[str] = None) -> str:
-    """
-    Queries Neo4j Knowledge Graph for certified high-yielding and resilient crop varieties
-    suitable for Bangladesh agro-ecological zones, along with maturity days and disease resistance.
-    
-    Args:
-        crop: Agricultural crop name (Rice, Wheat, Potato, etc.).
-        district: Optional district name.
-    """
+def _recommend_crop_varieties_core(crop: str, district: Optional[str] = None) -> str:
+    """Core variety recommendation logic."""
     try:
         data = query_variety_recommendation(crop, district)
         return _safe_json(data)
     except Exception as exc:
-        return _safe_json([{"error": f"Variety recommendation graph error: {str(exc)}"}])
+        return _tool_error("tool_recommend_crop_varieties", exc, "variety recommendation")
 
 
-
-@tool
-def tool_search_agronomic_documents(
-    query: str,
-    crop: Optional[str] = None
-) -> str:
-    """
-    Searches indexed agricultural documents in ChromaDB.
-
-    Returns retrieved text together with available document
-    title, source, page, section, crop, and relevance score.
-
-    Args:
-        query: Specific agricultural question or topic.
-        crop: Optional crop name filter.
-    """
-
+def _search_agronomic_documents_core(query: str, crop: Optional[str] = None) -> str:
+    """Core document search logic."""
     try:
-
         chunks = retrieve(
             query=query,
             crop=crop,
@@ -208,7 +186,6 @@ def tool_search_agronomic_documents(
         )
 
         if not chunks:
-
             return _safe_json({
                 "status": "no_reliable_source_found",
                 "message": (
@@ -231,13 +208,178 @@ def tool_search_agronomic_documents(
         })
 
     except Exception as exc:
+        import logging
 
+        logging.getLogger("fieldforesight.agent_tools").error(
+            "document retrieval failed: %s", exc, exc_info=True
+        )
         return _safe_json({
-            "status": "retrieval_error",
-            "message": str(exc),
+            "status": "tool_error",
+            "message": "The tool encountered an error and could not complete the request.",
             "results": [],
         })
 
+
+
+
+def _get_rulebook_rules_core(rule_id: str = "") -> str:
+    """Core rulebook lookup logic. Rules come only from rulebook_service."""
+    try:
+        from app.services import rulebook_service
+
+        if rule_id:
+            rule = rulebook_service.get_rule(rule_id)
+            if rule is None:
+                return _safe_json({"status": "not_found", "rule_id": rule_id})
+            return _safe_json({
+                "status": "ok",
+                "rulebook_version": rulebook_service.rulebook_version(),
+                "rule": rule,
+                "instructions": "Cite the rule id (e.g. C-T5) when using this rule. verified=false unless the rule says otherwise.",
+            })
+        return _safe_json({
+            "status": "ok",
+            "rulebook_version": rulebook_service.rulebook_version(),
+            "instructions": "Call again with a rule_id for the full rule text. Rule ids look like A-F3, B-S10, C-T1, G-W1.",
+        })
+    except Exception as exc:
+        return _tool_error("tool_get_rulebook_rules", exc, "rulebook lookup")
+
+
+# ============================================================
+# GUARDED TOOL DEFINITIONS (LangChain @tool decorated)
+# ============================================================
+
+@tool
+def tool_predict_crop_yield(
+    crop: str, region: str, season: str, variety: str = "Standard HYV"
+) -> str:
+    """
+    Calculates the seasonal (crop + district + season) yield forecast with
+    confidence intervals. There is no annual fallback.
+
+    Args:
+        crop: Agricultural crop name in English (Rice, Wheat, Maize, Potato, Mustard, Jute, Lentil).
+        region: District name in Bangladesh (e.g., Rangpur, Dinajpur, Bogura, Dhaka, Rajshahi).
+        season: Season name (Aus, Aman, Boro, Rabi, Kharif).
+        variety: Seed variety name (default 'Standard HYV' or specific certified variety).
+    """
+    return create_safe_tool_wrapper(_predict_crop_yield_core, "tool_predict_crop_yield")(
+        crop=crop, region=region, season=season, variety=variety
+    )
+
+
+@tool
+def tool_get_satellite_vegetation_health(region: str) -> str:
+    """
+    Retrieves Copernicus Sentinel-2 L2A multispectral canopy vegetation health (NDVI)
+    for a specific district in Bangladesh.
+
+    Args:
+        region: District name in Bangladesh (e.g., Rangpur, Dinajpur, Bogura, Dhaka).
+    """
+    return create_safe_tool_wrapper(_get_satellite_vegetation_health_core, "tool_get_satellite_vegetation_health")(
+        region=region
+    )
+
+
+@tool
+def tool_get_live_disaster_and_market_alerts(district: Optional[str] = None) -> str:
+    """
+    Queries real-time automated ground news, floods, droughts, fertilizer supply,
+    and market price alerts scraped by the n8n orchestrator into PostgreSQL.
+
+    Args:
+        district: Optional district name to filter ground incidents (e.g. Rangpur, Dinajpur).
+    """
+    return create_safe_tool_wrapper(_get_live_disaster_and_market_alerts_core, "tool_get_live_disaster_and_market_alerts")(
+        district=district
+    )
+
+
+@tool
+def tool_query_agricultural_knowledge_graph(crop: str) -> str:
+    """
+    Performs multi-hop Cypher traversal in the Neo4j Knowledge Graph to find
+    diseases, field symptoms, certified IPM management protocols, and chemical safety rules
+    for a specific agricultural crop.
+
+    Args:
+        crop: Crop name in English or Bengali (e.g. 'Rice', 'Potato', 'Wheat', 'Mustard', 'ধান', 'আলু').
+    """
+    return create_safe_tool_wrapper(_query_agricultural_knowledge_graph_core, "tool_query_agricultural_knowledge_graph")(
+        crop=crop
+    )
+
+
+@tool
+def tool_diagnose_symptom_via_graph(symptom_description: str) -> str:
+    """
+    Performs reverse Graph traversal in the Neo4j Knowledge Graph to identify
+    the disease and crop from a farmer's observed visual field symptoms
+    (e.g., 'সাদা শীষ', 'চোখের দাগ', 'গাছ পুড়ে যাওয়া', 'কুয়াশায় ধসা').
+
+    Args:
+        symptom_description: Visual symptom keyword or phrase in Bangla or English.
+    """
+    return create_safe_tool_wrapper(_diagnose_symptom_via_graph_core, "tool_diagnose_symptom_via_graph")(
+        symptom_description=symptom_description
+    )
+
+
+@tool
+def tool_recommend_crop_varieties(crop: str, district: Optional[str] = None) -> str:
+    """
+    Queries Neo4j Knowledge Graph for certified high-yielding and resilient crop varieties
+    suitable for Bangladesh agro-ecological zones, along with maturity days and disease resistance.
+
+    Args:
+        crop: Agricultural crop name (Rice, Wheat, Potato, etc.).
+        district: Optional district name.
+    """
+    return create_safe_tool_wrapper(_recommend_crop_varieties_core, "tool_recommend_crop_varieties")(
+        crop=crop, district=district
+    )
+
+
+@tool
+def tool_search_agronomic_documents(
+    query: str,
+    crop: Optional[str] = None
+) -> str:
+    """
+    Searches indexed agricultural documents in ChromaDB.
+
+    Returns retrieved text together with available document
+    title, source, page, section, crop, and relevance score.
+
+    Args:
+        query: Specific agricultural question or topic.
+        crop: Optional crop name filter.
+    """
+    return create_safe_tool_wrapper(_search_agronomic_documents_core, "tool_search_agronomic_documents")(
+        query=query, crop=crop
+    )
+
+
+# ============================================================
+# EXPORTS
+# ============================================================
+
+
+
+@tool
+def tool_get_rulebook_rules(rule_id: str = "") -> str:
+    """
+    Looks up agronomic rules from the rulebook (single source of truth).
+    Always cite the returned rule id (e.g. C-T5) in the source line.
+
+    Args:
+        rule_id: Rulebook rule id such as A-F3, B-S10, C-T1, G-W1 (optional).
+    """
+    return create_safe_tool_wrapper(_get_rulebook_rules_core, "tool_get_rulebook_rules")(
+        rule_id=rule_id
+    )
 
 
 ALL_AGENT_TOOLS = [
@@ -248,5 +390,11 @@ ALL_AGENT_TOOLS = [
     tool_diagnose_symptom_via_graph,
     tool_recommend_crop_varieties,
     tool_search_agronomic_documents,
+    tool_get_rulebook_rules,
 ]
 
+__all__ = [
+    "ALL_AGENT_TOOLS",
+    "get_tool_call_tracker",
+    "ValidationError",
+]

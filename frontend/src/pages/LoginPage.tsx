@@ -45,8 +45,8 @@ export const LoginPage: React.FC = () => {
     setError(null);
     setLoading(true);
     try {
-      const res = await loginUser(username.trim(), password);
-      await login(res.access_token);
+      await loginUser(username.trim(), password);
+      await login();
       if (rememberMe) {
         localStorage.setItem('remember_me', '1');
       } else {

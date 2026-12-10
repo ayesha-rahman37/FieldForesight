@@ -45,6 +45,7 @@ export const sortAlertsBySeverity = (items: RiskAlertItem[]): RiskAlertItem[] =>
 interface WarningCardsProps {
   crop: string;
   region: string;
+  season?: string;
   variety?: string;
   yieldVal?: number;
   initialAlerts?: RiskAlertItem[];
@@ -53,6 +54,7 @@ interface WarningCardsProps {
 export const WarningCards: React.FC<WarningCardsProps> = ({
   crop,
   region,
+  season,
   variety = 'HYV',
   yieldVal,
   initialAlerts,
@@ -68,7 +70,7 @@ export const WarningCards: React.FC<WarningCardsProps> = ({
     setError(false);
     try {
       const res = await api.get<RiskAlertItem[]>('/api/risk/alerts', {
-        params: { crop, region, variety, yield: yieldVal },
+        params: { crop, region, season, variety, yield: yieldVal },
       });
       const sorted = sortAlertsBySeverity(res.data);
       setAlerts(sorted);
@@ -91,7 +93,7 @@ export const WarningCards: React.FC<WarningCardsProps> = ({
     } else {
       loadAlerts();
     }
-  }, [crop, region, variety, yieldVal, initialAlerts]);
+  }, [crop, region, season, variety, yieldVal, initialAlerts]);
 
   const getCategoryIcon = (category: string) => {
     switch (category) {

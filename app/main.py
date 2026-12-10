@@ -51,6 +51,7 @@ from app.routes.varieties import router as varieties_router
 from app.routes.webhook_news import router as webhook_news_router
 from app.routes.weather import router as weather_router
 from app.routes.daily_actions import router as daily_actions_router
+from app.routes.rulebook import router as rulebook_router
 from app.scripts.load_data import load_data
 from app.scripts.seed_samir_data import seed_samir_data
 
@@ -72,105 +73,111 @@ def initialize_database():
         print(f"Warning: seed_agricultural_knowledge_graph failed: {exc}")
 
 
+def _validate_rulebook_at_startup() -> None:
+    """Block startup on structural rulebook errors (Phase 1 guard).
+
+    Bangla/English number mismatches are reported, not blocked on.
+    """
+    import sys as _sys
+    from pathlib import Path as _Path
+
+    repo_root = _Path(__file__).resolve().parent.parent
+    if str(repo_root) not in _sys.path:
+        _sys.path.insert(0, str(repo_root))
+    from rulebook.validate_rulebook import validate_file
+
+    errors, mismatches = validate_file(repo_root / "rulebook" / "rules.yaml")
+    for mismatch in mismatches:
+        print(f"rulebook BN/EN mismatch (report only): {mismatch}")
+    if errors:
+        raise RuntimeError(f"Rulebook validation failed: {errors}")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    _validate_rulebook_at_startup()
     initialize_database()
+    try:
+        from app.services.graph_service import check_graph_connection
+
+        graph_status = check_graph_connection()
+        if graph_status.get("stale"):
+            print(
+                "Warning: Neo4j rule content is stale vs rulebook "
+                f"(graph={graph_status.get('graph_rulebook_version')} "
+                f"rulebook={graph_status.get('rulebook_version')}); "
+                "run scripts/seed_graph.py"
+            )
+    except Exception as exc:
+        print(f"Warning: graph rulebook-version check failed: {exc}")
     yield
 
 
-app = FastAPI(title="FieldForesight API", version="1.0", lifespan=lifespan)
-
-# Mount SQLAdmin interface at /admin when sqladmin is installed
-try:
-    import sys
-    import types
-
-    try:
-        import greenlet  # noqa: F401
-    except ImportError:
-        _greenlet_shim = types.ModuleType("greenlet")
-        _greenlet_shim.getcurrent = lambda: None  # type: ignore[attr-defined]
-        _greenlet_shim.greenlet = object  # type: ignore[attr-defined]
-        sys.modules["greenlet"] = _greenlet_shim
-
-    from sqladmin import Admin, ModelView
-
-    class UserAdmin(ModelView, model=User):
-        column_list = [User.id, User.username, User.email, User.role_id, User.is_active, User.created_at]
-
-    class RoleAdmin(ModelView, model=Role):
-        column_list = [Role.id, Role.name]
-
-    class CropAdmin(ModelView, model=Crop):
-        column_list = [Crop.id, Crop.name, Crop.type]
-
-    class RegionAdmin(ModelView, model=Region):
-        column_list = [Region.id, Region.name]
-
-    class CropVarietyAdmin(ModelView, model=CropVariety):
-        column_list = [CropVariety.id, CropVariety.crop, CropVariety.variety_code, CropVariety.name_en, CropVariety.yield_coefficient]
-
-    class HistoricalYieldAdmin(ModelView, model=HistoricalYield):
-        column_list = [HistoricalYield.id, HistoricalYield.crop_id, HistoricalYield.region_id, HistoricalYield.year, HistoricalYield.rainfall, HistoricalYield.yield_value]
-
-    class PredictionHistoryAdmin(ModelView, model=PredictionHistory):
-        column_list = [PredictionHistory.id, PredictionHistory.user_id, PredictionHistory.crop, PredictionHistory.region, PredictionHistory.predicted_yield, PredictionHistory.created_at]
-
-    class ModelMetadataAdmin(ModelView, model=ModelMetadata):
-        column_list = [ModelMetadata.id, ModelMetadata.crop, ModelMetadata.region, ModelMetadata.model_version, ModelMetadata.mae, ModelMetadata.rmse, ModelMetadata.mape]
-
-    class NDVICacheAdmin(ModelView, model=NDVICache):
-        column_list = [NDVICache.id, NDVICache.region_name, NDVICache.ndvi_value, NDVICache.vegetation_status, NDVICache.computed_at]
-
-    class WeatherForecastCacheAdmin(ModelView, model=WeatherForecastCache):
-        column_list = [WeatherForecastCache.id, WeatherForecastCache.region, WeatherForecastCache.fetched_at, WeatherForecastCache.source, WeatherForecastCache.is_stale, WeatherForecastCache.days]
-
-    class RiskThresholdAdmin(ModelView, model=RiskThreshold):
-        column_list = [RiskThreshold.id, RiskThreshold.crop, RiskThreshold.metric, RiskThreshold.low_threshold, RiskThreshold.medium_threshold, RiskThreshold.high_threshold]
-
-    sql_admin = Admin(app, engine, title="FieldForesight Admin")
-    for view in (
-        UserAdmin,
-        RoleAdmin,
-        CropAdmin,
-        RegionAdmin,
-        CropVarietyAdmin,
-        HistoricalYieldAdmin,
-        PredictionHistoryAdmin,
-        ModelMetadataAdmin,
-        NDVICacheAdmin,
-        WeatherForecastCacheAdmin,
-        RiskThresholdAdmin,
-    ):
-        sql_admin.add_view(view)
-except Exception as exc:
-    print(f"SQLAdmin setup skipped: {exc}")
-
-frontend_origin = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
-origins = list(
-    dict.fromkeys(
-        [
-            frontend_origin,
-            "http://localhost:5173",
-            "http://127.0.0.1:5173",
-            "http://localhost:3000",
-            "http://127.0.0.1:3000",
-            "http://localhost:4173",
-            "http://127.0.0.1:4173",
-        ]
-    )
+_IS_PRODUCTION_EARLY = (
+    os.getenv("ENVIRONMENT", "").strip().lower() == "production"
+    or os.getenv("RENDER", "").strip().lower() == "true"
 )
 
-from app.middleware.rate_limiter import SlidingWindowRateLimiter
+app = FastAPI(
+    title="FieldForesight API",
+    version="1.0",
+    lifespan=lifespan,
+    docs_url=None if _IS_PRODUCTION_EARLY else "/docs",
+    redoc_url=None if _IS_PRODUCTION_EARLY else "/redoc",
+    openapi_url=None if _IS_PRODUCTION_EARLY else "/openapi.json",
+)
 
+# NOTE: No SQLAdmin/browser DB panel is mounted. PostgreSQL is used
+# directly via SQLAlchemy (app/database.py); DB administration happens
+# with psql / the /api/admin JSON API (admin-role gated), never an
+# unauthenticated web panel.
+
+frontend_origin = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
+_is_production = (
+    os.getenv("ENVIRONMENT", "").strip().lower() == "production"
+    or os.getenv("RENDER", "").strip().lower() == "true"
+)
+if _is_production:
+    # Production: explicit configured origin only, HTTPS enforced (#4).
+    if not frontend_origin.startswith("https://"):
+        print(f"WARNING: FRONTEND_ORIGIN {frontend_origin!r} is not HTTPS in production")
+    origins = [frontend_origin]
+    _origin_regex = None
+else:
+    origins = list(
+        dict.fromkeys(
+            [
+                frontend_origin,
+                "http://localhost:5173",
+                "http://127.0.0.1:5173",
+                "http://localhost:3000",
+                "http://127.0.0.1:3000",
+                "http://localhost:4173",
+                "http://127.0.0.1:4173",
+            ]
+        )
+    )
+    _origin_regex = r"https?://(localhost|127\.0\.0\.1)(:\d+)?"
+
+from app.middleware.rate_limiter import SlidingWindowRateLimiter
+from app.middleware.security import (
+    AdminIPAllowlistMiddleware,
+    BodySizeLimitMiddleware,
+    SecurityHeadersMiddleware,
+)
+
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(BodySizeLimitMiddleware)
+app.add_middleware(AdminIPAllowlistMiddleware)
 app.add_middleware(SlidingWindowRateLimiter)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
-    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_origin_regex=_origin_regex,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "Accept-Language",
+                   "X-API-Key", "X-Webhook-Secret", "Last-Event-ID"],
 )
 
 app.include_router(history.router, prefix="/api", tags=["Prediction History"])
@@ -202,6 +209,7 @@ app.include_router(chat_router, prefix="/api/chat", tags=["Chat"])
 app.include_router(webhook_news_router)
 app.include_router(weather_router, prefix="/api", tags=["Weather"])
 app.include_router(daily_actions_router, prefix="/api", tags=["Daily Actions"])
+app.include_router(rulebook_router, prefix="/api", tags=["Rulebook"])
 
 
 from starlette.requests import Request
@@ -217,13 +225,25 @@ class MCPAuthMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
             req = Request(scope, receive)
-            expected_key = os.getenv("MCP_API_KEY", "").strip()
+            # Multiple valid keys supported (rotation): MCP_API_KEYS is a
+            # comma-separated list; legacy MCP_API_KEY still honored (#7).
+            expected_keys = {
+                k.strip()
+                for k in os.getenv("MCP_API_KEYS", "").split(",")
+                if k.strip()
+            }
+            legacy = os.getenv("MCP_API_KEY", "").strip()
+            if legacy:
+                expected_keys.add(legacy)
             client_key = req.headers.get("x-api-key")
             auth_header = req.headers.get("authorization", "")
             if not client_key and auth_header.startswith("Bearer "):
                 client_key = auth_header[7:].strip()
 
-            if not expected_key or not client_key or not compare_digest(client_key.encode(), expected_key.encode()):
+            key_ok = bool(client_key) and any(
+                compare_digest(client_key.encode(), k.encode()) for k in expected_keys
+            )
+            if not expected_keys or not key_ok:
                 response = JSONResponse(
                     {"detail": "Unauthorized: Invalid or missing MCP API key header ('x-api-key')"},
                     status_code=401,
@@ -242,7 +262,6 @@ def root():
     return {
         "message": "FieldForesight API is running",
         "version": "1.0",
-        "docs": "/docs",
-        "admin": "/admin",
+        "docs": None if _IS_PRODUCTION_EARLY else "/docs",
         "mcp_sse": "/api/mcp/sse",
     }

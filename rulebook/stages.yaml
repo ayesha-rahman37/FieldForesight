@@ -1,0 +1,93 @@
+# Canonical growth-stage vocabulary + DAS/DAT windows from rulebook D-C and
+# J rules. Windows are present only where a D-C/J rule states them; everything
+# else stays null (unknown; J-S2: rice intermediate DAT splits = null). Units:
+# das = days after sowing, dat = days after
+# transplanting, seedling_age = nursery seedling age in days (pre-transplant,
+# NOT derivable from days since transplanting).
+stages:
+  - {id: germination, label_en: "Germination", label_bn: "অঙ্কুরোদ্গম"}
+  - {id: seedling, label_en: "Seedling", label_bn: "চারা"}
+  - {id: vegetative, label_en: "Vegetative", label_bn: "বৃদ্ধি অবস্থা"}
+  - {id: tillering, label_en: "Tillering", label_bn: "কুশি"}
+  - {id: crown_root, label_en: "Crown root", label_bn: "মুকুট-শিকড়"}
+  - {id: stolon, label_en: "Stolon", label_bn: "স্টোলন"}
+  - {id: earthing_up, label_en: "Earthing up", label_bn: "মাটি তোলা"}
+  - {id: pi, label_en: "Panicle initiation (PI)", label_bn: "প্যানিকল শুরু (PI)"}
+  - {id: heading, label_en: "Heading", label_bn: "শীষ বের হওয়া"}
+  - {id: flowering, label_en: "Flowering", label_bn: "ফুল"}
+  - {id: tuber_formation, label_en: "Tuber formation", label_bn: "কন্দ গঠন"}
+  - {id: tuber_bulking, label_en: "Tuber bulking", label_bn: "কন্দ বড় হওয়া"}
+  - {id: siliqua, label_en: "Siliqua", label_bn: "শুঁটি"}
+  - {id: seed_stage, label_en: "Seed stage", label_bn: "বীজ অবস্থা"}
+  - {id: grain_filling, label_en: "Grain filling", label_bn: "দানা গঠন"}
+  - {id: maturity, label_en: "Maturity", label_bn: "পরিপক্কতা"}
+
+windows:
+  rice:
+    Aus:
+      seedling: {unit: seedling_age, min: 15, max: 20, source: D-C1}
+      # stage splits = null in D-C1 (graphic only)
+    Aman:
+      seedling: {unit: seedling_age, min: 20, max: 30, source: J-S1, note: "short 20-25, medium 20-30, long 25-30 (D-C2)"}
+      # stage splits = null in D-C2 / J-S2 (graphic only)
+    Boro:
+      seedling: {unit: seedling_age, min: 35, max: 45, source: J-S1, note: "short 35-40, long 35-45 (D-C3)"}
+      # stage splits = null in D-C3 / J-S2
+  wheat:
+    Rabi:
+      crown_root: {unit: das, min: 17, max: 21, source: D-C4}
+      heading: {unit: das, min: 50, max: 55, source: D-C4}
+      pi: {unit: das, min: 55, max: 60, source: D-C4, note: "conflict flagged in PDF"}
+      grain_filling: {unit: das, min: 75, max: 80, source: D-C4}
+  potato:
+    Rabi:
+      stolon: {unit: das, min: 25, max: 25, source: D-C5, note: "'about 25 d' in PDF"}
+      earthing_up: {unit: das, min: 55, max: 60, source: D-C5}
+      maturity: {unit: das, min: 80, max: null, source: "B-P1 (check from 80 DAS)", note: "variety range 80-120 DAS in rulebook"}
+  mustard:
+    Rabi:
+      flowering: {unit: das, min: 20, max: 25, source: D-C6}
+      siliqua: {unit: das, min: 50, max: 55, source: D-C6}
+      seed_stage: {unit: das, min: 60, max: 65, source: D-C6}
+  lentil:
+    Rabi:
+      flowering: {unit: das, min: 45, max: 50, source: J-S4, note: "sowing-date dependent; Masur 6 maturity conflict flagged in J-S4"}
+      # D-C7 total only otherwise; other stage splits null
+  maize:
+    Rabi: {}  # D-C8 irrigation-stage days are irrigation events, not growth stages; conflict flagged
+    Kharif-1: {}
+  jute:
+    Kharif: {}  # D-C9/J-S5: harvest 110-120 d variety-specific (Tossa Pat 6 130-135 d), universal day null; other splits null
+
+# Stage ANCHORS (section K): sourced reference points, NOT generic windows.
+# They do not unlock generic DAT auto-matching (K-S11/J-S2); qualitative
+# rules still need an explicit stage_id unless a caller uses anchor_at()
+# and labels the result as an anchor. DAS is never converted to DAT.
+anchors:
+  rice:
+    transplanted:
+      - {stage_id: tillering, label: "tiller initiation", unit: dat, min: 10, max: 20, source: K-S1, note: "early-tillering reference anchor only"}
+    long_duration:
+      - {stage_id: tillering, label: "maximum tillering", unit: dat, min: 30, max: 45, source: K-S2, note: "CONFLICT: 40 vs 50 DAT both reported; long-duration only"}
+    all_seasons:
+      - {stage_id: null, label: "booting", unit: dat, min: 50, max: 50, source: K-S3, note: "management anchor only, about 50 DAT"}
+    haor_Boro_HYV:
+      - {stage_id: pi, label: "panicle initiation", unit: das, min: 77, max: 89.87, source: K-S4, note: "DAS, not DAT; do not subtract seedling age"}
+    Aman:
+      - {stage_id: pi, label: "panicle initiation", unit: das, min: 66, max: 81.66, source: K-S4, note: "DAS, not DAT"}
+      - {stage_id: flowering, label: "flowering", unit: das, min: 92, max: 130, source: K-S5, note: "variety-dependent reference range"}
+    Boro:
+      - {stage_id: flowering, label: "flowering", unit: das, min: 103, max: 133, source: K-S5, note: "variety-dependent reference range"}
+    Aus:
+      - {stage_id: flowering, label: "flowering (direct-seeded)", unit: das, min: 72, max: 100, source: K-S5, note: "direct-seeded only, variety-dependent"}
+    # K-S6: grain-filling/dough split = null (no sourced split)
+  lentil:
+    Rabi:
+      - {stage_id: flowering, label: "flowering", unit: das, min: 46, max: 55, source: K-S7, note: "sowing-date dependent; J-S4 window 45-50 DAS kept separately, do not merge"}
+      - {stage_id: maturity, label: "maturity", unit: das, min: 87, max: 118, source: K-S8, note: "across varieties/sowing dates; NOT a variety maturity; Masur 6 conflict (J-S4) unchanged"}
+  jute:
+    Kharif:
+      - {stage_id: germination, label: "germination", unit: das, min: 2, max: 3, source: K-S9, note: "tossa-type reference only"}
+      - {stage_id: vegetative, label: "vegetative (tossa)", unit: das, min: null, max: 130, source: K-S9, note: "up to about 130 DAS, tossa-type only"}
+      - {stage_id: flowering, label: "flowering", unit: das, min: 140, max: 155, source: K-S10, note: "harvest is NOT triggered by flowering"}
+      - {stage_id: maturity, label: "harvest", unit: das, min: 110, max: 120, source: "K-S10/J-S5", note: "variety-specific; keep separate from flowering anchor"}

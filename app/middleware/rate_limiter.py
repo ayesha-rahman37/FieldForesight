@@ -1,5 +1,8 @@
+import asyncio
 import logging
+import os
 import time
+import uuid
 from collections import defaultdict
 from typing import Dict, List
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -36,10 +39,95 @@ class SlidingWindowRateLimiter(BaseHTTPMiddleware):
         # Active IP Jail: ip -> ban_expires_timestamp float
         self._banned_ips: Dict[str, float] = {}
 
+        # Optional distributed storage (#6): REDIS_URL enables a Redis
+        # backend shared across processes; unset -> per-process memory
+        # (single-instance deployments only).
+        self._redis = None
+        self._redis_tried = False
+        if os.getenv("REDIS_URL", "").strip():
+            logger.info("Rate limiter: REDIS_URL set, using Redis backend")
+
+    def _get_redis_sync(self):
+        """Sync redis client (loop-agnostic, thread-safe pool).
+
+        Created lazily and called via asyncio.to_thread so the cached
+        client never binds to a single event loop (TestClient/prod
+        loops differ per request in some transports).
+        """
+        if self._redis is not None or self._redis_tried:
+            return self._redis
+        self._redis_tried = True
+        url = os.getenv("REDIS_URL", "").strip()
+        if not url:
+            return None
+        try:
+            import redis as redis_lib
+
+            client = redis_lib.Redis.from_url(url, decode_responses=True)
+            client.ping()
+            self._redis = client
+        except Exception as exc:
+            logger.warning(f"Rate limiter Redis unavailable ({exc}); falling back to in-memory")
+            self._redis = None
+        return self._redis
+
+    async def _ban_until(self, ip: str) -> float:
+        client = await asyncio.to_thread(self._get_redis_sync)
+        if client is not None:
+            def _get():
+                value = client.get(f"rl:ban:{ip}")
+                return float(value) if value else 0.0
+            return await asyncio.to_thread(_get)
+        return self._banned_ips.get(ip, 0.0)
+
+    async def _set_ban(self, ip: str, until: float, duration: float) -> None:
+        self._banned_ips[ip] = until
+        client = await asyncio.to_thread(self._get_redis_sync)
+        if client is not None:
+            await asyncio.to_thread(client.set, f"rl:ban:{ip}", str(until), ex=int(duration))
+
+    async def _clear_ban(self, ip: str) -> None:
+        self._banned_ips.pop(ip, None)
+        self._violations.pop(ip, None)
+        client = await asyncio.to_thread(self._get_redis_sync)
+        if client is not None:
+            await asyncio.to_thread(client.delete, f"rl:ban:{ip}")
+
+    async def _window(self, kind: str, key: str, cutoff: float):
+        """Prune entries older than cutoff; return (count, oldest_ts|None)."""
+        client = await asyncio.to_thread(self._get_redis_sync)
+        store = self._hits if kind == "hits" else self._violations
+        if client is not None:
+            def _win():
+                rkey = f"rl:{kind}:{key}"
+                client.zremrangebyscore(rkey, "-inf", cutoff)
+                count = client.zcard(rkey)
+                oldest = client.zrange(rkey, 0, 0, withscores=True)
+                return count, (oldest[0][1] if oldest else None)
+            return await asyncio.to_thread(_win)
+        fresh = [t for t in store[key] if t > cutoff]
+        store[key] = fresh
+        return len(fresh), (fresh[0] if fresh else None)
+
+    async def _record(self, kind: str, key: str, ts: float) -> None:
+        client = await asyncio.to_thread(self._get_redis_sync)
+        if client is not None:
+            def _rec():
+                rkey = f"rl:{kind}:{key}"
+                client.zadd(rkey, {f"{ts}:{uuid.uuid4().hex[:8]}": ts})
+                client.expire(rkey, 3600)
+            await asyncio.to_thread(_rec)
+        else:
+            store = self._hits if kind == "hits" else self._violations
+            store[key].append(ts)
+
     def _extract_ip(self, request: Request) -> str:
-        forwarded = request.headers.get("X-Forwarded-For")
-        if forwarded:
-            return forwarded.split(",")[0].strip()
+        # X-Forwarded-For is spoofable; only trust it behind a proxy that
+        # overwrites it (opt-in via TRUST_X_FORWARDED_FOR=true).
+        if os.getenv("TRUST_X_FORWARDED_FOR", "").strip().lower() == "true":
+            forwarded = request.headers.get("X-Forwarded-For")
+            if forwarded:
+                return forwarded.split(",")[0].strip()
         return request.client.host if request.client else "unknown"
 
     def _get_client_identifier(self, request: Request, ip: str) -> str:
@@ -81,7 +169,7 @@ class SlidingWindowRateLimiter(BaseHTTPMiddleware):
         # -------------------------------------------------------------
         # STEP 1: Fast-Path IP Ban Check (0.01ms rejection for attackers)
         # -------------------------------------------------------------
-        ban_until = self._banned_ips.get(ip, 0.0)
+        ban_until = await self._ban_until(ip)
         if now < ban_until:
             remaining_ban = max(1, int(ban_until - now))
             return JSONResponse(
@@ -100,8 +188,7 @@ class SlidingWindowRateLimiter(BaseHTTPMiddleware):
             )
         elif ban_until and now >= ban_until:
             # Ban expired: release from jail
-            self._banned_ips.pop(ip, None)
-            self._violations.pop(ip, None)
+            await self._clear_ban(ip)
 
         # -------------------------------------------------------------
         # STEP 2: Metering on POST & Compute Endpoints
@@ -113,21 +200,22 @@ class SlidingWindowRateLimiter(BaseHTTPMiddleware):
             key = f"{client_id}:{path}"
 
             cutoff = now - self.window_seconds
-            current_hits = [t for t in self._hits[key] if t > cutoff]
+            hit_count, oldest_hit = await self._window("hits", key, cutoff)
+            current_hits = [oldest_hit] if oldest_hit is not None else []
 
             # Limit breached!
-            if len(current_hits) >= limit:
+            if hit_count >= limit:
                 # Track this violation strike over the last 10 minutes
                 violation_cutoff = now - 600.0
-                strikes = [t for t in self._violations[ip] if t > violation_cutoff]
-                strikes.append(now)
-                self._violations[ip] = strikes
+                strike_count, _ = await self._window("violations", ip, violation_cutoff)
+                await self._record("violations", ip, now)
+                strikes = [0] * (strike_count + 1)  # only len() is used below
 
                 # Progressive Escalation: Fail2ban Strike Logic
                 if len(strikes) >= 5:
                     # Hard Ban: 1 Hour (3600s)
                     ban_duration = 3600
-                    self._banned_ips[ip] = now + ban_duration
+                    await self._set_ban(ip, now + ban_duration, ban_duration)
                     logger.warning(f"[SECURITY ALERT] IP {ip} placed in 1-HOUR HARD BAN. Total strikes: {len(strikes)}")
                     return JSONResponse(
                         status_code=403,
@@ -143,7 +231,7 @@ class SlidingWindowRateLimiter(BaseHTTPMiddleware):
                 if len(strikes) >= 3:
                     # Medium Ban: 15 Minutes (900s)
                     ban_duration = 900
-                    self._banned_ips[ip] = now + ban_duration
+                    await self._set_ban(ip, now + ban_duration, ban_duration)
                     logger.warning(f"[SECURITY ALERT] IP {ip} placed in 15-MINUTE JAIL. Strikes: {len(strikes)}")
                     return JSONResponse(
                         status_code=403,
@@ -176,9 +264,8 @@ class SlidingWindowRateLimiter(BaseHTTPMiddleware):
                     },
                 )
 
-            current_hits.append(now)
-            self._hits[key] = current_hits
-            remaining = max(0, limit - len(current_hits))
+            await self._record("hits", key, now)
+            remaining = max(0, limit - (hit_count + 1))
 
             response = await call_next(request)
             response.headers["X-RateLimit-Limit"] = str(limit)

@@ -2,7 +2,7 @@
   "_meta": {
     "description": "Haor early-harvest alert rules for Boro rice in haor districts.",
     "note": "All values verified=false until confirmed by a DAE officer or agronomist. Missing numeric values (caution days, rain threshold) are null and the corresponding rule is skipped.",
-    "source_doc": "app/services/risk_service.py (HAOR_FLOOD_REGIONS), docs/rule-config.md section C rule C-X1",
+    "source_doc": "app/services/risk_service.py (HAOR_FLOOD_REGIONS), rulebook/rules.yaml section C rule C-X1",
     "verified": false,
     "verified_by": null
   },
@@ -15,38 +15,38 @@
   "flood_risk_window": {
     "start_month_day": "03-20",
     "end_month_day": "04-15",
-    "source_doc": "docs/rule-config.md section C rule C-X1 — Hossain et al., Sustainability 2023 (https://econpapers.repec.org/article/gamjsusta/v_3a15_3ay_3a2023_3ai_3a24_3ap_3a16873-_3ad_3a1300764.htm)",
+    "source_doc": "rulebook/rules.yaml section C rule C-X1 — Hossain et al., Sustainability 2023 (https://econpapers.repec.org/article/gamjsusta/v_3a15_3ay_3a2023_3ai_3a24_3ap_3a16873-_3ad_3a1300764.htm)",
     "verified": false,
     "verified_by": null
   },
   "applicable_crops": {
     "value": ["Rice"],
-    "source_doc": "docs/rule-config.md section C rule C-X1 — condition: rice / Boro, haor",
+    "source_doc": "rulebook/rules.yaml section C rule C-X1 — condition: rice / Boro, haor",
     "verified": false,
     "verified_by": null
   },
   "applicable_seasons": {
     "value": ["Boro"],
-    "source_doc": "docs/rule-config.md section C rule C-X1 — condition: rice / Boro, haor",
+    "source_doc": "rulebook/rules.yaml section C rule C-X1 — condition: rice / Boro, haor",
     "verified": false,
     "verified_by": null
   },
   "caution_days_before_window": {
     "value": null,
-    "source_doc": "Not found in docs/rule-config.md or risk_service.py — kept null, rule skipped",
+    "source_doc": "Not found in rulebook/rules.yaml or risk_service.py — kept null, rule skipped",
     "verified": false,
     "verified_by": null
   },
   "heavy_rain_threshold_mm": {
     "value": null,
-    "source_doc": "Not found in docs/rule-config.md or risk_service.py — kept null, forecast escalation skipped",
+    "source_doc": "Not found in rulebook/rules.yaml or risk_service.py — kept null, forecast escalation skipped",
     "verified": false,
     "verified_by": null
   },
   "advice": {
     "bn": "ক্ষেতে ধান পরিপক্বতা যাচাই করুন এবং আগাম কর্তনের জন্য স্থানীয় কৃষি অফিস (DAE/SAAO)-এর সাথে যোগাযোগ করুন।",
     "en": "Check crop maturity in the field and consult the local agriculture officer (DAE/SAAO) about early harvest.",
-    "source_doc": "docs/rule-config.md section B rule B-H1 / B-H2 qualitative harvest advice",
+    "source_doc": "rulebook/rules.yaml section B rule B-H1 / B-H2 qualitative harvest advice",
     "verified": false,
     "verified_by": null
   }

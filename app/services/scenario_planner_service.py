@@ -16,6 +16,7 @@ from app.services.prediction_service import get_prediction
 def compute(
     crop: str,
     region: str,
+    season: str,
     variety: str = "HYV",
     cropping_type: str = "single",
     rainfall_pct: float = 0.0,
@@ -34,6 +35,7 @@ def compute(
     baseline_res = get_prediction(
         crop=clean_crop,
         region=canonical_region,
+        season=season,
         variety=clean_variety,
         cropping_type=clean_cropping,
         db=db,
@@ -45,6 +47,7 @@ def compute(
     sim_res = get_prediction(
         crop=clean_crop,
         region=canonical_region,
+        season=season,
         variety=clean_variety,
         cropping_type=clean_cropping,
         db=db,
@@ -78,6 +81,7 @@ def compute(
 def run_scenario(
     crop: str,
     region: str,
+    season: str,
     variety: str,
     cropping_type: str,
     rainfall_adjustment_percent: float = 0.0,
@@ -88,6 +92,7 @@ def run_scenario(
     return compute(
         crop=crop,
         region=region,
+        season=season,
         variety=variety,
         cropping_type=cropping_type,
         rainfall_pct=rainfall_adjustment_percent,

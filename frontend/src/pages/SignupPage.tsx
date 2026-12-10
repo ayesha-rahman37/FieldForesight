@@ -45,13 +45,13 @@ export const SignupPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await registerUser({
+      await registerUser({
         username: form.username,
         email: form.email,
         password: form.password,
         region: form.region || undefined,
       });
-      await login(res.access_token);
+      await login();
       navigate('/dashboard');
     } catch (err: any) {
       setError(getApiErrorMessage(err, t('নিবন্ধন ব্যর্থ হয়েছে। আবার চেষ্টা করুন।', 'Registration failed. Please try again.')));

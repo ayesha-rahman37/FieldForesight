@@ -47,6 +47,7 @@ export interface PredictionHistoryRaw {
   id: number;
   crop: string;
   region: string;
+  season?: string | null;
   variety: string;
   cropping_type: string;
   predicted_yield: number;
