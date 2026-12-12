@@ -1,3 +1,4 @@
+import { apiBaseUrl } from './baseUrl';
 
 import api from './client';
 import { formatApiDetail } from './apiError';
@@ -110,7 +111,7 @@ export const streamChat = async (
   signal?: AbortSignal
 ): Promise<void> => {
 
-  const baseURL = import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? 'https://fieldforesight.onrender.com' : 'http://localhost:8000');
+  const baseURL = apiBaseUrl;
 
   const response = await fetch(
     `${baseURL}/api/chat/stream`,
