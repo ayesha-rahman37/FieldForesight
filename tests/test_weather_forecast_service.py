@@ -279,3 +279,45 @@ async def test_fetch_weather_forecast_all_retries_fail_no_cache(mock_db):
     assert result["available"] is False
     assert result["error"] is not None
     assert result["daily"] == []
+
+@pytest.mark.asyncio
+async def test_429_uses_truthful_temperature_backup(mock_db, monkeypatch):
+    from app.services import weather_forecast_service as svc
+    from app.services.dhaka_time import dhaka_today
+    monkeypatch.setattr(svc, "_open_meteo_retry_at", 0.0)
+    monkeypatch.setattr(svc, "_fallback_retry_at", {})
+    today = dhaka_today()
+    mock_db.query.return_value.filter.return_value.first.return_value = None
+    payload = {"dataseries": [
+        {"date": int(today.strftime("%Y%m%d")), "temp2m": {"max": 25, "min": 17}},
+        {"date": int((today + timedelta(days=1)).strftime("%Y%m%d")),
+         "temp2m": {"max": 20, "min": -9999}},
+    ]}
+    with patch.object(svc.httpx, "AsyncClient") as client:
+        call = AsyncMock(side_effect=[MockResponse({}, 429), MockResponse(payload)])
+        client.return_value.__aenter__.return_value.get = call
+        result = await svc.fetch_weather_forecast("Rangpur", days=7, db=mock_db)
+    assert call.await_count == 2
+    assert call.await_args_list[0].args[0] == svc.OPEN_METEO_BASE_URL
+    assert call.await_args_list[1].args[0] == svc.FALLBACK_URL
+    assert result["available"] and result["source"] == "7timer"
+    assert len(result["daily"]) == 1
+    day = result["daily"][0]
+    assert day["date"] == today.isoformat() and day["temperature_max"] == 25
+    assert all(day[key] is None for key in ("precipitation_mm", "precipitation_probability", "humidity_mean", "wind_speed_max"))
+    assert mock_db.add.call_args.args[0].source == "7timer"
+
+
+@pytest.mark.asyncio
+async def test_backup_cache_reused_for_another_horizon(mock_db):
+    from app.services import weather_forecast_service as svc
+    cached = MagicMock(spec=WeatherForecastCache)
+    cached.source = "7timer"
+    cached.fetched_at = svc._utcnow() - timedelta(hours=3)
+    cached.days = 6
+    cached.forecast_data = json.dumps(_CACHED_DATA)
+    mock_db.query.return_value.filter.return_value.first.return_value = cached
+    with patch.object(svc.httpx, "AsyncClient") as client:
+        result = await svc.fetch_weather_forecast("Rangpur", days=7, db=mock_db)
+    client.assert_not_called()
+    assert result["available"] and result["source"] == "7timer"

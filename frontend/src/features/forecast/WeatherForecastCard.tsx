@@ -127,6 +127,7 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
   }
 
   const displayDays = forecast.daily.slice(0, DAYS_TO_SHOW);
+  const backupOnly = forecast.source === "7timer";
 
   return (
     <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
@@ -153,6 +154,12 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
         </div>
       </div>
 
+      {backupOnly && (
+        <p className="mb-3 text-xs text-slate-600">
+          {t('বিকল্প উৎস 7Timer!: শুধু সর্বোচ্চ ও সর্বনিম্ন তাপমাত্রা। বৃষ্টি, আর্দ্রতা ও বাতাসের তথ্য নেই।',
+             '7Timer! backup: daily high and low only. Rain, humidity and wind are unavailable.')}
+        </p>
+      )}
       <div className="space-y-2.5">
         {displayDays.map((day: WeatherDailyForecast, idx: number) => (
           <div
