@@ -1,14 +1,15 @@
 """
 Data-ownership service.
 
-get_user_data  — queries real User, Role, PredictionHistory, and UserPreference tables.
+get_user_data  — queries real User, Role, PredictionHistory, CropPlan, and UserPreference tables.
 delete_data    — deletes user data by data_type ("prediction_history" / "predictions",
-                 "preferences", "profile", or "all").
+                 "preferences", "profile", "crop_plans", or "all").
 """
 
 from sqlalchemy.orm import Session
 
 from app.models.advisory_history import AdvisoryHistory
+from app.models.crop_plan import CropPlan
 from app.models.explainability_cache import ExplainabilityCache
 from app.models.prediction_history import PredictionHistory
 from app.models.role import Role
@@ -16,6 +17,7 @@ from app.models.session import UserSession
 from app.models.user import User
 from app.models.user_preference import UserPreference
 from app.schemas.data_ownership_schema import (
+    CropPlanItem,
     DeleteRequest,
     PredictionHistoryItem,
     UserData,
@@ -62,8 +64,10 @@ def get_user_data(user_id: int | None, db: Session) -> UserData:
 
     if user_id is not None:
         history_filter = PredictionHistory.user_id == user_id
+        plan_filter = CropPlan.user_id == user_id
     else:
         history_filter = PredictionHistory.user_id.is_(None)
+        plan_filter = CropPlan.user_id.is_(None)
 
     total_predictions = db.query(PredictionHistory).filter(history_filter).count()
 
@@ -89,6 +93,31 @@ def get_user_data(user_id: int | None, db: Session) -> UserData:
         for row in history_rows
     ]
 
+    # Fetch crop plans
+    plan_rows = (
+        db.query(CropPlan)
+        .filter(plan_filter)
+        .order_by(CropPlan.created_at.desc())
+        .all()
+    )
+
+    crop_plans = [
+        CropPlanItem(
+            id=row.id,
+            crop=row.crop,
+            district=row.district,
+            variety_code=row.variety_code,
+            season=row.season,
+            sowing_date=row.sowing_date,
+            expected_harvest_date=row.expected_harvest_date,
+            harvested_at=getattr(row, "harvested_at", None),
+            is_active=row.is_active,
+            created_at=row.created_at.date() if row.created_at else None,
+            updated_at=row.updated_at.date() if row.updated_at else None,
+        )
+        for row in plan_rows
+    ]
+
     saved_preference = {}
     preferences_count = 0
     if pref and (pref.last_crop or pref.last_region):
@@ -105,6 +134,7 @@ def get_user_data(user_id: int | None, db: Session) -> UserData:
         prediction_count=total_predictions,
         saved_preference=saved_preference,
         preferences_count=preferences_count,
+        crop_plans=crop_plans,
     )
 
 
@@ -113,7 +143,8 @@ def delete_data(request: DeleteRequest, user_id: int | None, db: Session) -> boo
     Deletes user data by data_type:
       "prediction_history" / "predictions" — delete PredictionHistory rows & explainability caches
       "preferences"                        — delete UserPreference row for user_id
-      "profile"                            — delete entire User account, sessions, preferences, and predictions
+      "crop_plans"                         — delete CropPlan rows for user_id
+      "profile"                            — delete entire User account, sessions, preferences, predictions, and crop plans
       "all"                                — all of the above
     """
     data_type = request.data_type.strip().lower()
@@ -133,6 +164,13 @@ def delete_data(request: DeleteRequest, user_id: int | None, db: Session) -> boo
             db.query(PredictionHistory).filter(PredictionHistory.id.in_(pred_ids)).delete(synchronize_session=False)
             deleted_any = True
 
+    if data_type in ("crop_plans", "all") and user_id is not None:
+        plan_rows = db.query(CropPlan).filter(CropPlan.user_id == user_id).all()
+        if plan_rows:
+            for plan in plan_rows:
+                db.delete(plan)
+            deleted_any = True
+
     if data_type in ("preferences", "all") and user_id is not None:
         pref = db.query(UserPreference).filter(UserPreference.user_id == user_id).first()
         if pref:
@@ -149,6 +187,9 @@ def delete_data(request: DeleteRequest, user_id: int | None, db: Session) -> boo
                 db.query(ExplainabilityCache).filter(ExplainabilityCache.prediction_id.in_(pred_ids)).delete(synchronize_session=False)
                 db.query(AdvisoryHistory).filter(AdvisoryHistory.prediction_id.in_(pred_ids)).delete(synchronize_session=False)
                 db.query(PredictionHistory).filter(PredictionHistory.id.in_(pred_ids)).delete(synchronize_session=False)
+
+            # 2. Clean up crop plans
+            db.query(CropPlan).filter(CropPlan.user_id == user_id).delete(synchronize_session=False)
 
             db.query(AdvisoryHistory).filter(AdvisoryHistory.user_id == user_id).delete(synchronize_session=False)
             db.query(UserPreference).filter(UserPreference.user_id == user_id).delete(synchronize_session=False)

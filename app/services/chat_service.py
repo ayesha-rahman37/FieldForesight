@@ -377,6 +377,22 @@ def generate(
             except Exception:
                 continue
 
+    # 4b. Ollama open-weight fallback (self-hosted qwen2.5:3b): same
+    # messages incl. retrieved RAG context, tools disabled. Skipped
+    # silently when OLLAMA_URL is unset/unreachable.
+    try:
+        from app.services.ollama_service import ollama_chat, ollama_configured, ollama_model
+
+        if ollama_configured():
+            ora_text = ollama_chat(messages, temperature=0.2, max_tokens=600)
+            if ora_text:
+                comp_tokens = estimate_tokens(ora_text)
+                store_cached_response(ollama_model(), messages, ora_text)
+                log_token_usage("live", ollama_model(), prompt_tokens, comp_tokens, cached=False, is_live=True, latency_ms=0)
+                return ora_text
+    except Exception:
+        pass
+
     # 5. Local Fallback (when Groq is unreachable or offline)
     if retrieved_chunks:
         return (

@@ -1,0 +1,6 @@
+{
+  "source": "Pre-existing DAE/SAAO safety referral text (moved verbatim from app/services/langgraph_agent.py). The rulebook (rulebook/rules.yaml) contains no guardrail wording rule; this config is the single place this text lives.",
+  "hotline_bn": "১৬১২৩",
+  "hotline_en": "16123",
+  "warning_bn": "**কৃষি নিরাপত্তা নির্দেশনা:** কোনো রাসায়নিক কীটনাশক বা ছত্রাকনাশক প্রয়োগের আগে সঠিক মাত্রা ও প্রয়োগবিধির জন্য স্থানীয় উপ-সহকারী কৃষি কর্মকর্তা (SAAO) অথবা কৃষি কল সেন্টার (১৬১২৩)-এ যোগাযোগ করুন।"
+}

@@ -1,4 +1,5 @@
 import asyncio
+import os
 
 import json
 import time
@@ -6,19 +7,21 @@ import uuid
 from collections import defaultdict
 from typing import Dict, List
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.database import SessionLocal
+from app.database import get_db, SessionLocal
 from app.models.user import User
 from app.models.chat_message import ChatMessage
 from app.schemas.chat import ChatRequest, ChatResponse, ChatStreamRequest
-from app.services.auth_service import get_current_user
+from app.services.auth_service import get_current_user, get_optional_current_user
 from app.services.chat_service import generate_chat_response
+from app.services.guardrails import check_output_guardrail
 from app.services.langgraph_agent import (
     run_agent_turn,
     astream_agent_turn,
+    _chunk_sentences,
 )
 from app.services.graph_service import check_graph_connection
 
@@ -106,6 +109,7 @@ def chat_agent_endpoint(
             user_query=request.message,
             conversation_history=history,
             dashboard_context=context,
+            user_id=current_user.id,
         )
 
         return ChatResponse(
@@ -127,7 +131,28 @@ def chat_agent_endpoint(
             flush=True,
         )
 
-        return generate_chat_response(request)
+        # Guarded fallback chain: RAG chat_service tries Groq/Gemini, then
+        # Ollama (tools disabled, same retrieved context), then its
+        # rule-based fallback. Output still passes the output guardrail
+        # here (ungrounded doses/leakage stripped) before serving.
+        try:
+            fb = generate_chat_response(request, user=current_user)
+            cleaned, _w = check_output_guardrail(fb.reply, [])
+            return ChatResponse(
+                reply=cleaned,
+                conversation_id=conv_id,
+                sources=fb.sources or [],
+                tools_used=[],
+                trace_steps=["guarded_fallback"],
+            )
+        except Exception:
+            return ChatResponse(
+                reply="দুঃখিত, এই মুহূর্তে উত্তর তৈরি করা যাচ্ছে না। অনুগ্রহ করে কিছুক্ষণ পরে আবার চেষ্টা করুন।",
+                conversation_id=conv_id,
+                sources=[],
+                tools_used=[],
+                trace_steps=["service_unavailable"],
+            )
 
 
 # ============================================================
@@ -135,9 +160,31 @@ def chat_agent_endpoint(
 # ============================================================
 
 @router.get("/graph/status")
-def graph_status_endpoint():
+def graph_status_endpoint(
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    # Public in dev (health probe); authenticated in production (#12).
+    if os.getenv("ENVIRONMENT", "").strip().lower() == "production":
+        from fastapi.security import HTTPAuthorizationCredentials
 
-    return check_graph_connection()
+        auth_header = request.headers.get("Authorization", "")
+        credentials = (
+            HTTPAuthorizationCredentials(scheme="Bearer", credentials=auth_header[7:].strip())
+            if auth_header.startswith("Bearer ")
+            else None
+        )
+        user = get_optional_current_user(request, credentials, db)
+        if not user:
+            raise HTTPException(status_code=401, detail="Authentication required")
+    status = check_graph_connection()
+    try:
+        from app.services.ollama_service import ollama_status
+
+        status["ollama"] = ollama_status()
+    except Exception:
+        status["ollama"] = {"configured": False, "reachable": False, "model": "qwen2.5:3b"}
+    return status
 
 
 # ============================================================
@@ -219,6 +266,7 @@ def chat_stream_endpoint(
 
             if (
                 simulate_failure
+                and os.getenv("ALLOW_SIMULATE_FAILURE", "").strip().lower() in ("1", "true", "yes", "on")
                 and request.message == "SIMULATE_IMMEDIATE_FAIL"
             ):
 
@@ -235,6 +283,7 @@ def chat_stream_endpoint(
                     user_query=request.message,
                     conversation_history=history,
                     dashboard_context=context,
+                    user_id=current_user.id,
                 ):
 
                     event_type = event.get("type")
@@ -337,19 +386,44 @@ def chat_stream_endpoint(
                 flush=True,
             )
 
-            error_payload = {
-                "type": "error",
-                "message": "কৃষি সহকারী এখন ব্যস্ত বা উত্তর দিতে দেরি করছে। একটু পর আবার চেষ্টা করুন।",
-            }
+            # Buffered guarded fallback (Groq/Gemini -> Ollama -> rule-based
+            # inside chat_service): generate the FULL reply first, clean it,
+            # and only then emit sentence chunks — never raw LLM tokens.
+            _fb_ok = False
+            _simulate_hook = request.message == "SIMULATE_IMMEDIATE_FAIL"
+            try:
+                if _simulate_hook:
+                    raise RuntimeError("simulated failure (fallback skipped by test hook)")
+                _fb = generate_chat_response(request, user=current_user)
+                _cleaned, _w = check_output_guardrail(_fb.reply, [])
+                if _cleaned.strip():
+                    accumulated_text = [_cleaned]
+                    for _chunk in _chunk_sentences(_cleaned):
+                        yield "data: " + json.dumps({"type": "token", "text": _chunk}, ensure_ascii=False) + "\n\n"
+                    yield "data: " + json.dumps({"type": "sources", "sources": _fb.sources or []}, ensure_ascii=False) + "\n\n"
+                    yield "data: " + json.dumps(
+                        {"type": "done", "conversation_id": conv_id, "tools_used": [], "trace_steps": ["guarded_fallback"]},
+                        ensure_ascii=False,
+                    ) + "\n\n"
+                    stream_successful = True
+                    _fb_ok = True
+            except Exception:
+                _fb_ok = False
 
-            yield (
-                "data: "
-                + json.dumps(
-                    error_payload,
-                    ensure_ascii=False,
+            if not _fb_ok:
+                error_payload = {
+                    "type": "error",
+                    "message": "কৃষি সহকারী এখন ব্যস্ত বা উত্তর দিতে দেরি করছে। একটু পর আবার চেষ্টা করুন।",
+                }
+
+                yield (
+                    "data: "
+                    + json.dumps(
+                        error_payload,
+                        ensure_ascii=False,
+                    )
+                    + "\n\n"
                 )
-                + "\n\n"
-            )
 
         finally:
 

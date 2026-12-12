@@ -1,6 +1,7 @@
 export interface ScenarioRequest {
   crop: string;
   region: string;
+  season: string;
   variety?: string;
   cropping_type?: string;
   rainfall_adjustment_percent: number;

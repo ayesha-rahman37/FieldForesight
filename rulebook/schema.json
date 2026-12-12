@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FieldForesight rulebook rule",
+  "type": "object",
+  "required": ["id", "section", "crop", "season", "stage_text", "trigger_type", "condition_text", "advice_en", "advice_bn", "source", "enabled", "verified"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^([A-K]-[A-Z]+[0-9]+[a-z]?|SAL-1|PEST-1|SIM-[A-Z])$"},
+    "section": {"type": "string"},
+    "crop": {"type": "string"},
+    "season": {"type": ["string", "null"]},
+    "stage_text": {"type": ["string", "null"]},
+    "stage_ids": {"type": ["array", "null"], "items": {"type": "string"}},
+    "hazard": {"type": ["string", "null"]},
+    "trigger_type": {"enum": ["numeric", "qualitative", "informational"]},
+    "condition": {
+      "type": ["object", "null"],
+      "propertyNames": {"enum": ["all", "any"]},
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["variable", "op", "value", "unit"],
+          "properties": {
+            "variable": {"type": "string"},
+            "op": {"enum": [">", ">=", "<", "<=", "=="]},
+            "value": {"type": ["number", "string", "boolean", "null"]},
+            "unit": {"type": "string"}
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "condition_text": {"type": "string"},
+    "advice_en": {"type": "string"},
+    "advice_bn": {"type": "string"},
+    "source": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "page_or_section": {"type": "string"},
+        "url": {"type": ["string", "null"]},
+        "edition": {"type": ["string", "null"]}
+      },
+      "additionalProperties": false
+    },
+    "enabled": {"type": "boolean"},
+    "enabled_note": {"type": ["string", "null"]},
+    "verified": {"type": "boolean"},
+    "verified_by": {"type": ["string", "null"]},
+    "verified_at": {"type": ["string", "null"]},
+    "conflicts": {"type": "array", "items": {"type": "string"}},
+    "status_notes": {"type": "array", "items": {"type": "string"}},
+    "null_fields": {"type": "array", "items": {"type": "string"}},
+    "scope_variety": {"type": "string"},
+    "scope_regions": {"type": "object", "additionalProperties": {"type": "number"}},
+    "other_regions_gt": {"type": "number"}
+  },
+  "additionalProperties": true
+}

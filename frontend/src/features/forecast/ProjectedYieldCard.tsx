@@ -7,6 +7,7 @@ interface ProjectedYieldCardProps {
   upperBound: number;
   region: string;
   baselineDelta?: number;
+  modelVersion?: string | null;
 }
 
 export const ProjectedYieldCard: React.FC<ProjectedYieldCardProps> = ({
@@ -15,7 +16,11 @@ export const ProjectedYieldCard: React.FC<ProjectedYieldCardProps> = ({
   upperBound,
   region,
   baselineDelta = 0,
+  modelVersion,
 }) => {
+  // Show the reliability badge only for a trained Prophet model
+  // (never for the regional fallback model).
+  const isTrainedModel = !!modelVersion?.startsWith('prophet-');
   const { t } = useLanguage();
 
   const formattedRegion = region ? region.toUpperCase() : 'DHAKA';
@@ -38,9 +43,11 @@ export const ProjectedYieldCard: React.FC<ProjectedYieldCardProps> = ({
         <h3 className="text-[11px] font-bold uppercase tracking-[0.06em] text-slate-600">
           {t(`পূর্বাভাসকৃত ফলন · ${region} জেলা`, `PROJECTED YIELD · ${formattedRegion} DISTRICT`)}
         </h3>
-        <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold uppercase tracking-wider">
-          {t('উচ্চ নির্ভরযোগ্যতা', 'HIGH RELIABILITY')}
-        </span>
+        {isTrainedModel && (
+          <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold uppercase tracking-wider">
+            {t('উচ্চ নির্ভরযোগ্যতা', 'HIGH RELIABILITY')}
+          </span>
+        )}
       </div>
 
       {/* Hero Number Display */}
@@ -63,8 +70,8 @@ export const ProjectedYieldCard: React.FC<ProjectedYieldCardProps> = ({
       {/* Subtitle */}
       <p className="text-xs text-slate-500 mt-2.5 leading-relaxed">
         {t(
-          'অনুমোদিত বীজের ক্ষমতা এবং বর্তমান জলবায়ু সূচকের ভিত্তিতে প্রাক্কলিত উৎপাদন।',
-          'Estimated output based on certified seed vigor & current climate anomaly index.'
+          'মডেল থেকে প্রাক্কলিত উৎপাদন।',
+          'Estimated output from the yield model.'
         )}
       </p>
 

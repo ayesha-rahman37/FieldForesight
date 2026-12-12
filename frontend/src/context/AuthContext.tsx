@@ -3,9 +3,11 @@ import type { User } from '../features/personalization/types';
 import { getMe, logoutUser, googleOAuthLogin } from '../api/auth';
 
 interface AuthContextType {
+  // Non-null only as an in-memory "authenticated" marker. The actual
+  // session token lives in the httpOnly cookie and is never exposed to JS.
   token: string | null;
   user: User | null;
-  login: (token: string) => Promise<void>;
+  login: (token?: string) => Promise<void>;
   loginWithGoogle: (credential: string) => Promise<void>;
   logout: () => void;
   loading: boolean;
@@ -14,21 +16,16 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [token, setToken] = useState<string | null>(localStorage.getItem('access_token'));
+  const [token, setToken] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
   const loadCurrentUser = async () => {
-    if (!token) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
     try {
       const u = await getMe();
       setUser(u);
+      setToken('cookie-session');
     } catch (err) {
-      localStorage.removeItem('access_token');
       setToken(null);
       setUser(null);
     } finally {
@@ -38,21 +35,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     loadCurrentUser();
-  }, [token]);
+  }, []);
 
-  const login = async (newToken: string) => {
-    localStorage.setItem('access_token', newToken);
-    setToken(newToken);
+  const login = async (_token?: string) => {
+    // The session cookie is set by the login response; just load /me.
+    void _token;
+    await loadCurrentUser();
   };
 
   const loginWithGoogle = async (credential: string) => {
-    const res = await googleOAuthLogin(credential);
-    await login(res.access_token);
+    await googleOAuthLogin(credential);
+    await loadCurrentUser();
   };
 
   const logout = async () => {
     await logoutUser();
-    localStorage.removeItem('access_token');
     localStorage.removeItem('fieldforesight_active_forecast');
     setToken(null);
     setUser(null);

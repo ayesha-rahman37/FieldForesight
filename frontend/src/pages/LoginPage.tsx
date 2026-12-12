@@ -7,6 +7,7 @@ import { useComingSoon } from '../context/ComingSoonContext';
 import { loginUser } from '../api/auth';
 import { RealGoogleSignInButton } from '../components/auth/RealGoogleSignInButton';
 import { translateAuthError } from '../utils/emailValidator';
+import { getApiErrorMessage } from '../api/apiError';
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -44,8 +45,8 @@ export const LoginPage: React.FC = () => {
     setError(null);
     setLoading(true);
     try {
-      const res = await loginUser(username.trim(), password);
-      await login(res.access_token);
+      await loginUser(username.trim(), password);
+      await login();
       if (rememberMe) {
         localStorage.setItem('remember_me', '1');
       } else {
@@ -53,18 +54,10 @@ export const LoginPage: React.FC = () => {
       }
       navigate(afterLogin, { replace: true });
     } catch (err: unknown) {
-      const detail =
-        err &&
-        typeof err === 'object' &&
-        'response' in err &&
-        err.response &&
-        typeof err.response === 'object' &&
-        'data' in err.response &&
-        err.response.data &&
-        typeof err.response.data === 'object' &&
-        'detail' in err.response.data
-          ? String((err.response.data as { detail: unknown }).detail)
-          : t('লগইন ব্যর্থ হয়েছে। ইউজারনেম এবং পাসওয়ার্ড পরীক্ষা করুন।', 'Login failed. Please check your username and password.');
+      const detail = getApiErrorMessage(
+        err,
+        t('লগইন ব্যর্থ হয়েছে। ইউজারনেম এবং পাসওয়ার্ড পরীক্ষা করুন।', 'Login failed. Please check your username and password.'),
+      );
       setError(detail);
     } finally {
       setLoading(false);

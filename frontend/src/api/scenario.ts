@@ -1,4 +1,5 @@
 import api from './client';
+import { formatApiDetail } from './apiError';
 import type { ScenarioRequest, ScenarioResponse } from '../features/scenario-planner/types';
 
 export const runScenario = async (
@@ -23,24 +24,16 @@ export const streamScenario = async (
   signal?: AbortSignal
 ): Promise<void> => {
   const baseURL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
-  const token = localStorage.getItem('access_token');
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
   const res = await fetch(`${baseURL}/api/scenario/stream`, {
     method: 'POST',
-    headers,
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
     signal,
   });
 
   if (!res.ok) {
     const errorBody = await res.json().catch(() => null);
-    const error: any = new Error(errorBody?.detail || `HTTP Error ${res.status}`);
+    const error: any = new Error(formatApiDetail(errorBody?.detail) || `HTTP Error ${res.status}`);
     error.status = res.status;
     error.response = { status: res.status, data: errorBody };
     throw error;

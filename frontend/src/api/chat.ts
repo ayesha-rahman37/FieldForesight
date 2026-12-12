@@ -1,5 +1,6 @@
 
 import api from './client';
+import { formatApiDetail } from './apiError';
 
 export interface ChatContextPayload {
   crop?: string;
@@ -111,22 +112,12 @@ export const streamChat = async (
 
   const baseURL = import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? 'https://fieldforesight.onrender.com' : 'http://localhost:8000');
 
-  const token = localStorage.getItem('access_token');
-
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    Accept: 'text/event-stream',
-  };
-
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
   const response = await fetch(
     `${baseURL}/api/chat/stream`,
     {
       method: 'POST',
-      headers,
+      headers: { "Content-Type": "application/json" },
+      credentials: 'include',
       body: JSON.stringify(payload),
       signal,
     }
@@ -137,7 +128,7 @@ export const streamChat = async (
     const body = await response.json().catch(() => null);
 
     const error = new Error(
-      body?.detail || `Chat request failed: HTTP ${response.status}`
+      formatApiDetail(body?.detail) || `Chat request failed: HTTP ${response.status}`
     ) as Error & {
       status?: number;
       response?: unknown;

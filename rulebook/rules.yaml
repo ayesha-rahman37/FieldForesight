@@ -1,0 +1,4230 @@
+rulebook_version: pdf-rule-config-3 (2026-12-10)
+source_pdf: rule-config-2.pdf (user-attached updated PDF, Phase 1+2 + Issues 1-3 + section K follow-up, 137 rules)
+rules:
+- id: A-F1
+  section: A
+  crop: all crops
+  season: all
+  stage_text: top-dressing
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: rainfall after top-dressing causing loss = null mm; dry days before = null; dry days after = null
+  advice_en: Do not triggera rain-loss warning from an invented threshold.
+  advice_bn: কল্পিত সীমা দিয়ে বৃষ্টিতে সার-ক্ষতির সতর্কতা চালাবেন না।
+  source:
+    name: Not found in BRRI / BARI / BARC / DAE-BAMIS sources checked; URL = null
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields:
+  - rainfall_loss_mm
+  - dry_days_before
+  - dry_days_after
+- id: A-F2
+  section: A
+  crop: potato
+  season: Rabi
+  stage_text: sprouting, basal
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: rain_mm
+      op: '>'
+      value: 22
+      unit: mm
+  condition_text: rainfall > 22 mm (period unspecified in source)
+  advice_en: Postpone fertilizer application; period missing, so do not time it automatically.
+  advice_bn: সার দেওয়া পিছিয়ে দিন; সময়কাল দেওয়া নেই, তাই স্বয়ংক্রিয়ভাবে সময় ঠিক করবেন না।
+  source:
+    name: DAE/BAMIS National Bulletin 06.11. 2024
+    page_or_section: ''
+    url: https://www.bamis.gov.bd/en/bulletin/view/38133/
+    edition: '2024'
+  enabled: false
+  enabled_note: period missing
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: period missing'
+  null_fields:
+  - period_days
+- id: A-F3
+  section: A
+  crop: rice
+  season: Boro, long duration >150 d
+  stage_text: basal to PI
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'urea split = thirds: basal at land preparation; tiller stage 20-25 d after 1st dose; 5-7 d before PI'
+  advice_en: Apply urea in three equal splits at those stages.
+  advice_bn: ওই পর্যায়গুলোতে ইউরিয়া তিন সমান ভাগে দিন।
+  source:
+    name: BAMIS Boro rice page
+    page_or_section: ''
+    url: https://www.bamis.gov.bd/en/croppnp/1/all/75/
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: A-F4
+  section: A
+  crop: rice
+  season: Boro, short duration <150 d
+  stage_text: basal to PI
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'urea split = thirds: 15-20 DAT; 30-35 DAT; 5-7 d before PI'
+  advice_en: Apply urea in three equal splits at those stages.
+  advice_bn: ওই পর্যায়গুলোতে ইউরিয়া তিন সমান ভাগে দিন।
+  source:
+    name: BAMIS Boro rice page
+    page_or_section: ''
+    url: https://www.bamis.gov.bd/en/croppnp/1/all/75/
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: A-F5
+  section: A
+  crop: wheat
+  season: Rabi
+  stage_text: basal and three-leaf
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: basal urea 150-175 kg/ha; top-dress 75-90 kg/ha at three-leaf stage with first irrigation, moist soil
+  advice_en: Apply basal at land preparation; top-dress at three-leaf with first irrigation.
+  advice_bn: জমি তৈরির সময় মূল সার দিন; তিন-পাতা পর্যায়ে প্রথম সেচের সঙ্গে উপরি সার দিন।
+  source:
+    name: BAMIS wheat page
+    page_or_section: ''
+    url: https://www.bamis.gov.bd/en/croppnp/1/all/9/
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: A-F6
+  section: A
+  crop: potato
+  season: Rabi
+  stage_text: basal and 30-35 DAS
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'RESOLVED: separate halves - basal urea 160-175 kg/ha + top-dress 160-175 kg/ha at 30-35 DAS; total approx. 325-350 kg/ha'
+  advice_en: Apply the two halves separately; enable conditionally on variety/soil recommendation.
+  advice_bn: দুটি অর্ধেক আলাদাভাবে দিন; জাত ও মাটির সুপারিশ অনুযায়ী শর্ত সাপেক্ষে চালু করুন।
+  source:
+    name: BAMIS potato guidance (crop page / bulletin); halves confirmed in Phase 1-2 review
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: conditional
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - RESOLVED in PDF Phase 1-2 review (see condition/status_notes)
+  status_notes:
+  - 'RESOLVED: separate halves - basal urea 160-175 kg/ha + top-dress 160-175 kg/ha at 30-35 DAS'
+  - 'PDF flag: conditional'
+  null_fields: []
+- id: A-F7
+  section: A
+  crop: mustard
+  season: Rabi, long duration
+  stage_text: before sowing and before flowering
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'RESOLVED (long duration only): halves 125-150 + 125-150 kg/ha urea; total 250- 300 kg/ha. Short duration: lower dose = null, single application'
+  advice_en: 'Long-duration mustard: apply in two halves. Do not apply this total to short- duration mustard.'
+  advice_bn: দীর্ঘমেয়াদি সরিষায় দুই ভাগে দিন। স্বল্পমেয়াদি সরিষায় এই মোট মাত্রা দেবেন না।
+  source:
+    name: BAMIS mustard guidance (crop page / bulletin); long/short split confirmed in Phase 1-2 review
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: long only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - RESOLVED in PDF Phase 1-2 review (see condition/status_notes)
+  status_notes:
+  - 'RESOLVED (long duration only): halves 125-150 + 125-150 kg/ha urea'
+  - 'PDF flag: long only'
+  null_fields:
+  - short_duration_dose
+- id: A-F8
+  section: A
+  crop: lentil
+  season: Rabi
+  stage_text: basal
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: basal urea only, 40-45 kg/ha; top-dress = none stated
+  advice_en: Apply basal urea only.
+  advice_bn: শুধু মূল ইউরিয়া দিন।
+  source:
+    name: BAMIS lentil guidance (crop page / bulletin)
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: A-F9
+  section: A
+  crop: maize
+  season: Rabi and Kharif-1
+  stage_text: basal to 40-50 d
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'urea split = thirds: basal; 25-30 d after germination; 40-50 d after germination'
+  advice_en: Apply urea in three splits at those stages.
+  advice_bn: ওই পর্যায়গুলোতে ইউরিয়া তিন ভাগে দিন।
+  source:
+    name: BAMIS maize page
+    page_or_section: ''
+    url: https://www.bamis.gov.bd/en/croppnp/1/all/8/
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: A-F10
+  section: A
+  crop: rice
+  season: Aus
+  stage_text: basal to after 56 DAT
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'urea in thirds: basal; 15 DAT; after 56 DAT (dose is bulletin-specific, not universal)'
+  advice_en: Apply Aus urea in three splits at those times; take the dose from the current bulletin.
+  advice_bn: আউশে ওই সময়ে ইউরিয়া তিন ভাগে দিন; মাত্রা চলতি বুলেটিন থেকে নিন।
+  source:
+    name: DAE/BAMIS Aus bulletin guidance (dose bulletin-specific)
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: timing
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: timing'
+  null_fields: []
+- id: A-F11
+  section: A
+  crop: rice
+  season: Aman
+  stage_text: 15-20 DAT to PI
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'nitrogen: 1/3 at 15-20 DAT; last 1/3 at 5-7 d before PI; basal share = null'
+  advice_en: Apply the two stated Aman nitrogen splits; do not invent the basal share.
+  advice_bn: আমনে উল্লিখিত দুই ভাগ নাইট্রোজেন দিন; মূল ভাগের পরিমাণ কল্পনা করবেন না।
+  source:
+    name: DAE/BAMIS Aman guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: stated splits
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: stated splits'
+  null_fields:
+  - basal_share
+- id: A-I1
+  section: A
+  crop: all crops
+  season: all
+  stage_text: irrigation decision
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: forecast rainfall to skip or delay irrigation = null mm
+  advice_en: No numeric skip rule. Qualitatively, avoid irrigation, fertilizer and pesticide if heavy rain or cyclone is forecast.
+  advice_bn: সংখ্যাভিত্তিক সেচ-বাদ নিয়ম নেই। ভারী বৃষ্টি বা ঘূর্ণিঝড়ের পূর্বাভাস থাকলে সেচ, সার ও কীটনাশক এড়িয়ে চলুন।
+  source:
+    name: DAE/BAMIS cyclone advisory, qualit ative (Sitrang)
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: numeric part
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: numeric part'
+  null_fields:
+  - irrigation_skip_rainfall_mm
+- id: A-I2
+  section: A
+  crop: rice
+  season: Boro
+  stage_text: ~15 DAT to flowering, then flowering to dough
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: awd_water_depth_cm
+      op: '>='
+      value: 15
+      unit: cm
+  condition_text: 'RESOLVED: AWD re-irrigate when water falls 15 cm below soil surface (BRRI trial best; 20 cm is the older figure; BAMIS 5-7 cm standing water is a different regime). Flowering to dough: 2-4 cm standing water'
+  advice_en: Use 15 cm below surface as the AWD trigger; keep 2-4 cm standing water from flowering to dough.
+  advice_bn: AWD-তে পানি মাটির ১৫ সেমি নিচে নামলে সেচ দিন; ফুল থেকে দানা শক্ত হওয়া পর্যন্ত ২-৪ সেমি পানি রাখুন।
+  source:
+    name: BRRI Rice Knowledge Bank (AWD); Paul et al., Bangladesh Rice Journal 2013, 17(1-2):33-37
+    page_or_section: ''
+    url: https://www.banglajol.info/index.php/BRJ/article/view/20899
+    edition: '2013'
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - RESOLVED in PDF Phase 1-2 review (see condition/status_notes)
+  status_notes:
+  - 'RESOLVED: AWD re-irrigate when water falls 15 cm below soil surface (BRRI trial best'
+  null_fields: []
+- id: A-I3
+  section: A
+  crop: rice
+  season: Aus
+  stage_text: tillering to harvest
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'water: tillering-booting 3-4 inch; PI 5-7 cm; flowering-hard dough 2-5 cm; hardening 2- 3 cm; drain 15 d before harvest (conflict: 5- 7 d flagged)'
+  advice_en: Keep Aus water as stated; confirm the drain-before-harvest days before automating.
+  advice_bn: উল্লিখিতভাবে আউশে পানি রাখুন; কাটার আগে পানি নামানোর দিন নিশ্চিত করে নিন।
+  source:
+    name: DAE/BAMIS Aus guidance; drain-da y conflict flagged
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: drain days flagged
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - conflict flagged in PDF (see condition_text/status_notes)
+  status_notes:
+  - 'PDF flag: drain days flagged'
+  null_fields: []
+- id: A-I4
+  section: A
+  crop: rice
+  season: Aman
+  stage_text: max tillering to flowering
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'water: 5-7 cm at maximum tillering; PI- flowering 3-4 inch (unit conflict flagged)'
+  advice_en: Keep Aman water as stated; do not convert the inch figure silently.
+  advice_bn: উল্লিখিতভাবে আমনে পানি রাখুন; ইঞ্চির হিসাব নীরবে বদলাবেন না।
+  source:
+    name: DAE/BAMIS Aman guidance; unit conflict flagged
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: unit flagged
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - conflict flagged in PDF (see condition_text/status_notes)
+  status_notes:
+  - 'PDF flag: unit flagged'
+  null_fields: []
+- id: A-S1
+  section: A
+  crop: all crops
+  season: all
+  stage_text: spraying
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: rain-free hours after spraying = null h; wind speed limit = null
+  advice_en: No numeric spray window. Qualitatively, avoid spraying if rain is forecast; spray in fair, cloud-free weather.
+  advice_bn: সংখ্যাভিত্তিক স্প্রের সময়সীমা নেই। বৃষ্টির পূর্বাভাস থাকলে স্প্রে এড়ান; পরিষ্কার আবহাওয়ায় স্প্রে করুন।
+  source:
+    name: DAE/BAMIS advisories, qualitative; no numeric limit found
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields:
+  - rain_free_hours
+  - wind_speed_limit
+- id: A-D1
+  section: A
+  crop: potato
+  season: Rabi
+  stage_text: vegetative to tuber bulking
+  stage_ids: null
+  hazard: Late blight
+  trigger_type: qualitative
+  condition: null
+  condition_text: 'late blight: temperature 16-20 C, cold and humid, fog / dew / drizzle; RH = null %; wet days = null'
+  advice_en: Warn of late-blight-favourable weather in cold, humid, foggy conditions.
+  advice_bn: ঠান্ডা, আর্দ্র ও কুয়াশাচ্ছন্ন আবহাওয়ায় লেট ব্লাইটের অনুকূল অবস্থার সতর্কতা দিন।
+  source:
+    name: BAMIS Crop Weather Calendar of P otato, Bogura
+    page_or_section: ''
+    url: https://www.bamis.gov.bd/res/public/calendars/2019/11/14/8846.pdf
+    edition: null
+  enabled: true
+  enabled_note: qualitative
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: qualitative'
+  null_fields:
+  - rh_pct
+  - wet_days
+- id: A-D2
+  section: A
+  crop: potato
+  season: Rabi
+  stage_text: late blight risk period
+  stage_ids: null
+  hazard: Late blight
+  trigger_type: informational
+  condition: null
+  condition_text: 'secondary report: night 10-16 C, day 16-23 C, RH > 90%, fog; epidemic in 2-3 d'
+  advice_en: Flagged as not primary. Do not enable until the primary BARI/DAE text is checked.
+  advice_bn: এটি প্রাথমিক উৎস নয়। BARI/DAE-র মূল লেখা যাচাই না করে চালু করবেন না।
+  source:
+    name: BARI via secondary report (not prim ary)
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: A-D3
+  section: A
+  crop: rice
+  season: Boro and Aman
+  stage_text: PI to flowering
+  stage_ids: null
+  hazard: Neck blast
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: tmax_c
+      op: '>='
+      value: 25
+      unit: °C
+    - variable: tmin_c
+      op: <=
+      value: 28
+      unit: °C
+    - variable: rh_pct
+      op: '>'
+      value: 93
+      unit: '%'
+    - variable: leaf_wetness_h
+      op: '>='
+      value: 7
+      unit: h
+  condition_text: 'neck blast: temperature ~25-28 C, RH > 93%, leaf wetness 7-14 h; wet days = null'
+  advice_en: Warn of neck-blast-favourable weather at PI to flowering under those conditions.
+  advice_bn: ওই অবস্থায় শীষ বের হওয়ার আগে থেকে ফুল পর্যন্ত নেক ব্লাইটের সতর্কতা দিন।
+  source:
+    name: Rashid et al., PLOS One (BRRI aut hors)
+    page_or_section: ''
+    url: https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0358537
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields:
+  - wet_days
+- id: B-H1
+  section: B
+  crop: rice
+  season: Boro and Aman
+  stage_text: maturity
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: yellow grains >= 80% per panicle
+  advice_en: Harvest, thresh immediately, sun-dry 4-5 days (moisture content governs - see B- S10).
+  advice_bn: ধান কাটুন, সঙ্গে সঙ্গে মাড়াই করুন, ৪-৫ দিন রোদে শুকান (আর্দ্র তাই মূল মাপ - B-S10 দেখুন)।
+  source:
+    name: BARC Handbook of Agricultural Technology 2013
+    page_or_section: ''
+    url: https://www.slideshare.net/slideshow/hand-book-of-agricultural-technology/38485729,section1.4,p.20
+    edition: '2013'
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: B-H2
+  section: B
+  crop: rice
+  season: Boro and Aman
+  stage_text: maturity
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 80-85% straw-coloured grains; grain moisture 20-25%; Boro 28-35 d after heading, Aman 32-38 d after heading
+  advice_en: Use as a supporting maturity check. IRRI figure, not BRRI.
+  advice_bn: পাকার সহায়ক যাচাই হিসেবে ব্যবহার করুন। এটি IRRI-র হিসাব, BRRI-র নয়।
+  source:
+    name: IRRI Rice Knowledge Bank, Harves ting (IRRI, not BRRI)
+    page_or_section: ''
+    url: http://www.knowledgebank.irri.org/training/fact-sheets/item/harvesting-fact-sheet?tmpl=component&print=1
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: B-H8
+  section: B
+  crop: rice
+  season: Boro and Aman
+  stage_text: maturity >=80%, cyclone or heavy rain forecast
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: maturity_pct
+      op: '>='
+      value: 80
+      unit: '%'
+  condition_text: maturity >= 80% AND cyclone / heavy rain forecast
+  advice_en: Harvest immediately and move the crop to a safe, dry place.
+  advice_bn: সঙ্গে সঙ্গে ধান কেটে নিরাপদ শুকনো জায়গায় তুলুন।
+  source:
+    name: DAE/BAMIS Remal advisory 25 Ma y 2024; Aman advisory Nov 2023
+    page_or_section: ''
+    url: null
+    edition: '2024'
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: B-H9
+  section: B
+  crop: rice
+  season: Boro and Aman
+  stage_text: cut crop stranded in field
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: cut crop cannot be moved before rain/storm
+  advice_en: 'Emergency only: pile the cut crop and cover tightly with polythene. IRRI warns field stacking causes mould and discolouration within the first day - thresh and dry promptly.'
+  advice_bn: 'শুধু জরুরি অবস্থায়: কাটা ধান গাদা করে পলিথিনে শক্ত করে ঢাকুন। মাঠে গাদা রাখলে প্রথম দিনেই ছত্রাক ও রং নষ্ট হয় - দ্রুত মাড়াই ও শুকান।'
+  source:
+    name: DAE/BAMIS emergency advisory; I RRI postharvest guidance (IRRI, lab elled)
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: emergency only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: emergency only'
+  null_fields: []
+- id: B-H10
+  section: B
+  crop: rice
+  season: Aus
+  stage_text: maturity, monsoon harvest
+  stage_ids: null
+  hazard: null
+  trigger_type: qualitative
+  condition: null
+  condition_text: 'Aus harvest-versus-rain specific threshold = null; general: >= 80% mature, harvest in sunny weather / after a rain spell, move to safe place'
+  advice_en: Harvest mature Aus in sunny weather or after rain passes and move it to safety; no Aus-specific rain threshold is set.
+  advice_bn: পাকা আউশ রোদে বা বৃষ্টি থামার পর কেটে নিরাপদে তুলুন; আউশের জন্য আলাদা বৃষ্টির সীমা ঠিক করা নেই।
+  source:
+    name: BAMIS Aus guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: qualitative
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: qualitative'
+  null_fields:
+  - aus_rain_threshold_mm
+- id: B-H3
+  section: B
+  crop: wheat
+  season: Rabi
+  stage_text: full maturity
+  stage_ids: null
+  hazard: null
+  trigger_type: qualitative
+  condition: null
+  condition_text: full maturity on a sunny day; harvest grain moisture = null %
+  advice_en: Harvest at full maturity on a sunny day.
+  advice_bn: রোদেলা দিনে পুরোপুরি পাকলে গম কাটুন।
+  source:
+    name: BARC Handbook of Agricultural Technology 2013
+    page_or_section: ''
+    url: https://www.slideshare.net/slideshow/hand-book-of-agricultural-technology/38485729,section2.4,p.26;BAMISwheatpagehttps://www.bamis.gov.bd/en/croppnp/1/all/9/
+    edition: '2013'
+  enabled: true
+  enabled_note: qualitative
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: qualitative'
+  null_fields:
+  - harvest_grain_moisture_pct
+- id: B-H4
+  section: B
+  crop: mustard
+  season: Rabi
+  stage_text: maturity
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: mature plants >= 80%
+  advice_en: Harvest aftera rain spell has passed; sun- dry the plants.
+  advice_bn: বৃষ্টি থামার পর সরিষা কাটুন; গাছ রোদে শুকান।
+  source:
+    name: BAMIS / BARC mustard guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: B-H5
+  section: B
+  crop: lentil
+  season: Rabi
+  stage_text: maturity
+  stage_ids: null
+  hazard: null
+  trigger_type: qualitative
+  condition: null
+  condition_text: almost all pods brown
+  advice_en: Collect in the morning to reduce shattering.
+  advice_bn: ঝরে পড়া কমাতে সকালে মসুর তুলুন।
+  source:
+    name: BAMIS / BARC lentil guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: qualitative
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: qualitative'
+  null_fields: []
+- id: B-H6
+  section: B
+  crop: maize
+  season: Rabi and Kharif-1
+  stage_text: maturity
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: husk dry and black layer formed; commonly harvested at grain moisture 15- 25%
+  advice_en: Harvest when the husk is dry and the black layer has formed.
+  advice_bn: খোসা শুকিয়ে কালো স্তর তৈরি হলে ভুট্টা তুলুন।
+  source:
+    name: BARC Handbook of Agricultural Technology 2013
+    page_or_section: ''
+    url: https://www.slideshare.net/slideshow/hand-book-of-agricultural-technology/38485729,section3.4,p.34
+    edition: '2013'
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: B-H7
+  section: B
+  crop: jute
+  season: Kharif
+  stage_text: maturity
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'RESOLVED: universal harvest day = null; variety duration about 100-120 d is information only'
+  advice_en: Do not trigger jute harvest froma universal day count; use the variety duration.
+  advice_bn: সবার জন্য এক দিন-গণনায় পাট কাটার সিদ্ধান্ত নেবেন না; জাতের মেয়াদ ব্যবহার করুন।
+  source:
+    name: BJRI / BAMIS jute guidance; univer sal day not confirmed
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: universal day
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - RESOLVED in PDF Phase 1-2 review (see condition/status_notes)
+  status_notes:
+  - 'RESOLVED: universal harvest day = null'
+  - 'PDF flag: universal day'
+  null_fields:
+  - universal_harvest_day
+- id: B-S10
+  section: B
+  crop: rice
+  season: all seasons
+  stage_text: drying
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: grain_temp_c
+      op: '>'
+      value: 50
+      unit: °C
+  condition_text: 'start drying 12-24 h after cutting; sun- drying layer 2-4 cm, maximum <5 cm, stir every 30 min, on mat / net / pavement; grain temperature >50 C: shade or cover (>42 C for seed); fixed drying days = null'
+  advice_en: Dry on a mat, net or pavement in a thin layer and stir; shade or cover if grain overheats. Moisture content governs, nota fixed day count.
+  advice_bn: চাটাই, জাল বা পাকা জায়গায় পাতলা স্তরে শুকান ও নাড়ুন; দানা বেশি গরম হলে ছায়া দিন বা ঢাকুন। নির্দিষ্ট দিন নয়, আর্দ্রতাই মূল মাপ।
+  source:
+    name: IRRI Rice Knowledge Bank, Drying (IRRI, not BRRI)
+    page_or_section: ''
+    url: http://www.knowledgebank.irri.org/step-by-step-production/postharvest/drying?tmpl=component-category&print=1
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: B-S3
+  section: B
+  crop: rice
+  season: Boro and Aman
+  stage_text: drying
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: rain or night during sun-drying
+  advice_en: Collect or cover the grain immediately when rain comes or night falls.
+  advice_bn: বৃষ্টি এলে বা রাত হলে সঙ্গে সঙ্গে দানা তুলুন বা ঢাকুন।
+  source:
+    name: IRRI Rice Knowledge Bank, Paddy drying systems (IRRI)
+    page_or_section: ''
+    url: http://knowledgebank.irri.org/step-by-step-production/item/paddy-drying-systems
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: B-S11
+  section: B
+  crop: rice
+  season: all seasons
+  stage_text: continuous rain drying
+  stage_ids: null
+  hazard: null
+  trigger_type: qualitative
+  condition: null
+  condition_text: 'continuous rain: mechanical drying or solar bubble dryer; first-stage drying to 18% moisture holds about 2 weeks, then dry to 14%'
+  advice_en: In continuous rain use mechanical or solar- bubble drying; 18% is onlya holding stage, finish at 14%.
+  advice_bn: টানা বৃষ্টিতে যান্ত্রিক বা সোলার বাবল শুকানো ব্যবহার করুন; ১৮% শুধু সাময়িক ধাপ, শেষে ১৪%-এ নামান।
+  source:
+    name: IRRI Rice Knowledge Bank, Drying (IRRI, not BRRI)
+    page_or_section: ''
+    url: http://www.knowledgebank.irri.org/step-by-step-production/postharvest/drying?tmpl=component-category&print=1
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: B-S12
+  section: B
+  crop: rice
+  season: all seasons
+  stage_text: dryness test without meter
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: meter-free storage dryness test = null; teeth test is for harvest readiness only
+  advice_en: Do not certify storage dryness withouta meter; usea moisture meter. The teeth test does not replace it.
+  advice_bn: মিটার ছাড়া গুদামের শুকনো অবস্থা নিশ্চিত করবেন না; আর্দ্র তা-মিটার ব্যবহার করুন। দাঁতের পরীক্ষা এর বিকল্প নয়।
+  source:
+    name: IRRI Rice Knowledge Bank, Drying (IRRI, not BRRI)
+    page_or_section: ''
+    url: http://www.knowledgebank.irri.org/step-by-step-production/postharvest/drying?tmpl=component-category&print=1
+    edition: null
+  enabled: false
+  enabled_note: meter-free test
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: meter-free test'
+  null_fields:
+  - meter_free_dryness_test
+- id: B-S1
+  section: B
+  crop: rice grain
+  season: Boro and Aman
+  stage_text: storage
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: grain_moisture_pct
+      op: <=
+      value: 14
+      unit: '%'
+  condition_text: grain moisture <= 14% for weeks to months; <= 13% for 8-12 months
+  advice_en: Dry to at most 14%, or 13% for 8-12 months storage.
+  advice_bn: সর্বোচ্চ ১৪% আর্দ্র তায় শুকান, ৮-১২ মাস রাখলে ১৩%।
+  source:
+    name: IRRI Rice Knowledge Bank, Storage (IRRI, not BRRI)
+    page_or_section: ''
+    url: http://www.knowledgebank.irri.org/step-by-step-production/postharvest/storage?tmpl=component-category&print=1
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: B-S13
+  section: B
+  crop: rice
+  season: monsoon storage
+  stage_text: monsoon storage
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: storage relative humidity % = null; hermetic / airtight storage in monsoon; store paddy, not milled rice; clean store, inspect weekly for insects; fumigation by trained persons only
+  advice_en: Store paddy airtight in the monsoon, keep the store clean, inspect weekly; only trained persons fumigate.
+  advice_bn: বর্ষায় ধান বাতাসরোধীভাবে রাখুন, গুদাম পরিষ্কার রাখুন, প্রতি সপ্তাহে পোকা দেখুন; প্রশিক্ষিত ব্যক্তি ছাড়া ধূমায়ন নয়।
+  source:
+    name: IRRI Rice Knowledge Bank, Storage (IRRI, not BRRI)
+    page_or_section: ''
+    url: http://www.knowledgebank.irri.org/step-by-step-production/postharvest/storage?tmpl=component-category&print=1
+    edition: null
+  enabled: true
+  enabled_note: RH null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: RH null'
+  null_fields:
+  - storage_rh_pct
+- id: B-S2
+  section: B
+  crop: rice seed
+  season: Boro and Aman
+  stage_text: seed storage
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: seed_moisture_pct
+      op: <=
+      value: 12
+      unit: '%'
+  condition_text: seed moisture <= 12%
+  advice_en: Dry seed to 12% or below before storage.
+  advice_bn: বীজ ১২% বা তার কম আর্দ্র তায় শুকিয়ে রাখুন।
+  source:
+    name: BARC Handbook of Agricultural Technology 2013
+    page_or_section: ''
+    url: https://www.slideshare.net/slideshow/hand-book-of-agricultural-technology/38485729,ricesection;IRRIRiceKnowledgeBank,Storage(IRRI,notBRRI)http://www.knowledgebank.irri.org/step-by-step-production/postharvest/storage?tmpl=component-category&print=1
+    edition: '2013'
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: B-S4
+  section: B
+  crop: wheat
+  season: Rabi
+  stage_text: drying and storage
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: grain_moisture_pct
+      op: <=
+      value: 12
+      unit: '%'
+    - variable: seed_moisture_pct
+      op: <
+      value: 12
+      unit: '%'
+  condition_text: food-grain storage moisture 12% (fills the earlier null); seed moisture < 12%; sun-dry after rain
+  advice_en: Store wheat grain at 12% moisture; sun-dry after rain. Seed stays below 12%.
+  advice_bn: গমের দানা ১২% আর্দ্র তায় রাখুন; বৃষ্টির পর রোদে শুকান। বীজ ১২%-এর নিচে রাখুন।
+  source:
+    name: BAMIS wheat advisory 8 Apr 2020; BARC Handbook of Agricultural Technology 2013
+    page_or_section: ''
+    url: https://www.slideshare.net/slideshow/hand-book-of-agricultural-technology/38485729,section2.4,p.26(seed)
+    edition: '2020'
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: B-S5
+  section: B
+  crop: maize
+  season: Rabi and Kharif-1
+  stage_text: drying and storage
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: grain_moisture_pct
+      op: '>='
+      value: 12
+      unit: '%'
+    - variable: grain_moisture_pct
+      op: <=
+      value: 13
+      unit: '%'
+  condition_text: cob sun-drying 2-3 d; storage moisture 12- 13%
+  advice_en: Sun-dry cobs 2-3 days; store at 12-13% moisture.
+  advice_bn: মোচা ২-৩ দিন রোদে শুকান; ১২-১৩% আর্দ্র তায় রাখুন।
+  source:
+    name: BARC Handbook of Agricultural Technology 2013
+    page_or_section: ''
+    url: https://www.slideshare.net/slideshow/hand-book-of-agricultural-technology/38485729,section3.4,p.34
+    edition: '2013'
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: B-S6
+  section: B
+  crop: lentil seed
+  season: Rabi
+  stage_text: seed storage
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: seed_moisture_pct
+      op: '>='
+      value: 8
+      unit: '%'
+    - variable: seed_moisture_pct
+      op: <=
+      value: 9
+      unit: '%'
+  condition_text: seed storage moisture 8-9% (seed, not food grain)
+  advice_en: Store lentil seed at 8-9% moisture; do not copy this to food grain.
+  advice_bn: মসুর বীজ ৮-৯% আর্দ্র তায় রাখুন; খাবার-দানায় এই হিসাব বসাবেন না।
+  source:
+    name: BAMIS / BARC lentil guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: seed only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: seed only'
+  null_fields: []
+- id: B-S7
+  section: B
+  crop: mustard
+  season: Rabi
+  stage_text: drying and storage
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: harvest >= 80% mature after rain, sun-dry plants; storage moisture = null %; drying days = null
+  advice_en: Sun-dry mustard plants after harvest; no storage-moisture or drying-day figure is set.
+  advice_bn: কাটার পর সরিষা গাছ রোদে শুকান; গুদামের আর্দ্রতা বা শুকানোর দিনের হিসাব ঠিক করা নেই।
+  source:
+    name: BAMIS / BARC mustard guidance; s torage figures not found
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: storage figures
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: storage figures'
+  null_fields:
+  - storage_moisture_pct
+  - drying_days
+- id: B-S14
+  section: B
+  crop: lentil, mustard, potato
+  season: Rabi
+  stage_text: mature crop and rain
+  stage_ids: null
+  hazard: null
+  trigger_type: qualitative
+  condition: null
+  condition_text: mature crop with rain forecast
+  advice_en: Harvest mature lentil, mustard and potato and move to a safe dry place; keep field drains clean.
+  advice_bn: পাকা মসুর, সরিষা ও আলু তুলে নিরাপদ শুকনো জায়গায় নিন; মাঠের নালা পরিষ্কার রাখুন।
+  source:
+    name: DAE/BAMIS rain advisories
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: qualitative
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: qualitative'
+  null_fields: []
+- id: B-S9
+  section: B
+  crop: other crops
+  season: all
+  stage_text: drying, stranded harvest
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'general: pile and cover with polythene; crop-specific rain-cover rule = null'
+  advice_en: Pile and polythene-cover stranded non-rice harvest in an emergency; no crop-specific cover rule is set.
+  advice_bn: জরুরি অবস্থায় ধান ছাড়া অন্য ফসল গাদা করে পলিথিনে ঢাকুন; ফসলভিত্তিক আলাদা নিয়ম ঠিক করা নেই।
+  source:
+    name: DAE/BAMIS emergency advisories; crop-specific rule not found
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: general only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: general only'
+  null_fields:
+  - crop_specific_rain_cover_rule
+- id: B-S16
+  section: B
+  crop: lentil
+  season: Rabi
+  stage_text: food-grain storage
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: food-grain moisture = null % (seed 8-9% must not be copied); pulse oil coating 3-5 ml/kg reported
+  advice_en: No lentil food-grain moisture figure is set. Oil coating stays disabled until food-safety is confirmed.
+  advice_bn: মসুরের খাবার-দানার আর্দ্রতার হিসাব ঠিক করা নেই। খাদ্য-নিরাপত্তা নিশ্চিত না হলে তেল মাখানো চালু করবেন না।
+  source:
+    name: BAMIS pulse guidance (oil); food-gr ain moisture not found
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields:
+  - food_grain_moisture_pct
+- id: B-S17
+  section: B
+  crop: jute
+  season: Kharif
+  stage_text: retting, drying, storage
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'provenance unverified: bundles 2-3 d for leaf shed; retting about 34 C, submerged >=10 cm, inspect from day 10, endpoint when fibre slips under thumb; fixed retting days = null; ribbon retting for low water; wash, hang on bamboo to dry, not on ground; drying days = null; fibre moisture = null %'
+  advice_en: 'Disabled: do not automate jute retting or drying from these figures until BJRI provenance is verified.'
+  advice_bn: 'বন্ধ আছে: BJRI উৎস যাচাই না হওয়া পর্যন্ত এই হিসাব দিয়ে পাটের জাগ বা শুকানো স্বয়ংক্রিয় করবেন না।'
+  source:
+    name: BJRI jute guidance - provenance un verified in this review
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: unverified
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: unverified'
+  null_fields:
+  - fixed_retting_days
+  - drying_days
+  - fibre_moisture_pct
+- id: B-S8
+  section: B
+  crop: jute
+  season: Kharif
+  stage_text: drying and storage
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: drying days = null; storage / fibre moisture = null % (see B-S17)
+  advice_en: No jute drying or storage rule is set.
+  advice_bn: পাট শুকানো বা গুদামের কোনো নিয়ম ঠিক করা নেই।
+  source:
+    name: Not found in BRRI / BARI / BARC / DAE-BAMIS sources checked; URL = null
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields:
+  - drying_days
+  - fibre_moisture_pct
+- id: B-P1
+  section: B
+  crop: potato
+  season: Rabi
+  stage_text: maturity
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: das_days
+      op: '>='
+      value: 80
+      unit: days
+    - variable: maturity_pct
+      op: '>='
+      value: 80
+      unit: '%'
+  condition_text: 'RESOLVED: fixed harvest day = null; start checking from 80 DAS; variety range 80- 120 DAS; >= 80% plants mature with yellow leaves'
+  advice_en: Check maturity from 80 days; lift when at least 80% of plants are mature, not on a fixed day.
+  advice_bn: ৮০ দিন থেকে পাকা দেখুন; নির্দিষ্ট দিনে নয়, অন্তত ৮০% গাছ পাকলে আলু তুলুন।
+  source:
+    name: BAMIS / BARI potato guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: maturity sign
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - RESOLVED in PDF Phase 1-2 review (see condition/status_notes)
+  status_notes:
+  - 'RESOLVED: fixed harvest day = null'
+  - 'PDF flag: maturity sign'
+  null_fields:
+  - fixed_harvest_day
+- id: B-P2
+  section: B
+  crop: potato
+  season: Rabi
+  stage_text: lifting
+  stage_ids: null
+  hazard: null
+  trigger_type: qualitative
+  condition: null
+  condition_text: dry, sunny weather for lifting; soil moisture = null %
+  advice_en: Lift in dry, sunny conditions. No soil- moisture threshold is set.
+  advice_bn: শুকনো রোদেলা আবহাওয়ায় আলু তুলুন। মাটির আর্দ্রতার সীমা ঠিক করা নেই।
+  source:
+    name: BAMIS / BARI potato guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: qualitative
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: qualitative'
+  null_fields:
+  - soil_moisture_pct
+- id: B-P3
+  section: B
+  crop: potato
+  season: Rabi
+  stage_text: pre-harvest
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: stop irrigation 5-7 d before haulm pulling, or 7-10 d before digging with tops removed
+  advice_en: Stop irrigation ahead of haulm pulling or digging as stated.
+  advice_bn: উল্লিখিত সময় অনুযায়ী গাছ কাটা বা খোঁড়ার আগে সেচ বন্ধ করুন।
+  source:
+    name: BAMIS / BARI potato guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: B-P4
+  section: B
+  crop: potato
+  season: Rabi
+  stage_text: curing
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'RESOLVED sequence: tubers under soil 7- 10 d after haulm removal; lift in dry weather; then shade, ventilated, at least 3- 5 d; pile height <= 45 cm'
+  advice_en: 'Cure in that order: under soil, lift dry, then shaded ventilated curing in a low pile.'
+  advice_bn: 'এই ক্রমে রাখুন: মাটির নিচে, শুকনো অবস্থায় তোলা, তারপর ছায়ায় বাতাস চলাচলে নিচু গাদায়।'
+  source:
+    name: BAMIS / BARI potato guidance; seq uence confirmed in Phase 1-2 review
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - RESOLVED in PDF Phase 1-2 review (see condition/status_notes)
+  status_notes:
+  - 'RESOLVED sequence: tubers under soil 7- 10 d after haulm removal'
+  null_fields: []
+- id: B-P5
+  section: B
+  crop: potato
+  season: Rabi
+  stage_text: cold storage
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'RESOLVED: generic cold-store temperature/RH = null; end use (seed, table, processing) must be specified first. Earlier printed 2.5-4.0 C, RH 85-95% is not a generic rule'
+  advice_en: Do not set one cold-store figure for all uses; specify end use first.
+  advice_bn: সব কাজের জন্য এক হিমাগারের হিসাব ঠিক করবেন না; আগে ব্যবহারের ধরন ঠিক করুন।
+  source:
+    name: BARI/BARC potato guidance; end-u se split required
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: generic figure
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - RESOLVED in PDF Phase 1-2 review (see condition/status_notes)
+  status_notes:
+  - 'RESOLVED: generic cold-store temperature/RH = null'
+  - 'PDF flag: generic figure'
+  null_fields:
+  - generic_cold_store_temp_rh
+- id: C-X1
+  section: C
+  crop: rice
+  season: Boro, haor
+  stage_text: maturity to harvest
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: flash-flood risk window 20 Mar-15 Apr; early floods 3rd-4th week of Mar, commonly 1st-2nd week of Apr
+  advice_en: Plan haor Boro harvest by end of March where possible. 15 April is nota safe end date.
+  advice_bn: সম্ভব হলে মার্চের শেষের মধ্যে হাওরের বোরো কাটুন। ১৫ এপ্রিল নিরাপদ শেষ তারিখ নয়।
+  source:
+    name: Hossain et al., Sustainability 2023 (I RRI/BRRI authors)
+    page_or_section: ''
+    url: https://econpapers.repec.org/article/gamjsusta/v_3a15_3ay_3a2023_3ai_3a24_3ap_3a16873-_3ad_3a1300764.htm
+    edition: '2023'
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: C-X2
+  section: C
+  crop: rice
+  season: Boro
+  stage_text: maturity, Kalbaishakhi or hail forecast
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: maturity >= 80% with nor'wester (Kalbaishakhi) or hail forecast; hail action beyond early harvest = null
+  advice_en: Cut and thresh mature Boro before the storm; no further hail rule is set.
+  advice_bn: ঝড়ের আগে পাকা বোরো কেটে মাড়াই করুন; শিলাবৃষ্টির আর কোনো নিয়ম ঠিক করা নেই।
+  source:
+    name: DAE/BAMIS storm advisories
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: early harvest
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: early harvest'
+  null_fields:
+  - hail_action_beyond_early_harvest
+- id: C-X3
+  section: C
+  crop: rice
+  season: Aman
+  stage_text: pre-cyclone
+  stage_ids: null
+  hazard: null
+  trigger_type: qualitative
+  condition: null
+  condition_text: cyclone forecast in Aman season
+  advice_en: Clean drains, avoid excess standing water, raise/strengthen bunds; stop sowing, fertilizer, pesticide and irrigation.
+  advice_bn: নালা পরিষ্কার করুন, অতিরিক্ত পানি রাখবেন না, আইল উঁচু করুন; বপন, সার, কীটনাশক ও সেচ বন্ধ রাখুন।
+  source:
+    name: DAE/BAMIS Aman cyclone advisori es (Nov 2023)
+    page_or_section: ''
+    url: null
+    edition: '2023'
+  enabled: true
+  enabled_note: qualitative
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: qualitative'
+  null_fields: []
+- id: C-X4
+  section: C
+  crop: vegetables, fruit, seedbed, banana
+  season: all
+  stage_text: storm forecast
+  stage_ids: null
+  hazard: null
+  trigger_type: qualitative
+  condition: null
+  condition_text: storm / cyclone forecast
+  advice_en: Harvest mature vegetables and fruit; cover seedbeds with polythene; prop banana plants with poles.
+  advice_bn: পাকা সবজি ও ফল তুলুন; বীজতলা পলিথিনে ঢাকুন; কলাগাছে খুঁটি দিন।
+  source:
+    name: DAE/BAMIS storm advisories
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: qualitative
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: qualitative'
+  null_fields: []
+- id: C-T1
+  section: C
+  crop: rice
+  season: Boro
+  stage_text: germination to ripening
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'weekly average daily minimum temperature critical limits: germination <10 C; seedling/transplant <13 C; physiological PI <15 C; agronomic PI <18 C; reduction division (12-14 d before heading) <19 C; flowering <22 C; ripening <18 C'
+  advice_en: Warn of cold damage when the weekly average daily minimum falls below the stage limit.
+  advice_bn: সাপ্তাহিক গড় সর্বনিম্ন তাপমাত্রা পর্যায়ের সীমার নিচে নামলে ঠান্ডায় ক্ষতির সতর্কতা দিন।
+  source:
+    name: Kabir et al., Bangladesh Rice Journ al 2015, p.21, Table 1
+    page_or_section: p.21
+    url: https://banglajol.info/index.php/BRJ/article/view/28161
+    edition: '2015'
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: C-T2
+  section: C
+  crop: rice
+  season: Boro
+  stage_text: booting to heading
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'RESOLVED: use the stage-wise thresholds in C-T1 for planning; BAMIS composite (morning 12-13 C, day 28-29 C for 5-6 d) stays disabled'
+  advice_en: Plan with C-T1 stage thresholds; do not use the BAMIS composite figure.
+  advice_bn: C-T1-এর পর্যায়ভিত্তিক সীমা দিয়ে পরিকল্পনা করুন; BAMIS-এর মিলিত হিসাব ব্যবহার করবেন না।
+  source:
+    name: BAMIS Boro rice page
+    page_or_section: ''
+    url: https://www.bamis.gov.bd/en/croppnp/1/all/75/(composite,disabled);Kabiretal.2015(C-T1)
+    edition: null
+  enabled: false
+  enabled_note: BAMIS composite
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - RESOLVED in PDF Phase 1-2 review (see condition/status_notes)
+  status_notes:
+  - 'RESOLVED: use the stage-wise thresholds in C-T1 for planning'
+  - 'PDF flag: BAMIS composite'
+  null_fields: []
+- id: C-T3
+  section: C
+  crop: rice
+  season: Boro
+  stage_text: flowering
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: tmax_c
+      op: '>='
+      value: 35
+      unit: °C
+  condition_text: heat >= 35 C for 1-2 h
+  advice_en: Warn of heat damage risk at flowering.
+  advice_bn: ফু লের সময় গরমে ক্ষতির সতর্কতা দিন।
+  source:
+    name: BAMIS Boro guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: C-T4
+  section: C
+  crop: rice
+  season: Aus and Aman
+  stage_text: all stages
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: cold and heat damage thresholds = null; do not copy Boro thresholds
+  advice_en: No Aus or Aman temperature-damage rule is set; do not copy Boro limits.
+  advice_bn: আউশ বা আমনের তাপমাত্রা-ক্ষতির নিয়ম ঠিক করা নেই; বোরোর সীমা বসাবেন না।
+  source:
+    name: Not found in BRRI / BARI / BARC / DAE-BAMIS sources checked; URL = null
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields:
+  - aus_aman_cold_heat_thresholds
+- id: C-T5
+  section: C
+  crop: wheat
+  season: Rabi
+  stage_text: flowering to grain formation
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: tmax_c
+      op: '>'
+      value: 30
+      unit: °C
+  condition_text: maximum temperature > 30 C warning; cold/frost limit = null; fog limit = null
+  advice_en: Warn above 30 C at flowering to grain formation; no frost or fog rule is set.
+  advice_bn: ফুল থেকে দানা তৈরির সময় ৩০ ডিগ্রির বেশি হলে সতর্ক করুন; হিম বা কুয়াশার নিয়ম ঠিক করা নেই।
+  source:
+    name: BAMIS Crop Weather Calendar of Wheat
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: heat only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: heat only'
+  null_fields:
+  - cold_frost_limit
+  - fog_limit
+- id: C-T6
+  section: C
+  crop: potato
+  season: Rabi
+  stage_text: tuber formation
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: tmax_c
+      op: '>'
+      value: 25
+      unit: °C
+  condition_text: 'temperature > 25 C: tuber formation decreases; 29 C: complete inhibition; frost limit = null'
+  advice_en: Warn of reduced or stopped tuber formation above those temperatures; no frost rule is set.
+  advice_bn: ওই তাপমাত্রার বেশি হলে আলু গঠন কমা বা বন্ধের সতর্কতা দিন; হিমের নিয়ম ঠিক করা নেই।
+  source:
+    name: BAMIS potato guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: heat only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: heat only'
+  null_fields:
+  - frost_limit
+- id: C-T7
+  section: C
+  crop: mustard
+  season: Rabi
+  stage_text: growth stages
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition: null
+  condition_text: 'RESOLVED region-keyed: heat >30 C in Dhaka, Sylhet, Dinajpur; >32 C in other listed regions; national single threshold = null'
+  advice_en: Apply the mustard heat threshold for the region only; there is no national figure.
+  advice_bn: শুধু অঞ্চলের সরিষা-গরমের সীমা ব্যবহার করুন; সারা দেশের এক হিসাব নেই।
+  source:
+    name: BAMIS mustard guidance, regional calendars
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: region-keyed
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - RESOLVED in PDF Phase 1-2 review (see condition/status_notes)
+  status_notes:
+  - 'RESOLVED region-keyed: heat >30 C in Dhaka, Sylhet, Dinajpur'
+  - 'PDF flag: region-keyed'
+  null_fields:
+  - national_single_threshold
+  scope_regions:
+    Dhaka: 30
+    Sylhet: 30
+    Dinajpur: 30
+  other_regions_gt: 32
+- id: C-T8
+  section: C
+  crop: lentil
+  season: Rabi
+  stage_text: germination, flowering, pod
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition:
+    any:
+    - variable: tmin_c
+      op: <
+      value: 10
+      unit: °C
+    - variable: tmax_c
+      op: '>'
+      value: 24
+      unit: °C
+    - variable: tmax_c
+      op: '>'
+      value: 32
+      unit: °C
+  condition_text: germination harmful <10 C or >24 C; flowering/pod affected >32 C; cold limit at flowering = null
+  advice_en: Warn outside the germination range and above 32 C at flowering/pod stage.
+  advice_bn: অঙ্কু রের সীমার বাইরে এবং ফু ল/শুঁ টির সময় ৩২ ডিগ্রির বেশি হলে সতর্ক করুন।
+  source:
+    name: BAMIS lentil guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields:
+  - cold_limit_at_flowering
+- id: C-T9
+  section: C
+  crop: maize
+  season: Rabi and Kharif-1
+  stage_text: germination, flowering
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition:
+    any:
+    - variable: tmin_c
+      op: <
+      value: 10
+      unit: °C
+    - variable: tmax_c
+      op: '>='
+      value: 35
+      unit: °C
+  condition_text: germination <10 C harmful; flowering around >=35 C hampers fertilisation
+  advice_en: Warn below 10 C at germination and around 35 C or above at flowering.
+  advice_bn: অঙ্কুরে ১০ ডিগ্রির নিচে এবং ফুলে প্রায় ৩৫ ডিগ্রি বা বেশি হলে সতর্ক করুন।
+  source:
+    name: BAMIS maize page
+    page_or_section: ''
+    url: https://www.bamis.gov.bd/en/croppnp/1/all/8/
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: C-T10
+  section: C
+  crop: potato
+  season: Rabi
+  stage_text: fog and late blight
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: fog limit = null; late-blight weather formulations conflict between sources
+  advice_en: 'Disabled: do not merge the conflicting fog/late-blight formulations into one trigger.'
+  advice_bn: 'বন্ধ আছে: পরস্পরবিরোধী কুয়াশা/লেট ব্লাইট হিসাব এক করে চালু করবেন না।'
+  source:
+    name: BAMIS potato calendar vs secondary BARI report (A-D1/A-D2)
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: conflict
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - conflict flagged in PDF (see condition_text/status_notes)
+  status_notes:
+  - 'PDF flag: conflict'
+  null_fields:
+  - fog_limit
+- id: D-C1
+  section: D
+  crop: rice
+  season: Aus
+  stage_text: whole season
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'variety totals: BRRI dhan82 102 d, dhan85 107 d, seedling 15-20 d; dhan83 direct- seeded 103 d; BR9/BR14 120 d; BR3 130 d; BAMIS generic 126 d; stage splits = null (graphic only)'
+  advice_en: Use the variety total and seedling age; do not invent stage-split days.
+  advice_bn: জাতের মোট মেয়াদ ও চারার বয়স ব্যবহার করুন; পর্যায়ের দিন কল্পনা করবেন না।
+  source:
+    name: BRRI variety pages, riceprofile.brri. gov.bd; BAMIS Aus calendar
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: totals only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: totals only'
+  null_fields:
+  - stage_splits
+- id: D-C2
+  section: D
+  crop: rice
+  season: Aman
+  stage_text: whole season
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: dhan57 105 d; dhan66/dhan75 115 d, seedling 20-25 d; dhan95 125 d; dhan70 130 d; dhan51 142 d submerged / 157 d not submerged; BAMIS generic 133 d; stage splits = null
+  advice_en: Use the variety total for the actual submergence condition; stage splits stay null.
+  advice_bn: আসল ডু বে-থাকা অবস্থা অনুযায়ী জাতের মেয়াদ নিন; পর্যায়ের ভাগ null থাকবে।
+  source:
+    name: BRRI variety pages, riceprofile.brri. gov.bd; BAMIS Aman calendar
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: totals only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: totals only'
+  null_fields:
+  - stage_splits
+- id: D-C3
+  section: D
+  crop: rice
+  season: Boro
+  stage_text: whole season
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'short: dhan88 142 d, dhan81 143 d, dhan96 145 d, seedling 35-45 d; long: dhan69 153 d, dhan92 160 d; BAMIS generic 150-155 d; stage splits = null'
+  advice_en: Use the variety total and seedling age; do not invent stage-split days.
+  advice_bn: জাতের মোট মেয়াদ ও চারার বয়স ব্যবহার করুন; পর্যায়ের দিন কল্পনা করবেন না।
+  source:
+    name: BRRI variety pages, riceprofile.brri. gov.bd; BAMIS Boro calendar
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: totals only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: totals only'
+  null_fields:
+  - stage_splits
+- id: D-C4
+  section: D
+  crop: wheat
+  season: Rabi
+  stage_text: whole season
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: total about 119 d; crown-root stage 17-21 d; heading 50-55 d; grain stage 75-80 d; PI 55-60 d (conflict flagged)
+  advice_en: Use the stated wheat stage days; confirm the PI figure before automating.
+  advice_bn: উল্লিখিত গমের পর্যায়ের দিন ব্যবহার করুন; PI- এর হিসাব নিশ্চিত করে নিন।
+  source:
+    name: BAMIS wheat calendar; BAMIS whe at page
+    page_or_section: ''
+    url: https://www.bamis.gov.bd/en/croppnp/1/all/9/
+    edition: null
+  enabled: true
+  enabled_note: PI flagged
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - conflict flagged in PDF (see condition_text/status_notes)
+  status_notes:
+  - 'PDF flag: PI flagged'
+  null_fields: []
+- id: D-C5
+  section: D
+  crop: potato
+  season: Rabi
+  stage_text: whole season
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: calendar total 105 d; maturity 80-120 d by variety, harvest check from 80 d (separate figures); stolon about 25 d; earthing-up 55- 60 d
+  advice_en: Keep calendar total, maturity range and harvest check as separate values.
+  advice_bn: ক্যালেন্ডারের মোট, পাকার সীমা ও তোলার যাচাই আলাদা হিসাব হিসেবে রাখুন।
+  source:
+    name: BAMIS potato calendar
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: D-C6
+  section: D
+  crop: mustard
+  season: Rabi
+  stage_text: whole season
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: total 80-100 d; flowering 20-25 d; siliqua 50-55 d; seed stage 60-65 d
+  advice_en: Use the stated mustard stage days by variety duration.
+  advice_bn: জাতের মেয়াদ অনুযায়ী উল্লিখিত সরিষার পর্যায়ের দিন ব্যবহার করুন।
+  source:
+    name: BAMIS mustard calendar
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: D-C7
+  section: D
+  crop: lentil
+  season: Rabi
+  stage_text: whole season
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: total about 119 d; stage splits = null
+  advice_en: Use the lentil total only; stage splits stay null.
+  advice_bn: শুধু মসুরের মোট মেয়াদ ব্যবহার করুন; পর্যায়ের ভাগ null থাকবে।
+  source:
+    name: BAMIS lentil calendar
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: total only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: total only'
+  null_fields:
+  - stage_splits
+- id: D-C8
+  section: D
+  crop: maize
+  season: Rabi and Kharif-1
+  stage_text: whole season
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'total about 112 d; irrigation stages 15-20, 30-35, 60-70, 85-89 d (conflict: 65-69 d flagged)'
+  advice_en: Use the stated maize stages; confirm the conflicting irrigation stage.
+  advice_bn: উল্লিখিত ভু ট্টার পর্যায় ব্যবহার করুন; বিরোধী সেচ-পর্যায় নিশ্চিত করে নিন।
+  source:
+    name: BAMIS maize calendar; BAMIS mai ze page
+    page_or_section: ''
+    url: https://www.bamis.gov.bd/en/croppnp/1/all/8/
+    edition: null
+  enabled: true
+  enabled_note: conflict flagged
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - conflict flagged in PDF (see condition_text/status_notes)
+  status_notes:
+  - 'PDF flag: conflict flagged'
+  null_fields: []
+- id: D-C9
+  section: D
+  crop: jute
+  season: Kharif
+  stage_text: whole season
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: total 110-120 d by variety; universal day = null (see B-H7)
+  advice_en: Use the jute variety duration, nota universal day.
+  advice_bn: সবার জন্য এক দিন নয়, পাটের জাতের মেয়াদ ব্যবহার করুন।
+  source:
+    name: BAMIS / BJRI jute guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: variety only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: variety only'
+  null_fields: []
+- id: E-V1
+  section: E
+  crop: rice varieties
+  season: Aus, Aman, Boro
+  stage_text: maturity
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'examples: BRRI dhan55 Aus 105 d / Boro 145 d; dhan87 Aman 127 d; dhan28 Boro 140 d; dhan86 Boro 140 d. A bare ''Maturity: 140d'' is unidentifiable'
+  advice_en: 'Never showa maturity day count without crop, variety and season. Store crop, variety, season, min-max days, start/end basis, institution, document, page, URL, edition, accessed date, Bangla advice and verified: false - otherwise null.'
+  advice_bn: ফসল, জাত ও মৌসুম ছাড়া মেয়াদের দিন দেখাবেন না। সব তথ্য সংরক্ষণ করুন, নইলে null রাখুন।
+  source:
+    name: BRRI variety pages, riceprofile.brri. gov.bd
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: with provenance
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: with provenance'
+  null_fields: []
+- id: E-V2
+  section: E
+  crop: wheat, potato, mustard, lentil, maize, jute varieties
+  season: maturity
+  stage_text: maturity
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'BARI Gom 30 about 100 d; BARI Alu 28: 85-90 d, lift 90-95 d; BARI Sarisha 14 conflict 80-90 vs 75-80 d; BARI Masur 6: 105-110 d; Hybrid Maize 7 Rabi 135-141 d, Kharif 90-100 d; BJRI Tossa Pat 6: 130- 135 d'
+  advice_en: Use the variety-and-season figure; Sarisha 14 stays flagged until the conflict is resolved.
+  advice_bn: জাত ও মৌসুম অনুযায়ী হিসাব নিন; সরিষা ১৪- এর বিরোধ মিটে না যাওয়া পর্যন্ত চিহ্নিত রাখুন।
+  source:
+    name: BARI variety guidance; BJRI Tossa Pat 6 guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: Sarisha flagged
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - conflict flagged in PDF (see condition_text/status_notes)
+  status_notes:
+  - 'PDF flag: Sarisha flagged'
+  null_fields: []
+- id: A-D4
+  section: A
+  crop: wheat
+  season: Rabi
+  stage_text: flowering
+  stage_ids: null
+  hazard: Wheat blast
+  trigger_type: qualitative
+  condition: null
+  condition_text: 'wheat blast: mean temperature 18-20 C at flowering, continuous rain, humid; RH = null %; formulation conflict flagged'
+  advice_en: Scout at flowering in warm, wet, humid weather and seek DAE advice; follow the label for any spray.
+  advice_bn: ফু লের সময় উষ্ণ, ভেজা ও আর্দ্র আবহাওয়ায় মাঠ দেখুন ও DAE-র পরামর্শ নিন; স্প্রে লেবেল অনুযায়ী করুন।
+  source:
+    name: BAMIS wheat blast guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: qualitative
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - conflict flagged in PDF (see condition_text/status_notes)
+  status_notes:
+  - 'PDF flag: qualitative'
+  null_fields:
+  - rh_pct
+- id: A-D5
+  section: A
+  crop: rice
+  season: Aman and Boro
+  stage_text: vegetative to heading
+  stage_ids: null
+  hazard: Bacterial leaf blight
+  trigger_type: qualitative
+  condition: null
+  condition_text: 'bacterial leaf blight: 28-30 C, RH 80-90%, cloudy, rain >30 mm (period = null)'
+  advice_en: Scout in warm, humid, cloudy, rainy weather; the rain period is not set, so do not automate the mm trigger.
+  advice_bn: উষ্ণ, আর্দ্র , মেঘলা ও বৃষ্টির আবহাওয়ায় মাঠ দেখুন; বৃষ্টির সময়কাল ঠিক নেই, তাই mm দিয়ে স্বয়ংক্রিয় করবেন না।
+  source:
+    name: BAMIS rice disease guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: period null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: period null'
+  null_fields:
+  - rain_period_days
+- id: A-D6
+  section: A
+  crop: rice
+  season: Aman and Boro
+  stage_text: tillering to heading
+  stage_ids: null
+  hazard: Sheath blight
+  trigger_type: qualitative
+  condition: null
+  condition_text: 'sheath blight: 28-32 C, high RH (numeric RH = null %)'
+  advice_en: Scout in hot, humid weather and seek DAE advice.
+  advice_bn: গরম ও আর্দ্র আবহাওয়ায় মাঠ দেখুন ও DAE-র পরামর্শ নিন।
+  source:
+    name: BAMIS rice disease guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: qualitative
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: qualitative'
+  null_fields:
+  - rh_pct
+- id: A-D7
+  section: A
+  crop: rice
+  season: all seasons
+  stage_text: tillering to heading
+  stage_ids: null
+  hazard: Stem borer
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: tmin_c
+      op: '>'
+      value: 20.3
+      unit: °C
+    - variable: tmax_c
+      op: '>='
+      value: 29.5
+      unit: °C
+    - variable: tmax_c
+      op: <=
+      value: 34.7
+      unit: °C
+    - variable: tmean_c
+      op: '>='
+      value: 24
+      unit: °C
+    - variable: tmean_c
+      op: <=
+      value: 29
+      unit: °C
+    - variable: rh_morning_pct
+      op: '>'
+      value: 84
+      unit: '%'
+    - variable: rh_afternoon_pct
+      op: '>'
+      value: 38.7
+      unit: '%'
+  condition_text: 'stem borer: 24-29 C; minimum >20.3 C; maximum 29.5-34.7 C; morning RH >84%, afternoon RH >38.7%; dry weather'
+  advice_en: Scout for stem borer in warm, dry weather with humid mornings.
+  advice_bn: উষ্ণ শুকনো আবহাওয়া ও আর্দ্র সকালে মাজরা পোকা দেখুন।
+  source:
+    name: BAMIS rice pest guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: A-D8
+  section: A
+  crop: rice
+  season: Aman and Boro
+  stage_text: tillering to heading
+  stage_ids: null
+  hazard: Brown planthopper
+  trigger_type: qualitative
+  condition: null
+  condition_text: 'brown planthopper: maximum >32 C, RH 80-90%, drizzle, rain <75 mm (period = null)'
+  advice_en: Scout at the plant base in hot, humid, drizzly weather; rain period is not set.
+  advice_bn: গরম, আর্দ্র ও গুঁ ড়ি বৃষ্টিতে গাছের গোড়ায় বাদামি গাছফড়িং দেখুন; বৃষ্টির সময়কাল ঠিক নেই।
+  source:
+    name: BAMIS rice pest guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: period null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: period null'
+  null_fields:
+  - rain_period_days
+- id: A-D9
+  section: A
+  crop: mustard
+  season: Rabi
+  stage_text: growth stage = null
+  stage_ids: null
+  hazard: Mustard aphid
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: tmean_c
+      op: '>='
+      value: 16
+      unit: °C
+    - variable: tmean_c
+      op: <=
+      value: 30
+      unit: °C
+    - variable: rh_pct
+      op: '>='
+      value: 50
+      unit: '%'
+    - variable: rh_pct
+      op: <=
+      value: 85
+      unit: '%'
+  condition_text: 'mustard aphid: 16-30 C, RH 50-85%, cloudy'
+  advice_en: Scout for aphids in cool-to-warm cloudy weather; growth stage is not set.
+  advice_bn: ঠান্ডা থেকে উষ্ণ মেঘলা আবহাওয়ায় জাব পোকা দেখুন; বৃদ্ধির পর্যায় ঠিক করা নেই।
+  source:
+    name: BAMIS mustard pest guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: stage null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: stage null'
+  null_fields:
+  - growth_stage
+- id: A-D10
+  section: A
+  crop: lentil
+  season: Rabi
+  stage_text: growth stage = null
+  stage_ids: null
+  hazard: Lentil rust
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: tmean_c
+      op: '>='
+      value: 20
+      unit: °C
+    - variable: tmean_c
+      op: <=
+      value: 22
+      unit: °C
+    - variable: rh_pct
+      op: '>='
+      value: 85
+      unit: '%'
+    - variable: rh_pct
+      op: <=
+      value: 90
+      unit: '%'
+  condition_text: 'lentil rust: 20-22 C, RH 85-90%'
+  advice_en: Scout for rust in cool, very humid weather; growth stage is not set.
+  advice_bn: ঠান্ডা ও খুব আর্দ্র আবহাওয়ায় মরিচা রোগ দেখুন; বৃদ্ধির পর্যায় ঠিক করা নেই।
+  source:
+    name: BAMIS lentil disease guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: stage null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: stage null'
+  null_fields:
+  - growth_stage
+- id: A-D11
+  section: A
+  crop: maize
+  season: Rabi and Kharif-1
+  stage_text: vegetative
+  stage_ids: null
+  hazard: Fall armyworm
+  trigger_type: informational
+  condition: null
+  condition_text: fall armyworm daily weather trigger = null; degree-day information only
+  advice_en: 'Disabled: do not triggera daily fall- armyworm warning from degree-days alone; scout the field.'
+  advice_bn: 'বন্ধ আছে: শুধু ডিগ্রি-ডে দিয়ে প্রতিদিনের সতর্কতা চালাবেন না; মাঠে দেখুন।'
+  source:
+    name: BAMIS maize pest guidance
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: daily trigger
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: daily trigger'
+  null_fields:
+  - daily_weather_trigger
+- id: G-S1
+  section: G
+  crop: all crops
+  season: coastal
+  stage_text: soil salinity class
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'SRDI classes (EC dS/m): 0-2 non-saline; 2.1-4 very slight; 4.1-8 slight; 8.1-12 moderate; 12.1-16 strong; >16 very strong'
+  advice_en: Classify soil salinity by the SRDI EC class before choosinga crop or variety.
+  advice_bn: ফসল বা জাত বাছার আগে SRDI-র EC শ্রেণি দিয়ে মাটির লবণাক্ততা ঠিক করুন।
+  source:
+    name: SRDI salinity classes; BARC Fertiliz er Recommendation Guide appendix
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: G-S2
+  section: G
+  crop: rice
+  season: Boro, coastal
+  stage_text: salinity and irrigation water
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'irrigation water ECw: good <2, marginal 2- 4, poor >4 dS/m; BRRI dhan67: seedling <=12, whole season <=8 dS/m (this variety only)'
+  advice_en: Check irrigation-water EC; dhan67 limits apply to dhan67 only, not other varieties.
+  advice_bn: সেচের পানির EC দেখুন; ধান৬৭-এর সীমা শুধু ধান৬৭-এর জন্য, অন্য জাতের নয়।
+  source:
+    name: SRDI / BARC FRG irrigation-water classes; BRRI dhan67 variety page, riceprofile.brri.gov.bd
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: variety only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: variety only'
+  null_fields: []
+  scope_variety: BRRI dhan67
+- id: G-S3
+  section: G
+  crop: potato, rice, wheat, mustard, lentil, maize
+  season: salinity tolerance
+  stage_text: salinity tolerance
+  stage_ids: null
+  hazard: null
+  trigger_type: numeric
+  condition:
+    all:
+    - variable: soil_ec_ds_m
+      op: '>'
+      value: 1.7
+      unit: dS/m
+  condition_text: potato yield decline above EC 1.7 dS/m, about 12% per unit (reproduced source); dhan47, wheat, mustard, lentil, maize thresholds = null (conflicts / unopened)
+  advice_en: Use the potato figure only as reproduced; do not set salinity thresholds for the other crops.
+  advice_bn: আলুর হিসাব শুধু উদ্ধৃত হিসেবে নিন; অন্য ফসলের লবণ-সীমা ঠিক করবেন না।
+  source:
+    name: Reproduced salinity-tolerance source (potato); others not confirmed
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: potato only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - conflict flagged in PDF (see condition_text/status_notes)
+  status_notes:
+  - 'PDF flag: potato only'
+  null_fields:
+  - dhan47_salinity_threshold
+  - wheat_salinity_threshold
+  - mustard_salinity_threshold
+  - lentil_salinity_threshold
+  - maize_salinity_threshold
+- id: G-D1
+  section: G
+  crop: rice, wheat
+  season: Barendra, drought
+  stage_text: Barendra, drought
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: Barendra drought definition = null; BRRI dhan56 drought figure = null (conflict); wheat crown-root irrigation qualitative only
+  advice_en: No numeric drought trigger is set; give wheat crown-root irrigation qualitatively per BAMIS.
+  advice_bn: সংখ্যাভিত্তিক খরা-সতর্কতা ঠিক করা নেই; BAMIS অনুযায়ী গমে মুকু ট-শিকড় সেচের গুণগত পরামর্শ দিন।
+  source:
+    name: BAMIS wheat guidance; Barendra/d han56 figures not confirmed
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: numeric trigger
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - conflict flagged in PDF (see condition_text/status_notes)
+  status_notes:
+  - 'PDF flag: numeric trigger'
+  null_fields:
+  - barendra_drought_definition
+  - dhan56_drought_figure
+- id: G-W1
+  section: G
+  crop: rice and other crops
+  season: waterlogging
+  stage_text: waterlogging
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'BRRI dhan79: about 3 weeks waterlogging (this variety only); dhan51/dhan52/dhan91 = null; other crops numeric limit = null'
+  advice_en: dhan79 tolerance applies to dhan79 only. For other crops, drain excess water and delay operations qualitatively.
+  advice_bn: ধান৭৯-এর সহনশীলতা শুধু ধান৭৯-এর জন্য। অন্য ফসলে অতিরিক্ত পানি নামান ও কাজ পিছিয়ে দিন।
+  source:
+    name: BRRI dhan79 variety page, riceprofi le.brri.gov.bd; BAMIS advisories
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: variety only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: variety only'
+  null_fields:
+  - dhan51_waterlogging
+  - dhan52_waterlogging
+  - dhan91_waterlogging
+  - other_crops_waterlogging_limit
+  scope_variety: BRRI dhan79
+- id: G-Y1
+  section: G
+  crop: all crops
+  season: yield deficit warning
+  stage_text: yield deficit warning
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: yield-deficit warning percentage versus district average = null %
+  advice_en: 'No sourced yield-deficit % exists (H-R2/G-Y1a/G-Y1b). A team-set % may run only as provisional, source: null, verified: false.'
+  advice_bn: 'উৎসসহ ফলন-ঘাটতির % নেই। দলের % শুধু provisional, source: null, verified: false হিসেবে চলতে পারে।'
+  source:
+    name: 'Not found in Bangladesh sources checked; source: null'
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields:
+  - yield_deficit_warning_pct
+- id: H-R1
+  section: H
+  crop: rice
+  season: Aus, Aman, Boro
+  stage_text: yield baseline
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'REMOVE fixed defaults 4.2 / 3.4 / 2.8 t/ha. Baseline = BBS crop-season-district yield. National FY2022-23 only as fallback context: Aus 2.73, Aman 2.70, Boro 4.28 t/ha'
+  advice_en: 'Compare predicted yield with the BBS district-season baseline, not a fixed default. Label any team-set fallback provisional, source: null, verified: false.'
+  advice_bn: 'BBS-এর জেলা-মৌসুম ভিত্তির সঙ্গে তুলনা করুন, নির্দিষ্ট default নয়। দলের অস্থায়ী মান হলে provisional, source: null, verified: false লিখুন।'
+  source:
+    name: Salam et al., Bangladesh Journal of Agriculture 2025, Table 4, citing BBS 2024; URL = null (not recorded)
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: replace defaults
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: replace defaults'
+  null_fields: []
+- id: H-R2
+  section: H
+  crop: all crops
+  season: yield-deficit warning
+  stage_text: yield-deficit warning
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: deficit warning % vs district baseline = null % (no Bangladesh source found)
+  advice_en: 'Do not fire a critical/moderate deficit alert from an invented %. A team-set % may run only as provisional, source: null, verified: false.'
+  advice_bn: 'কল্পিত % দিয়ে ঘাটতির সতর্কতা চালাবেন না। দলের % হলে শুধু provisional, source: null, verified: false।'
+  source:
+    name: 'Not found in BRRI/BARI/BARC/DAE-BAMIS/BBS sources checked; source: null'
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: numeric part
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: numeric part'
+  null_fields:
+  - deficit_warning_pct
+- id: H-R3
+  section: H
+  crop: all crops
+  season: NDVI health
+  stage_text: NDVI health
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'FIXED NDVI < 0.32 = stunted is INVALID for Bangladesh. Rabi study classes: 0.01-0.30 slight, 0.31-0.60 moderate, 0.61-1.00 healthy vegetation'
+  advice_en: Do not call NDVI below 0.32 stunted. Use crop/season/place-relative classes (H-R4), not one fixed cut-off.
+  advice_bn: NDVI 0.32-এর নিচে মানেই খর্ব বলবেন না। ফসল/মৌসুম/এলাকা অনুযায়ী আপেক্ষিক শ্রেণি ব্যবহার করুন (H-R4)।
+  source:
+    name: Mahmud and Silvi 2024, Bangladesh Rabi NDVI study; URL = null (not recorded)
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: fixed 0.32
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: fixed 0.32'
+  null_fields:
+  - fixed_ndvi_threshold
+- id: H-R4
+  section: H
+  crop: all crops
+  season: NDVI, VCI drought class
+  stage_text: NDVI, VCI drought class
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'VCI classes: <10 extreme, 10-20 severe, 20-30 moderate, 30-40 mild, >40 none. Bangladesh cropland mVCI reference NDVI range 0.44-0.66. Single fixed NDVI threshold = null'
+  advice_en: Classify drought stress by VCI against the local historical NDVI range; keep any single fixed threshold null.
+  advice_bn: স্থানীয় ঐতিহাসিক NDVI সীমার বিপরীতে VCI দিয়ে খরা-চাপের শ্রেণি ঠিক করুন; একক নির্দিষ্ট সীমা null রাখুন।
+  source:
+    name: VCI class scheme; MDPI 2020 Bangladesh mVCI study, cropland NDVI 0.44-0.66; URL = null (not recorded)
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: VCI only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: VCI only'
+  null_fields:
+  - single_fixed_ndvi_threshold
+- id: H-R5
+  section: H
+  crop: all crops
+  season: forecast spread
+  stage_text: forecast spread
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: spread 18% trigger = null % (no Bangladesh source found)
+  advice_en: 'Do not alert on 18% spread as an agronomic limit. Internal/team use only, labelled provisional, source: null, verified: false.'
+  advice_bn: '18% spread-কে কৃষিগত সীমা ধরে সতর্কতা দেবেন না। শুধু দলের অভ্যন্তরীণ provisional মান, source: null, verified: false।'
+  source:
+    name: 'Not found in Bangladesh sources checked; source: null'
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: farmer alert
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: farmer alert'
+  null_fields:
+  - spread_trigger_pct
+- id: H-R6
+  section: H
+  crop: all crops
+  season: risk score points
+  stage_text: risk score points
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: score points per factor = null (no Bangladesh source found)
+  advice_en: 'Score points are internal ranking only, never farmer-facing agronomic advice; label provisional, source: null, verified: false.'
+  advice_bn: 'Score points শুধু অভ্যন্তরীণ ক্রমের জন্য, কৃষকের পরামর্শ নয়; provisional, source: null, verified: false লিখুন।'
+  source:
+    name: 'Not found in Bangladesh sources checked; source: null'
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: farmer advice
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: farmer advice'
+  null_fields:
+  - score_points_per_factor
+- id: H-R7
+  section: H
+  crop: rice
+  season: Boro
+  stage_text: rainfall simulation
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'SIMULATION ONLY: DSSAT, old BR3 - rainfall -5 mm associated with yield -6%; -10 mm with -14.3%'
+  advice_en: Show only as a labelled simulation scenario for old BR3, never as a live alert threshold for current varieties.
+  advice_bn: শুধু পুরনো BR3-এর simulation দৃশ্য হিসেবে দেখান, চলতি জাতের live সতর্কতার সীমা নয়।
+  source:
+    name: DSSAT Boro study, BR3 (Bangladesh); URL = null (not recorded)
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: simulation only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: simulation only'
+  null_fields: []
+- id: H-R8
+  section: H
+  crop: rice
+  season: Boro, BRRI dhan28
+  stage_text: temperature simulation
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'SIMULATION ONLY: dhan28 yield change +1 C: -0 to -17%; +2 C: -16 to -35%; +3 C: -31 to -49%; +4 C: -39 to -61%'
+  advice_en: Show only as a labelled dhan28 simulation range, not a universal heat-alert threshold.
+  advice_bn: শুধু ধান২৮-এর simulation সীমা হিসেবে দেখান, সবার জন্য তাপ-সতর্কতার সীমা নয়।
+  source:
+    name: BRRI dhan28 temperature simulation study; URL = null (not recorded)
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: simulation only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: simulation only'
+  null_fields: []
+  scope_variety: BRRI dhan28
+- id: G-Y1a
+  section: I
+  crop: all crops
+  season: yield critical (ALERT 1)
+  stage_text: yield critical
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: maps to G-Y1a; critical deficit % = null (see H-R2)
+  advice_en: 'No sourced critical % exists. Team % only as provisional, source: null, verified: false.'
+  advice_bn: 'উৎসসহ critical % নেই। দলের % শুধু provisional, source: null, verified: false।'
+  source:
+    name: 'BBS baseline per H-R1; threshold source: null'
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: numeric part
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: numeric part'
+  null_fields:
+  - critical_deficit_pct
+- id: G-Y1b
+  section: I
+  crop: all crops
+  season: yield moderate (ALERT 2)
+  stage_text: yield moderate
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: maps to G-Y1b; moderate deficit % = null (see H-R2)
+  advice_en: 'No sourced moderate % exists. Team % only as provisional, source: null, verified: false.'
+  advice_bn: 'উৎসসহ moderate % নেই। দলের % শুধু provisional, source: null, verified: false।'
+  source:
+    name: 'BBS baseline per H-R1; threshold source: null'
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: numeric part
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: numeric part'
+  null_fields:
+  - moderate_deficit_pct
+- id: G-U1
+  section: I
+  crop: all crops
+  season: forecast uncertainty (ALERT 3)
+  stage_text: forecast uncertainty
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: maps to G-U1; uncertainty/spread trigger = null (see H-R5, 18% unsourced)
+  advice_en: Show uncertainty as information, not a farmer alert, until a Bangladesh source is found.
+  advice_bn: বাংলাদেশের উৎস না পাওয়া পর্যন্ত অনিশ্চয়তা তথ্য হিসেবে দেখান, কৃষকের সতর্কতা নয়।
+  source:
+    name: 'Not found in Bangladesh sources checked; source: null'
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: farmer alert
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: farmer alert'
+  null_fields:
+  - uncertainty_spread_trigger_pct
+- id: SAL-1
+  section: I
+  crop: coastal crops
+  season: salinity (ALERT 4)
+  stage_text: salinity
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'maps to SAL-1 = G-S1/G-S2: SRDI EC classes 0-2, 2.1-4, 4.1-8, 8.1-12, 12.1-16, >16 dS/m; dhan67 seedling <=12, season <=8 dS/m'
+  advice_en: Enable only when soil/water EC is actually measured; dhan67 limits are variety-only.
+  advice_bn: শুধু মাটি/পানির EC মাপা থাকলে চালু করুন; ধান৬৭-এর সীমা শুধু ওই জাতের।
+  source:
+    name: SRDI salinity classes; BRRI dhan67, riceprofile.brri.gov.bd
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: EC measured
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: EC measured'
+  null_fields: []
+- id: A-I2m
+  section: I
+  crop: rice
+  season: drought (ALERT 5)
+  stage_text: drought
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'maps to A-I2: Boro AWD re-irrigate at 15 cm below surface; Aman standing water 5-7 cm regime. Other crops = null'
+  advice_en: Drought/irrigation alert is rice-only with these regimes; do not extend to other crops.
+  advice_bn: এই খরা/সেচ সতর্কতা শুধু ধানের জন্য; অন্য ফসলে বাড়াবেন না।
+  source:
+    name: BRRI AWD; Paul et al. 2013; BAMIS Aman guidance
+    page_or_section: ''
+    url: https://www.banglajol.info/index.php/BRJ/article/view/20899
+    edition: null
+  enabled: true
+  enabled_note: rice only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: rice only'
+  null_fields:
+  - other_crops_drought_regime
+- id: C-X1m
+  section: I
+  crop: rice
+  season: Boro, haor (ALERT 6)
+  stage_text: haor flash flood
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'maps to C-X1: window 20 Mar-15 Apr; harvest trigger >=80% yellow grains (B-H1)'
+  advice_en: In the haor window, harvest Boro at >=80% yellow grains ahead of flash flood.
+  advice_bn: হাওরের সময়ে আকস্মিক বন্যার আগে >=80% হলুদ দানা হলে বোরো কাটুন।
+  source:
+    name: Hossain et al. 2023 haor study; BARC Handbook 2013, section 1.4, p.20
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: G-N1
+  section: I
+  crop: all crops
+  season: NDVI stress (ALERT 7)
+  stage_text: NDVI stress
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: maps to G-N1; fixed NDVI threshold = null. Use VCI classes in H-R4; 0.32 cut-off invalid (H-R3)
+  advice_en: Alert from VCI class against local history, never from NDVI < 0.32 alone.
+  advice_bn: স্থানীয় ইতিহাসের বিপরীতে VCI শ্রেণি থেকে সতর্কতা দিন, শুধু NDVI < 0.32 থেকে নয়।
+  source:
+    name: Mahmud and Silvi 2024; MDPI 2020 mVCI; URL = null (not recorded)
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: VCI only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: VCI only'
+  null_fields:
+  - fixed_ndvi_threshold
+- id: SIM-D
+  section: I
+  crop: rice
+  season: Boro (ALERT 8)
+  stage_text: simulated drought
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'SIMULATION: rainfall -5 mm / -6% and -10 mm / -14.3% yield, old BR3 (H-R7)'
+  advice_en: Label SIMULATION in the UI; never present as a live drought alert.
+  advice_bn: UI-তে SIMULATION লিখুন; live খরা সতর্কতা হিসেবে দেখাবেন না।
+  source:
+    name: DSSAT Boro BR3 study; URL = null (not recorded)
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: simulation only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: simulation only'
+  null_fields: []
+- id: SIM-F
+  section: I
+  crop: rice
+  season: simulated flood (ALERT 9)
+  stage_text: simulated flood
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'SIMULATION: submergence tolerance is variety-only - BRRI dhan51, dhan52, dhan79 (dhan79 about 3 weeks waterlogging, G-W1)'
+  advice_en: Label SIMULATION; tolerance applies only to the named variety, others = null.
+  advice_bn: SIMULATION লিখুন; সহনশীলতা শুধু নাম করা জাতের, বাকি null।
+  source:
+    name: BRRI variety pages, riceprofile.brri.gov.bd
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: simulation only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: simulation only'
+  null_fields:
+  - other_variety_submergence_tolerance
+- id: SIM-H
+  section: I
+  crop: Boro, wheat, potato, maize
+  season: simulated heat (ALERT 10)
+  stage_text: simulated heat
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'SIMULATION thresholds: Boro >=35 C for 1-2 h; wheat >30 C; potato >25/29 C; maize >=35 C. dhan28 ranges in H-R8'
+  advice_en: Label SIMULATION with crop and stage; do not merge into one universal heat limit.
+  advice_bn: ফসল ও পর্যায়সহ SIMULATION লিখুন; এক সার্বজনীন তাপ-সীমা বানাবেন না।
+  source:
+    name: BAMIS/BRRI/BARI crop guidance in sections A/C; dhan28 study, URL = null
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: simulation only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: simulation only'
+  null_fields: []
+- id: PEST-1
+  section: I
+  crop: all crops
+  season: general pest (ALERT 11)
+  stage_text: general pest
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'SCOUT ONLY, not a spray trigger. BAMIS weather: BLB 28-30 C RH 80-90%; sheath blight 28-32 C; blast, BPH, wheat blast, potato late blight per A-D4 to A-D8'
+  advice_en: Advise field scouting in favourable weather only; any spray follows label/DAE advice, not this alert.
+  advice_bn: শুধু মাঠে দেখার পরামর্শ দিন; স্প্রে লেবেল/DAE পরামর্শ অনুযায়ী, এই সতর্কতা থেকে নয়।
+  source:
+    name: BAMIS pest/disease guidance, rules A-D4 to A-D8
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: scout only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: scout only'
+  null_fields: []
+- id: J-S1
+  section: J
+  crop: rice
+  season: Aus, Aman, Boro
+  stage_text: seedling age
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'seedling age: Aus 15-20 d; Aman short 20-25 d, medium 20-30 d, long 25-30 d; Boro short 35-40 d, long 35-45 d'
+  advice_en: Transplant at the seedling age for the season and variety duration class.
+  advice_bn: মৌসুম ও জাতের মেয়াদ অনুযায়ী চারার বয়সে রোপণ করুন।
+  source:
+    name: BRRI variety pages, riceprofile.brri.gov.bd; BAMIS rice calendars
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: J-S2
+  section: J
+  crop: rice
+  season: all seasons
+  stage_text: intermediate stages
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: intermediate DAT windows (tillering, PI, heading splits) = null where D-C1 to D-C3 give graphic calendars only
+  advice_en: Match qualitative rice rules only with an explicit stage_id from the user/system; do not invent DAT splits.
+  advice_bn: শুধু user/system-এর দেওয়া stage_id দিয়ে গুণগত ধানের rule মেলান; DAT ভাগ কল্পনা করবেন না।
+  source:
+    name: 'BRRI/BAMIS calendars checked; numeric splits not found, source: null'
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: DAT splits
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: DAT splits'
+  null_fields:
+  - intermediate_dat_windows
+- id: J-S3
+  section: J
+  crop: rice
+  season: Aus, Aman, Boro
+  stage_text: maturity total
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'variety maturity totals: Aus 102-130 d; Aman 105-157 d; Boro 142-160 d. BAMIS generic 126 / 133 / 150-155 d is NOT variety-specific'
+  advice_en: Use the named variety total; never use the BAMIS generic total as a variety maturity.
+  advice_bn: নাম করা জাতের মোট মেয়াদ নিন; BAMIS-এর সাধারণ মোটকে জাতের মেয়াদ ধরবেন না।
+  source:
+    name: BRRI variety pages, riceprofile.brri.gov.bd; BAMIS generic calendars
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: variety only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: variety only'
+  null_fields: []
+- id: J-S4
+  section: J
+  crop: lentil
+  season: Rabi
+  stage_text: flowering and maturity
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'flowering 45-50 DAS, sowing-date dependent. Maturity CONFLICT: BARI Masur 6 105-110 d vs 110-115 d; BAMIS generic 119 d'
+  advice_en: Use flowering 45-50 DAS with sowing date; keep Masur 6 maturity flagged until the conflict resolves, generic 119 d is not variety-specific.
+  advice_bn: বপনের তারিখসহ ফুল 45-50 DAS নিন; মাসুর ৬-এর বিরোধ মিটে না যাওয়া পর্যন্ত চিহ্নিত রাখুন।
+  source:
+    name: BARI Masur 6 guidance; BAMIS lentil calendar
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: conflict flagged
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - 'Maturity conflict in PDF: BARI Masur 6 105-110 d vs 110-115 d; BAMIS generic 119 d not variety-specific'
+  status_notes:
+  - 'PDF flag: conflict flagged'
+  null_fields: []
+- id: J-S5
+  section: J
+  crop: jute
+  season: Kharif
+  stage_text: harvest and other stages
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'harvest 110-120 d, variety-specific (BJRI Tossa Pat 6: 130-135 d, E-V2). Other stage splits = null'
+  advice_en: Harvest by the named jute variety duration; other stage splits stay null.
+  advice_bn: নাম করা পাটের জাতের মেয়াদে কাটুন; অন্য পর্যায়ের ভাগ null থাকবে।
+  source:
+    name: BAMIS/BJRI jute guidance; BJRI Tossa Pat 6
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: variety only
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: variety only'
+  null_fields:
+  - other_stage_splits
+- id: K-B1
+  section: K
+  crop: all listed crops
+  season: district-season
+  stage_text: yield baseline file
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'file bbs_district_season_yield_baseline.csv: 555 rows; district, crop, season, n_years, years, median/mean/latest yield t/ha, source'
+  advice_en: Load into the app; median is the baseline, mean/latest context only.
+  advice_bn: এই ফাইল app-এ লোড করুন; median-কে জেলা-মৌসুম ভিত্তি ধরুন, mean/latest শুধু প্রসঙ্গ।
+  source:
+    name: yield_v2_corrected.csv (BBS Yearbooks)
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: data ready
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: data ready'
+  null_fields: []
+- id: K-B2
+  section: K
+  crop: rice Aus/Aman/Boro; wheat, potato, mustard, lentil Rabi; maize Rabi/Kharif
+  season: district-season
+  stage_text: coverage
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 64 districts; 64 rows each rice x3, wheat, potato, mustard, maize Rabi; lentil 62; maize Kharif 45
+  advice_en: Exact district + crop + season only. Missing = null; do not borrow neighbours.
+  advice_bn: জেলা + ফসল + মৌসুম হুবহু মেলান। না থাকলে null; পাশের জেলা/মৌসুম ধার করবেন না।
+  source:
+    name: bbs_district_season_yield_baseline.csv coverage count
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: K-B3
+  section: K
+  crop: all crops
+  season: data quality
+  stage_text: data quality
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: qa_flag rows excluded before computing median/mean/latest
+  advice_en: Keep the qa_flag exclusion in any recomputation; never re-add flagged yields silently.
+  advice_bn: পুনঃহিসাবে qa_flag বাদ রাখুন; চিহ্নিত ফলন নীরবে ফেরত আনবেন না।
+  source:
+    name: yield_v2_corrected.csv qa_flag field
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: null
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes: []
+  null_fields: []
+- id: K-B4
+  section: K
+  crop: jute
+  season: Kharif
+  stage_text: yield baseline
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'jute baseline = null: yield blank, production in bales'
+  advice_en: No jute yield baseline and no bale-to-tonne conversion until a sourced conversion exists.
+  advice_bn: পাটের ফলন-ভিত্তি নেই; উৎসসহ রূপান্তর না থাকলে বেল থেকে টন বানাবেন না।
+  source:
+    name: BBS Yearbooks via yield_v2_corrected.csv (production_bales)
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: jute
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: jute'
+  null_fields:
+  - jute_yield_baseline
+- id: K-B5
+  section: K
+  crop: all crops
+  season: baseline reliability
+  stage_text: baseline reliability
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 3 rows have n_years = 1 (all maize Kharif); 5 wheat rows have baseline_median_t_ha = 0
+  advice_en: 'Flag n=1 low-confidence. Median = 0: no deficit % (no division by zero).'
+  advice_bn: n=1 সারি low-confidence চিহ্নিত করুন। median 0 হলে ঘাটতির % হিসাব করবেন না।
+  source:
+    name: bbs_district_season_yield_baseline.csv n_years / median fields
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: flagged
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: flagged'
+  null_fields: []
+- id: K-V1
+  section: K
+  crop: all crops
+  season: NDVI input
+  stage_text: NDVI input
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: MODIS MOD13Q1.061, 250 m, 16-day; GEE MODIS/061/MOD13Q1; NDVI scale 0.0001; QA masking
+  advice_en: Use only QA-passed, scale-corrected NDVI. Do not mix in Sentinel NDVI in the same series.
+  advice_bn: শুধু QA-পাস, scale-সংশোধিত NDVI নিন। একই series-এ Sentinel NDVI মেশাবেন না।
+  source:
+    name: MODIS MOD13Q1.061 product / GEE collection MODIS/061/MOD13Q1
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: spec
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: spec'
+  null_fields: []
+- id: K-V2
+  section: K
+  crop: all crops
+  season: VCI formula
+  stage_text: VCI formula
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'baseline 2001-2020, same pixel + composite: VCI = 100 x (NDVI - min) / (max - min)'
+  advice_en: Compare each pixel only with its own history for that composite period, never with a national NDVI cut-off.
+  advice_bn: প্রতিটি pixel-কে ওই composite সময়ের নিজের ইতিহাসের সঙ্গে তুলনা করুন, জাতীয় cut-off নয়।
+  source:
+    name: VCI definition; baseline period 2001-2020 as specified
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: spec
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: spec'
+  null_fields: []
+- id: K-V3
+  section: K
+  crop: cropland mask
+  season: district aggregation
+  stage_text: cropland mask
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: MCD12Q1 IGBP class 12 (croplands); class 14 (mosaic) flagged, not silently merged
+  advice_en: Compute VCI on class-12 pixels; report any class-14 inclusion as flagged mosaic, not pure cropland.
+  advice_bn: class-12 pixel-এ VCI হিসাব করুন; class-14 নিলে mosaic বলে চিহ্নিত করুন।
+  source:
+    name: MODIS MCD12Q1 IGBP land-cover classes 12 and 14
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: spec
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: spec'
+  null_fields: []
+- id: K-V4
+  section: K
+  crop: district aggregation
+  season: classes
+  stage_text: district aggregation
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'district median VCI + % area per class: <10 extreme, 10-20 severe, 20-30 moderate, 30-40 mild, >40 none'
+  advice_en: Show both the district median and the class-area shares; a median alone can hide a stressed pocket.
+  advice_bn: জেলার median ও শ্রেণিভিত্তিক এলাকার % দুটোই দেখান; শুধু median-এ চাপের পকেট লুকাতে পারে।
+  source:
+    name: H-R4 VCI class scheme in this config
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: spec
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: spec'
+  null_fields: []
+- id: K-V5
+  section: K
+  crop: rice
+  season: flooded paddy, Boro season
+  stage_text: phenology caveat
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'phenology caveat: flooded/transplanted rice and Boro calendar shift NDVI timing; low NDVI can mean water or young seedlings, not drought'
+  advice_en: Do not read low VCI in flooded or just-transplanted rice as drought stress without stage context.
+  advice_bn: প্লাবিত বা সদ্য রোপণ করা ধানে stage না জেনে কম VCI-কে খরা ধরবেন না।
+  source:
+    name: VCI interpretation caveat for Bangladesh paddy/Boro
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: caveat
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: caveat'
+  null_fields: []
+- id: K-V6
+  section: K
+  crop: all crops
+  season: 250 m pixels
+  stage_text: mixed-pixel caveat
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'mixed-pixel caveat: a 250 m pixel can mix crop, water, homestead and road'
+  advice_en: Treat district VCI as an area signal, not a single-farm diagnosis.
+  advice_bn: জেলার VCI এলাকার সংকেত, এক খামারের রোগনির্ণয় নয়।
+  source:
+    name: MOD13Q1 250 m resolution
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: caveat
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: caveat'
+  null_fields: []
+- id: K-V7
+  section: K
+  crop: data access routes
+  season: VCI pipeline
+  stage_text: data access routes
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'routes: Google Earth Engine (MODIS/061/MOD13Q1), NASA AppEEARS, ORNL DAAC MODIS subsetting'
+  advice_en: Pick one route and record product, collection version, QA bits and baseline years with every VCI output.
+  advice_bn: একটি route বেছে প্রতিটি VCI output-এর সঙ্গে product, version, QA ও baseline বছর লিখুন।
+  source:
+    name: GEE / NASA AppEEARS / ORNL DAAC MODIS services
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: spec
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: spec'
+  null_fields: []
+- id: K-V8
+  section: K
+  crop: Sentinel NDVI
+  season: series separation
+  stage_text: Sentinel NDVI
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: Sentinel-based NDVI/VCI = separate series; values not interchangeable with MODIS VCI
+  advice_en: If Sentinel is added later, label it as its own series with its own baseline; never splice the two.
+  advice_bn: Sentinel যোগ হলে আলাদা series ও আলাদা baseline লিখুন; দুটি জোড়া দেবেন না।
+  source:
+    name: Sensor/series separation rule
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: not yet
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: not yet'
+  null_fields: []
+- id: K-S1
+  section: K
+  crop: rice
+  season: transplanted
+  stage_text: tiller initiation
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'tiller initiation anchor: 10-20 DAT'
+  advice_en: Use as an early-tillering reference anchor only, not a universal stage window.
+  advice_bn: শুধু প্রাথমিক কুশির reference anchor, সবার stage window নয়।
+  source:
+    name: Bangladesh rice stage-anchor research notes for this follow-up
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: anchor
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: anchor'
+  null_fields: []
+- id: K-S2
+  section: K
+  crop: rice
+  season: long duration
+  stage_text: maximum tillering
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'maximum tillering anchor: 30-45 DAT (long duration); CONFLICT flagged: 40 vs 50 DAT figures both reported'
+  advice_en: Keep the 40 vs 50 conflict visible; do not pick one silently or apply to short-duration varieties.
+  advice_bn: 40 বনাম 50-এর বিরোধ দেখান; নীরবে একটি বাছবেন না, স্বল্পমেয়াদি জাতে লাগাবেন না।
+  source:
+    name: Bangladesh rice stage-anchor research notes; conflict flagged
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: conflict flagged
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts:
+  - 40 vs 50 DAT figures both reported in PDF; do not pick one silently
+  status_notes:
+  - 'PDF flag: conflict flagged'
+  null_fields: []
+- id: K-S3
+  section: K
+  crop: rice
+  season: booting
+  stage_text: booting
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'booting management anchor: about 50 DAT'
+  advice_en: Management reference point only; variety and season still govern the real stage.
+  advice_bn: শুধু ব্যবস্থাপনার reference; আসল পর্যায় জাত ও মৌসুম অনুযায়ী।
+  source:
+    name: Bangladesh rice management-anchor research notes
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: anchor
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: anchor'
+  null_fields: []
+- id: K-S4
+  section: K
+  crop: rice
+  season: haor Boro HYV and Aman
+  stage_text: panicle initiation
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'PI anchor: haor Boro HYV 77-89.87 DAS; Aman 66-81.66 DAS (DAS, not DAT)'
+  advice_en: Keep DAS as DAS. Do not subtract seedling age to convert these into DAT windows.
+  advice_bn: DAS-কে DAS-ই রাখুন; চারার বয়স বাদ দিয়ে DAT বানাবেন না।
+  source:
+    name: Haor rice phenology research notes for this follow-up
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: anchor
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: anchor'
+  null_fields: []
+- id: K-S5
+  section: K
+  crop: rice
+  season: Boro, Aman, Aus
+  stage_text: flowering
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'flowering anchor: Boro 103-133 DAS; Aman 92-130 DAS; Aus direct-seeded 72-100 DAS, variety-dependent'
+  advice_en: Use per season and variety as reference ranges, not as a single flowering date.
+  advice_bn: মৌসুম ও জাত অনুযায়ী reference সীমা, একক ফুলের তারিখ নয়।
+  source:
+    name: Bangladesh rice phenology research notes for this follow-up
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: anchor
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: anchor'
+  null_fields: []
+- id: K-S6
+  section: K
+  crop: rice
+  season: grain filling and dough
+  stage_text: grain filling and dough
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: grain-filling / dough DAT or DAS split = null
+  advice_en: No sourced split found; qualitative rules still need an explicit stage_id.
+  advice_bn: উৎসসহ ভাগ পাওয়া যায়নি; গুণগত rule-এ explicit stage_id লাগবে।
+  source:
+    name: 'Not found in sources checked; source: null'
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: 'null'
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: null'
+  null_fields:
+  - grain_filling_dough_split
+- id: K-S7
+  section: K
+  crop: lentil
+  season: Rabi
+  stage_text: flowering
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'flowering: 46-55 DAS, sowing-date dependent (J-S4: 45-50 DAS)'
+  advice_en: Use with the actual sowing date; keep both figures visible instead of merging them.
+  advice_bn: আসল বপনের তারিখসহ ব্যবহার করুন; দুটি হিসাবই দেখান, মেশাবেন না।
+  source:
+    name: Bangladesh lentil anchor notes; cf. J-S4
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: anchor
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: anchor'
+  null_fields: []
+- id: K-S8
+  section: K
+  crop: lentil
+  season: Rabi
+  stage_text: maturity
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'maturity: 87-118 DAS across varieties/sowing dates; Masur 6 conflict (J-S4) unchanged'
+  advice_en: Use the named variety duration for harvest timing; the 87-118 range is not a variety maturity.
+  advice_bn: কাটার সময়ে নাম করা জাতের মেয়াদ নিন; 87-118 সীমা জাতের মেয়াদ নয়।
+  source:
+    name: Bangladesh lentil anchor notes; J-S4
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: anchor
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: anchor'
+  null_fields: []
+- id: K-S9
+  section: K
+  crop: jute
+  season: Kharif
+  stage_text: germination and vegetative
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'germination: 2-3 DAS; tossa vegetative up to about 130 DAS'
+  advice_en: Reference anchors for tossa-type jute only; do not apply to every jute type/variety.
+  advice_bn: শুধু তোষা-ধরনের পাটের reference; সব জাত/ধরনে লাগাবেন না।
+  source:
+    name: Bangladesh jute anchor notes
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: anchor
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: anchor'
+  null_fields: []
+- id: K-S10
+  section: K
+  crop: jute
+  season: Kharif
+  stage_text: flowering and harvest
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: 'flowering: 140-155 DAS; harvest: 110-120 DAS (J-S5, variety-specific)'
+  advice_en: Harvest is not triggered by flowering here; keep harvest variety-specific and do not merge the two anchors.
+  advice_bn: এখানে ফুল দিয়ে কাটা ঠিক হয় না; কাটা জাত অনুযায়ী, দুটি anchor মেশাবেন না।
+  source:
+    name: Bangladesh jute anchor notes; J-S5
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: true
+  enabled_note: anchor
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: anchor'
+  null_fields: []
+- id: K-S11
+  section: K
+  crop: rice, lentil, jute
+  season: generic stage windows
+  stage_text: generic stage windows
+  stage_ids: null
+  hazard: null
+  trigger_type: informational
+  condition: null
+  condition_text: generic intermediate windows = null; BAMIS weeks not converted; seedling age not subtracted
+  advice_en: Auto-match qualitative rules only with an explicit stage_id, or with a named anchor above labelled as an anchor.
+  advice_bn: শুধু explicit stage_id বা anchor বলে চিহ্নিত reference দিয়ে মেলান।
+  source:
+    name: J-S2/J-S5 nulls retained; no generic window sourced
+    page_or_section: ''
+    url: null
+    edition: null
+  enabled: false
+  enabled_note: generic
+  verified: false
+  verified_by: null
+  verified_at: null
+  conflicts: []
+  status_notes:
+  - 'PDF flag: generic'
+  null_fields:
+  - generic_intermediate_windows
+decisions:
+- id: fertilizer_rain_general
+  category: input_waste
+  crop: all
+  season: null
+  applicable_stage: null
+  conditional: true
+  priority: 10
+  title_bn: সার দেওয়ার আগে বৃষ্টির সম্ভাবনা দেখুন
+  title_en: Check rain possibility before applying fertilizer
+  advice_bn: যদি সার দেওয়ার পরিকল্পনা থাকে, তবে বৃষ্টির সম্ভাবনা দেখে সিদ্ধান্ত নিন।
+  advice_en: If you plan to apply fertilizer, consider the rain possibility before applying.
+  rule_refs:
+  - A-F1
+  logic: all
+  conditions:
+  - variable: precipitation_mm
+    comparison: '>'
+    value: null
+    days: null
+    days_required: true
+  stage_timing_source: null
+  stage_timing_note: ''
+- id: fertilizer_rain_potato
+  category: input_waste
+  crop: potato
+  season: Rabi
+  applicable_stage: sprouting, basal
+  conditional: true
+  priority: 10
+  title_bn: সার প্রয়োগ পেছান
+  title_en: Postpone fertilizer application
+  advice_bn: যদি সার দেওয়ার পরিকল্পনা থাকে, বৃষ্টির সম্ভাবনা বেশি হলে প্রয়োগ পেছানোর কথা ভাবুন।
+  advice_en: If you plan to apply fertilizer, consider postponing while rain possibility is high.
+  rule_refs:
+  - A-F2
+  logic: all
+  conditions:
+  - variable: precipitation_mm
+    comparison: '>'
+    value: 22
+    days: null
+    days_required: true
+  stage_timing_source: null
+  stage_timing_note: assumed by developer, needs agriculture officer confirmation
+- id: irrigation_skip_rain
+  category: input_waste
+  crop: all
+  season: null
+  applicable_stage: null
+  conditional: true
+  priority: 10
+  title_bn: সেচের আগে বৃষ্টির সম্ভাবনা দেখুন
+  title_en: Check rain possibility before irrigation
+  advice_bn: যদি সেচ দেওয়ার পরিকল্পনা থাকে, তবে বৃষ্টির সম্ভাবনা দেখে সিদ্ধান্ত নিন।
+  advice_en: If you plan to irrigate, consider the rain possibility first.
+  rule_refs:
+  - A-I1
+  logic: all
+  conditions:
+  - variable: precipitation_mm
+    comparison: '>'
+    value: null
+    days: 7
+    days_required: true
+  stage_timing_source: null
+  stage_timing_note: ''
+- id: spraying_rain_wind
+  category: input_waste
+  crop: all
+  season: null
+  applicable_stage: spraying
+  conditional: true
+  priority: 10
+  title_bn: স্প্রে করার আগে আবহাওয়া দেখুন
+  title_en: Check weather before spraying
+  advice_bn: যদি স্প্রে করার পরিকল্পনা থাকে, বৃষ্টি বা বাতাসের সম্ভাবনা থাকলে সময় পরিবর্তনের কথা ভাবুন।
+  advice_en: If you plan to spray, consider changing the time when rain or wind possibility is present.
+  rule_refs:
+  - A-S1
+  logic: all
+  conditions:
+  - variable: rain_free_hours
+    comparison: '>='
+    value: null
+    days: null
+    days_required: false
+  - variable: wind_speed_max
+    comparison: <=
+    value: null
+    days: 7
+    days_required: true
+  stage_timing_source: null
+  stage_timing_note: assumed by developer, needs agriculture officer confirmation
+- id: potato_late_blight_weather
+  category: input_waste
+  crop: potato
+  season: Rabi
+  applicable_stage: vegetative to tuber bulking
+  conditional: false
+  priority: 70
+  title_bn: আলুতে লেট ব্লাইটের আবহাওয়া
+  title_en: Late-blight-favourable weather for potato
+  advice_bn: জমি পরিদর্শন করুন এবং আবহাওয়ার সম্ভাবনা অনুযায়ী আলুর পরিচর্যার সিদ্ধান্ত নিন।
+  advice_en: Inspect the field and decide potato care according to the weather possibility.
+  rule_refs:
+  - A-D1
+  disabled_reason: A-D1 source has RH = null and wet days = null; a temperature-only trigger is not supported by the source, so the rule is disabled.
+  logic: all
+  conditions:
+  - variable: temperature_min
+    comparison: <=
+    value: 20
+    days: 7
+    days_required: true
+  - variable: temperature_max
+    comparison: '>='
+    value: 16
+    days: 7
+    days_required: true
+  - variable: wet_days
+    comparison: '>='
+    value: null
+    days: 7
+    days_required: true
+  stage_timing_source: null
+  stage_timing_note: assumed by developer, needs agriculture officer confirmation
+- id: rice_neck_blast_weather
+  category: input_waste
+  crop: rice
+  season:
+  - Boro
+  - Aman
+  applicable_stage: PI to flowering
+  conditional: false
+  priority: 70
+  title_bn: ধানে নেক ব্লাস্টের আবহাওয়া
+  title_en: Neck-blast-favourable weather for rice
+  advice_bn: জমি পরিদর্শন করুন এবং রোগের সম্ভাবনা অনুযায়ী ধানের পরিচর্যার সিদ্ধান্ত নিন।
+  advice_en: Inspect the field and decide rice care according to the disease possibility.
+  rule_refs:
+  - A-D3
+  disabled_reason: A-D3 source has wet days = null (and leaf wetness is not provided by the forecast service), so the rule is disabled.
+  logic: all
+  conditions:
+  - variable: humidity_mean
+    comparison: '>'
+    value: 93
+    days: 7
+    days_required: true
+  - variable: temperature_max
+    comparison: '>='
+    value: 25
+    days: 7
+    days_required: true
+  - variable: temperature_min
+    comparison: <=
+    value: 28
+    days: 7
+    days_required: true
+  - variable: wet_days
+    comparison: '>='
+    value: null
+    days: 7
+    days_required: true
+  stage_timing_source: null
+  stage_timing_note: assumed by developer, needs agriculture officer confirmation
+- id: temperature_stress_wheat
+  category: input_waste
+  crop: wheat
+  season: Rabi
+  applicable_stage: flowering to grain formation
+  conditional: false
+  priority: 60
+  title_bn: গমে গরমের চাপের সম্ভাবনা আছে
+  title_en: Heat stress is possible in wheat
+  advice_bn: তাপমাত্রার সম্ভাবনা বেশি হলে জমির অবস্থা পর্যবেক্ষণ করুন।
+  advice_en: Monitor the field when heat possibility is high.
+  rule_refs:
+  - C-T5
+  logic: all
+  conditions:
+  - variable: temperature_max
+    comparison: '>'
+    value: 30
+    days: 7
+    days_required: true
+  stage_timing_sourced: false
+  stage_timing_source: null
+  stage_timing_note: assumed by developer, needs agriculture officer confirmation
+- id: temperature_stress_potato
+  category: input_waste
+  crop: potato
+  season: Rabi
+  applicable_stage: tuber formation
+  conditional: false
+  priority: 60
+  title_bn: আলুর কন্দ গঠনে গরমের সম্ভাবনা আছে
+  title_en: Heat is possible during potato tuber formation
+  advice_bn: তাপমাত্রার সম্ভাবনা বেশি হলে জমির অবস্থা পর্যবেক্ষণ করুন।
+  advice_en: Monitor the field when heat possibility is high.
+  rule_refs:
+  - C-T6
+  logic: all
+  conditions:
+  - variable: temperature_max
+    comparison: '>'
+    value: 25
+    days: 7
+    days_required: true
+  stage_timing_sourced: false
+  stage_timing_source: null
+  stage_timing_note: assumed by developer, needs agriculture officer confirmation
+- id: temperature_stress_lentil
+  category: input_waste
+  crop: lentil
+  season: Rabi
+  applicable_stage: germination, flowering, pod
+  conditional: false
+  priority: 60
+  title_bn: মসুরে তাপমাত্রার চাপের সম্ভাবনা আছে
+  title_en: Temperature stress is possible in lentil
+  advice_bn: তাপমাত্রা অনুকূল পরিসরের বাইরে যাওয়ার সম্ভাবনা থাকলে জমি পরিদর্শন করুন।
+  advice_en: Inspect the field if temperature moves outside the favourable range.
+  rule_refs:
+  - C-T8
+  logic: any
+  conditions:
+  - variable: temperature_min
+    comparison: <
+    value: 10
+    days: 7
+    days_required: true
+  - variable: temperature_max
+    comparison: '>'
+    value: 32
+    days: 7
+    days_required: true
+  stage_timing_sourced: false
+  stage_timing_source: null
+  stage_timing_note: assumed by developer, needs agriculture officer confirmation
+- id: temperature_stress_maize
+  category: input_waste
+  crop: maize
+  season:
+  - Rabi
+  - Kharif-1
+  - Kharif
+  applicable_stage: germination, flowering
+  conditional: false
+  priority: 60
+  title_bn: ভুট্টায় তাপমাত্রার চাপের সম্ভাবনা আছে
+  title_en: Temperature stress is possible in maize
+  advice_bn: তাপমাত্রার চাপের সম্ভাবনা থাকলে জমির অবস্থা পর্যবেক্ষণ করুন।
+  advice_en: Monitor the field when temperature-stress possibility is present.
+  rule_refs:
+  - C-T9
+  logic: any
+  conditions:
+  - variable: temperature_min
+    comparison: <
+    value: 10
+    days: 7
+    days_required: true
+  - variable: temperature_max
+    comparison: '>='
+    value: 35
+    days: 7
+    days_required: true
+  stage_timing_sourced: false
+  stage_timing_source: null
+  stage_timing_note: assumed by developer, needs agriculture officer confirmation
+- id: rice_boro_flowering_heat
+  category: input_waste
+  crop: rice
+  season: Boro
+  applicable_stage: flowering
+  conditional: false
+  priority: 60
+  title_bn: বোরো ধানের ফুলে গরমের চাপের সম্ভাবনা আছে
+  title_en: Heat stress is possible at Boro rice flowering
+  advice_bn: গরমের সম্ভাবনা বেশি হলে জমির পানির অবস্থা পর্যবেক্ষণ করুন।
+  advice_en: Monitor field water when heat possibility is high.
+  rule_refs:
+  - C-T3
+  logic: all
+  conditions:
+  - variable: temperature_max
+    comparison: '>='
+    value: 35
+    days: 7
+    days_required: true
+  stage_timing_sourced: false
+  stage_timing_source: null
+  stage_timing_note: assumed by developer, needs agriculture officer confirmation
+- id: harvest_before_rain
+  category: post_harvest
+  crop: all
+  season: null
+  applicable_stage: maturity
+  conditional: false
+  priority: 90
+  title_bn: বৃষ্টির সম্ভাবনার আগে কাটার কথা ভাবুন
+  title_en: Consider harvesting before the rain possibility
+  advice_bn: ফসল কাটার সময় হয়ে থাকলে বৃষ্টির সম্ভাবনা দেখে কাটার সময় ঠিক করুন।
+  advice_en: If harvest time has arrived, use the rain possibility to time the harvest.
+  rule_refs_by_crop:
+    rice: B-H1
+    wheat: B-H3
+    mustard: B-H4
+    lentil: B-H5
+    maize: B-H6
+    potato: B-P1
+    jute: B-H7
+  disabled_reason: No sourced rain threshold for harvesting before rain was found (rule-config B-H rules give maturity signs, not a rain amount); the previous 'any rain > 0 mm' trigger was removed. Disabled until a sourced threshold is available.
+  logic: all
+  requires_harvest_due: true
+  conditions:
+  - variable: precipitation_mm
+    comparison: '>'
+    value: null
+    days: 7
+    days_required: true
+  stage_timing_source: null
+  stage_timing_note: assumed by developer, needs agriculture officer confirmation
+- id: haor_flash_flood_window
+  category: post_harvest
+  crop: rice
+  season: Boro
+  applicable_stage: maturity to harvest
+  conditional: false
+  priority: 85
+  title_bn: হাওরে বন্যার সম্ভাবনার সময় এসেছে
+  title_en: Flash-flood possibility window is here in haor
+  advice_bn: মার্চের শেষের মধ্যে কাটার পরিকল্পনা করুন; ১৫ এপ্রিল নিরাপদ শেষ দিন নয়।
+  advice_en: Plan harvest by the end of March where possible; 15 April is not a safe end date.
+  rule_refs:
+  - C-X1
+  haor_only: true
+  logic: all
+  conditions:
+  - variable: date_mmdd
+    comparison: in_window
+    value: 03-20..04-15
+    days: null
+    days_required: false
+  stage_timing_sourced: true
+  stage_timing_source: C-X1 sourced date window 20 Mar-15 Apr (docs/rule-config.md section C)
+  stage_timing_note: ''
+- id: drying_rain_cover
+  category: post_harvest
+  crop: rice
+  season:
+  - Boro
+  - Aman
+  applicable_stage: drying
+  conditional: false
+  priority: 80
+  title_bn: শুকানোর সময় বৃষ্টির সম্ভাবনা আছে
+  title_en: Rain is possible while drying
+  advice_bn: বৃষ্টির সম্ভাবনা থাকলে ধান ঢেকে রাখুন বা সংগ্রহ করুন।
+  advice_en: Cover or collect the grain when rain possibility is present.
+  rule_refs:
+  - B-S3
+  logic: all
+  requires_harvested: true
+  conditions:
+  - variable: precipitation_mm
+    comparison: '>'
+    value: 0
+    days: 7
+    days_required: true
+  stage_timing_sourced: true
+  stage_timing_source: harvested_at crop-plan event (farmer-set)
+  stage_timing_note: ''
+- id: storage_moisture
+  category: post_harvest
+  crop: all
+  season: null
+  applicable_stage: storage
+  conditional: false
+  priority: 50
+  title_bn: সংরক্ষণের আগে ফসল শুকনো আছে কিনা যাচাই করুন
+  title_en: Check the grain is dry before storing
+  advice_bn: শস্য শুকনো আছে কিনা যাচাই করে তবেই সংরক্ষণ করুন।
+  advice_en: Store only after checking that the grain is dry.
+  rule_refs_by_crop:
+    rice: B-S1
+    wheat: B-S4
+    maize: B-S5
+    lentil: B-S6
+    mustard: B-S7
+    jute: B-S8
+  logic: all
+  requires_harvested: true
+  non_weather: true
+  conditions:
+  - variable: harvested_at
+    comparison: is_set
+    value: true
+    days: null
+    days_required: false
+  stage_timing_sourced: true
+  stage_timing_source: harvested_at crop-plan event (farmer-set)
+  stage_timing_note: ''

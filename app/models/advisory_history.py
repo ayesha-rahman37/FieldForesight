@@ -29,6 +29,8 @@ class AdvisoryHistory(Base):
     advisory_text = Column(Text, nullable=False)                       # Bangla main advisory
     action_items = Column(Text, nullable=True)                         # JSON-serialized list of action steps in Bangla
     warning_alerts = Column(Text, nullable=True)                       # JSON-serialized warning alerts
+    rule_ids = Column(Text, nullable=True)                             # JSON list of rulebook rule ids used
+    rulebook_version = Column(String(80), nullable=True)               # rulebook/rules.yaml sha256 at advisory time
 
     llm_provider = Column(String(50), nullable=False, default="groq")  # 'groq' | 'rule_engine'
     llm_model = Column(String(100), nullable=True, default="llama-3.3-70b-versatile")

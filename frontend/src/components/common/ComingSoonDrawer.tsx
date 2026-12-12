@@ -71,19 +71,19 @@ export const ComingSoonDrawer: React.FC<ComingSoonDrawerProps> = ({ featureName,
 
             <div className="space-y-2">
               <h3 className="text-xl font-bold tracking-tight text-[#1F1F1B]">
-                {t('শীঘ্রই আসছে', 'Coming Soon')}
+                {t('শীঘ্রই আসছে', 'Not available yet')}
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed max-w-[280px] mx-auto">
                 {t(
                   `«${featureName}» ফিচারটি এখনো তৈরি হচ্ছে, খুব শীঘ্রই যুক্ত হবে।`,
-                  `The "${featureName}" feature is currently under development and will be available soon.`
+                  `The "${featureName}" feature is this feature is not available yet and will be available soon.`
                 )}
               </p>
             </div>
 
             <div className="pt-4 flex items-center gap-2 text-xs font-semibold text-[#0B5D45] bg-[#E6EFE6]/80 px-3.5 py-1.5 rounded-full border border-[#C5DCBF]">
               <Clock className="w-3.5 h-3.5" />
-              <span>{t('সংস্করণ ২.৫ প্রকাশের অপেক্ষা', 'Awaiting v2.5 release')}</span>
+              <span>{t('সংস্করণ ২.৫ প্রকাশের অপেক্ষা', 'Please contact your local agriculture office for help')}</span>
             </div>
           </div>
         </div>

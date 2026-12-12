@@ -5,8 +5,10 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.crop import Crop
+from app.models.user import User
 from app.models.mixed_cropping import MixedCroppingMapping
 from app.scripts.load_data import CROP_TYPE_MAP, get_or_create_crop
+from app.services.auth_service import get_current_user
 
 router = APIRouter()
 
@@ -22,8 +24,17 @@ class MixedCropRequest(BaseModel):
     crops: List[MixedCropItem]
 
 
+def _scoped_farm_id(user_id: int, farm_id: str) -> str:
+    return f"user{user_id}:{farm_id}"
+
+
 @router.post("/mixed-crop")
-def save_mixed_crop(payload: MixedCropRequest, db: Session = Depends(get_db)):
+def save_mixed_crop(
+    payload: MixedCropRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    scoped_farm_id = _scoped_farm_id(current_user.id, payload.farm_id)
     saved = []
 
     try:
@@ -36,7 +47,7 @@ def save_mixed_crop(payload: MixedCropRequest, db: Session = Depends(get_db)):
                 raise HTTPException(status_code=404, detail=f"Crop '{item.crop}' পাওয়া যায়নি।")
 
             mapping = MixedCroppingMapping(
-                farm_id=payload.farm_id,
+                farm_id=scoped_farm_id,
                 crop_id=crop_obj.id,
                 sequence_order=item.sequence_order,
                 relation_type=payload.relation_type,
@@ -50,16 +61,21 @@ def save_mixed_crop(payload: MixedCropRequest, db: Session = Depends(get_db)):
         raise
     except Exception as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail=f"Failed to save mixed cropping: {exc}") from exc
+        raise HTTPException(status_code=500, detail="Failed to save mixed cropping") from exc
 
     return {"message": f"{len(saved)}টা crop mixed-cropping হিসেবে save হয়েছে।", "crops": saved}
 
 
 @router.get("/mixed-crop/{farm_id}")
-def get_mixed_crop(farm_id: str, db: Session = Depends(get_db)):
+def get_mixed_crop(
+    farm_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    scoped_farm_id = _scoped_farm_id(current_user.id, farm_id)
     mappings = (
         db.query(MixedCroppingMapping)
-        .filter(MixedCroppingMapping.farm_id == farm_id)
+        .filter(MixedCroppingMapping.farm_id == scoped_farm_id)
         .order_by(MixedCroppingMapping.sequence_order.asc())
         .all()
     )

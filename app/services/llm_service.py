@@ -87,4 +87,22 @@ def generate_llm_text(prompt: str, fallback_text: str) -> str:
             import sys
             print(f"Gemini LLM API Call Error: {exc}", file=sys.stderr)
 
+    # Ollama open-weight fallback before giving up to fallback_text.
+    try:
+        from app.services.ollama_service import ollama_chat
+
+        ora = ollama_chat(
+            [
+                {"role": "system", "content": "তুমি বাংলাদেশ কৃষি গবেষণা কাউন্সিল (BARC)-এর একজন কৃষি বিশেষজ্ঞ। সংক্ষেপে ২-৩ বাক্যে সহজ বাংলায় উত্তর দাও।"},
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.35,
+            max_tokens=280,
+        )
+        if ora:
+            return ora
+    except Exception as exc:
+        import sys
+        print(f"Ollama LLM call error: {type(exc).__name__}", file=sys.stderr)
+
     return fallback_text

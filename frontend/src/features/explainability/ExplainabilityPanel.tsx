@@ -85,7 +85,7 @@ export const ExplainabilityPanel: React.FC<ExplainabilityPanelProps> = ({ predic
 
   const factorMap = language === 'bn' ? factorTranslationsBn : factorTranslationsEn;
 
-  const chartData = Object.entries(data.contributions)
+  const chartData = Object.entries(data.contributions ?? {})
     .map(([factor, percent]) => {
       const normalizedKey = factor.toLowerCase().trim();
       return {

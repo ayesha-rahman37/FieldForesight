@@ -1,0 +1,35 @@
+{
+  "_note": "VCI computation spec (rulebook K-V1..K-V8, H-R4). SPEC ONLY: no MODIS pipeline has run yet — NDVI remains informational-only and no NDVI stress alert fires until QA-passed MOD13Q1 data is actually processed through this spec. Sentinel series must never be spliced into this MODIS series (K-V8).",
+  "status": "spec_only_not_run",
+  "verified": false,
+  "source_series": {
+    "product": "MOD13Q1.061",
+    "collection": "MODIS/061/MOD13Q1",
+    "resolution_m": 250,
+    "interval_days": 16,
+    "ndvi_scale_factor": 0.0001,
+    "qa_masking": "QA-passed observations only"
+  },
+  "baseline": {
+    "years": [2001, 2020],
+    "per_pixel_same_composite": true,
+    "formula": "VCI = 100 x (NDVI - min) / (max - min)"
+  },
+  "cropland_mask": {
+    "product": "MCD12Q1",
+    "igbp_crop_class": 12,
+    "igbp_mosaic_class_flagged": 14
+  },
+  "classes": [
+    {"label": "extreme", "lt": 10},
+    {"label": "severe", "min": 10, "lt": 20},
+    {"label": "moderate", "min": 20, "lt": 30},
+    {"label": "mild", "min": 30, "lt": 40},
+    {"label": "none", "min": 40}
+  ],
+  "routes": ["Google Earth Engine (MODIS/061/MOD13Q1)", "NASA AppEEARS", "ORNL DAAC MODIS subsetting"],
+  "caveats": [
+    "K-V5: low VCI in flooded/just-transplanted rice is not automatically drought stress",
+    "K-V6: 250 m mixed pixels — district VCI is an area signal, not single-farm diagnosis"
+  ]
+}

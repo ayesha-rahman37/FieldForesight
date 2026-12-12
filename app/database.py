@@ -12,10 +12,11 @@ load_dotenv(BASE_DIR / ".env")
 
 DATABASE_URL = os.getenv("DATABASE_URL")
 IS_RENDER = os.getenv("RENDER", "").lower() == "true"
+IS_PRODUCTION = IS_RENDER or os.getenv("ENVIRONMENT", "").strip().lower() == "production"
 
 if not DATABASE_URL:
-    if IS_RENDER:
-        raise RuntimeError("DATABASE_URL is required on Render")
+    if IS_PRODUCTION:
+        raise RuntimeError("DATABASE_URL is required in production")
 
     DEFAULT_DB_PATH = BASE_DIR / "field_foresight.db"
     DATABASE_URL = f"sqlite:///{DEFAULT_DB_PATH}"
@@ -33,8 +34,8 @@ if DATABASE_URL.startswith("sqlite"):
 elif DATABASE_URL.startswith("postgresql"):
     connect_args["connect_timeout"] = 15
 
-if IS_RENDER and DATABASE_URL.startswith("sqlite"):
-    raise RuntimeError("PostgreSQL is required on Render")
+if IS_PRODUCTION and DATABASE_URL.startswith("sqlite"):
+    raise RuntimeError("PostgreSQL is required in production")
 
 try:
     engine = create_engine(
@@ -50,7 +51,7 @@ try:
     print("Database connection successful")
 
 except Exception:
-    if IS_RENDER:
+    if IS_PRODUCTION:
         raise
 
     print("Database unavailable. Using local SQLite.")

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { fetchCrops, fetchRegions } from '../api/auth';
+import { fetchPredictionHistory, type PredictionHistoryRaw } from '../api/dataOwnership';
+import { CommunityComparisonCard } from '../features/forecast/CommunityComparisonCard';
 import { Skeleton } from '../components/common/SkeletonLoader';
 import api from '../api/client';
 import { SeasonalYieldCard } from '../features/forecast/SeasonalYieldCard';
@@ -15,9 +17,10 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import {
-
+  Layers,
   RefreshCw,
-
+  CheckSquare,
+  Square,
   AlertCircle,
   Sparkles,
 } from 'lucide-react';
@@ -49,6 +52,14 @@ export const YieldInsightsPage: React.FC = () => {
   const [historicalData, setHistoricalData] = useState<HistoricalDataResponse | null>(null);
   const [loadingHistory, setLoadingHistory] = useState<boolean>(true);
   const [historyError, setHistoryError] = useState<boolean>(false);
+
+  // Section 2: Prediction Comparison
+  const [userPredictions, setUserPredictions] = useState<PredictionHistoryRaw[]>([]);
+  const [loadingPredictions, setLoadingPredictions] = useState<boolean>(true);
+  const [selectedPredIds, setSelectedPredIds] = useState<number[]>([]);
+
+  // Active Prediction Value for Community Comparison
+  const [activePredYield, setActivePredYield] = useState<number | null>(null);
 
   // Load Crops and Regions
   useEffect(() => {
@@ -92,6 +103,29 @@ export const YieldInsightsPage: React.FC = () => {
     }
   }, [selectedCrop, selectedRegion]);
 
+  // Fetch Section 2: User Prediction History
+  const loadUserPredictions = async () => {
+    setLoadingPredictions(true);
+    try {
+      const list = await fetchPredictionHistory();
+      setUserPredictions(list);
+      if (list.length > 0) {
+        // Pre-select latest up to 3 predictions
+        const top3 = list.slice(0, 3).map((p) => p.id);
+        setSelectedPredIds(top3);
+        setActivePredYield(list[0].predicted_yield);
+      }
+    } catch {
+      setUserPredictions([]);
+    } finally {
+      setLoadingPredictions(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadUserPredictions();
+  }, []);
+
   // Format historical chart data
   const chartData =
     historicalData?.years && historicalData?.yield
@@ -101,6 +135,21 @@ export const YieldInsightsPage: React.FC = () => {
           rainfall: historicalData.rainfall ? historicalData.rainfall[idx] : undefined,
         }))
       : [];
+
+  const toggleSelectPrediction = (id: number) => {
+    setSelectedPredIds((prev) => {
+      if (prev.includes(id)) {
+        return prev.filter((item) => item !== id);
+      }
+      if (prev.length >= 3) {
+        // Replace oldest or cap at 3
+        return [...prev.slice(1), id];
+      }
+      return [...prev, id];
+    });
+  };
+
+  const selectedPredObjects = userPredictions.filter((p) => selectedPredIds.includes(p.id));
 
   return (
     <div
@@ -117,15 +166,18 @@ export const YieldInsightsPage: React.FC = () => {
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2.5">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-              {t('ফলন ইনসাইটস', 'Yield Insights')}
+              {t('ফলন ইনসাইটস ও কমিউনিটি তুলনা', 'Yield Insights & Benchmarks')}
             </h1>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
               <Sparkles className="w-3 h-3 text-emerald-600" />
-              {t('নতুন ডেটাসেট', 'Current Dataset')}
+              10-Year Yield History
             </span>
           </div>
           <p className="text-xs text-slate-500 hidden sm:block">
-            {t('নতুন ডেটাসেটের ফলন ও মৌসুমি অনুমান।', 'Observed yields and seasonal estimates from the current dataset.')}
+            {t(
+              'বাস্তব উপাত্তভিত্তিক বাৎসরিক ফলন ট্রেন্ড এবং আঞ্চলিক কমিউনিটি পরিসংখ্যান।',
+              '10-year historical yield dynamics and regional benchmarks.'
+            )}
           </p>
         </div>
 
@@ -138,7 +190,7 @@ export const YieldInsightsPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#004741]" />
                 <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900">
-                  {t('ঐতিহাসিক ফলন', 'Historical Yield Trend')}
+                  {t('ঐতিহাসিক ফলন ট্রেন্ড (১০ বছরের পরিসংখ্যান)', 'Historical Yield Trend (10-Year Series)')}
                 </h2>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -232,7 +284,7 @@ export const YieldInsightsPage: React.FC = () => {
                   </ResponsiveContainer>
                 </div>
                 <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
-                  <span>{t('নতুন ডেটাসেট: অন্তর্ভুক্ত মৌসুমগুলোর জমির পরিমাণ অনুযায়ী গড়।', 'Current dataset: area-weighted yield across the seasons included each year.')}</span>
+                  <span>Source: district historical yield records (project database)</span>
                   <span className="font-mono text-emerald-800 font-bold">
                     Latest: {chartData[chartData.length - 1]?.yield} t/ha ({chartData[chartData.length - 1]?.year})
                   </span>
@@ -243,7 +295,152 @@ export const YieldInsightsPage: React.FC = () => {
         </section>
 
         {/* ========================================================= */}
-        </main>
+        {/* 2-COLUMN SECTION: Prediction Comparison + Community Bench */}
+        {/* ========================================================= */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* LEFT: Past Prediction Side-by-Side Comparison (lg:col-span-7) */}
+          <section className="lg:col-span-7 bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-7 shadow-xs space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
+                  <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900">
+                    {t('অতীত পূর্বাভাস তুলনা (সর্বোচ্চ ৩টি নির্বাচন করুন)', 'Past Predictions Comparison (Select up to 3)')}
+                  </h2>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {t('আপনার একাউন্টের পূর্বাভাসগুলোর তুলনামূলক বিশ্লেষণ।', 'Compare side-by-side yields across crops, regions, and seed varieties.')}
+                </p>
+              </div>
+              <span className="text-xs font-mono font-bold text-slate-400">
+                {selectedPredIds.length}/3
+              </span>
+            </div>
+
+            {loadingPredictions ? (
+              <div className="space-y-3">
+                <Skeleton width="100%" height="45px" borderRadius="8px" />
+                <Skeleton width="100%" height="45px" borderRadius="8px" />
+              </div>
+            ) : userPredictions.length === 0 ? (
+              <div className="py-10 text-center space-y-2 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                <Layers className="w-7 h-7 text-slate-400 mx-auto" />
+                <p className="text-xs font-bold text-slate-700">
+                  {t('এখনো কোনো পূর্বাভাস সংরক্ষিত নেই।', 'No past predictions found in your account history.')}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {t('পূর্বাভাস তৈরি করতে ড্যাশবোর্ডে যান।', 'Go to the Dashboard to create your first harvest prediction.')}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {/* List with Checkboxes */}
+                <div className="max-h-52 overflow-y-auto space-y-2 pr-1">
+                  {userPredictions.map((p) => {
+                    const isSelected = selectedPredIds.includes(p.id);
+                    return (
+                      <div
+                        key={p.id}
+                        onClick={() => toggleSelectPrediction(p.id)}
+                        className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-3 cursor-pointer transition ${
+                          isSelected
+                            ? 'bg-[#E6F0ED] border-[#004741] text-[#004741] font-bold shadow-2xs'
+                            : 'bg-slate-50/70 border-slate-200 text-slate-700 hover:bg-white'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          {isSelected ? (
+                            <CheckSquare className="w-4 h-4 text-[#004741] shrink-0" />
+                          ) : (
+                            <Square className="w-4 h-4 text-slate-400 shrink-0" />
+                          )}
+                          <div className="truncate">
+                            <span className="font-extrabold">{p.crop}</span> ({p.variety || 'HYV'}) —{' '}
+                            <span>{p.region}</span>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <span className="font-extrabold text-sm">{p.predicted_yield.toFixed(2)} t/ha</span>
+                          <span className="text-[10px] text-slate-400">
+                            {p.created_at ? p.created_at.substring(0, 10) : ''}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Side-by-Side Comparison Cards */}
+                {selectedPredObjects.length >= 2 ? (
+                  <div className="pt-3 border-t border-slate-200">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3">
+                      {t('পাশাপাশি তুলনামূলক চিত্র (Side-by-Side Table)', 'Side-by-Side Comparison Table')}
+                    </h3>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {selectedPredObjects.map((item) => (
+                        <div
+                          key={item.id}
+                          className="bg-slate-50 border border-slate-200/90 rounded-xl p-3.5 space-y-2 text-xs"
+                        >
+                          <div className="font-extrabold text-slate-900 border-b border-slate-200 pb-1.5 flex justify-between">
+                            <span>{item.crop}</span>
+                            <span className="text-[10px] text-[#004741] font-bold px-1.5 py-0.2 bg-emerald-100 rounded">
+                              {item.variety || 'HYV'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{t('অঞ্চল / জেলা', 'District')}</span>
+                            <span className="font-bold text-slate-800">{item.region}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{t('পূর্বাভাসকৃত ফলন', 'Predicted Yield')}</span>
+                            <span className="font-black text-base text-[#004741]">{item.predicted_yield.toFixed(2)} t/ha</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{t('আস্থা পরিসীমা (Bounds)', 'Range')}</span>
+                            <span className="text-[11px] font-mono text-slate-600 font-semibold">
+                              {item.lower_bound?.toFixed(2) ?? '—'} - {item.upper_bound?.toFixed(2) ?? '—'}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-slate-400 pt-1 border-t border-slate-200">
+                            {item.created_at ? item.created_at.substring(0, 10) : 'Recent'}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 italic pt-2">
+                    {t(
+                      'কমপক্ষে ২টি বা ৩টি পূর্বাভাসে টিক চিহ্ন দিন পাশাপাশি তুলনা দেখার জন্য।',
+                      'Check at least 2 or 3 predictions above to view side-by-side comparison.'
+                    )}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* RIGHT: Community Comparison & Regional Distribution (lg:col-span-5) */}
+          <section className="lg:col-span-5 space-y-4">
+            <CommunityComparisonCard
+              region={selectedRegion}
+              crop={selectedCrop}
+              predictionValue={activePredYield}
+            />
+
+            <div className="bg-[#FAF9F5] border border-slate-200 rounded-2xl p-4 text-xs text-slate-600 leading-relaxed">
+              <span className="font-bold text-slate-800 block mb-1">
+                {t('আঞ্চলিক পরিসংখ্যান সূত্র:', 'Regional Benchmark Methodology:')}
+              </span>
+              {t(
+                'বাংলাদেশ কৃষি সম্প্রসারণ অধিদপ্তর (DAE) ও নার্স (NARS) পার্টনারদের ১০ বছরের ঐতিহাসিক গড় ফলন থেকে এই জেলার গড় মান হিসাব করা হয়েছে।',
+                'District averages are computed from 10-year historical yield records in the project database.'
+              )}
+            </div>
+          </section>
+        </div>
+      </main>
     </div>
   );
 };

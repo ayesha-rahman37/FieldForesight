@@ -86,6 +86,8 @@ DISTRICT_ALIASES = {
     "moulvibazar": "Moulvibazar",
     "nawabganj": "Chapainawabganj",
     "chapainawabganj": "Chapainawabganj",
+    "chapainababganj": "Chapainawabganj",
+    "netrakona": "Netrokona",
     "sirajgonj": "Sirajganj",
     "sirajganj": "Sirajganj",
     "jashore": "Jessore",

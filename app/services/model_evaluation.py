@@ -158,6 +158,58 @@ def calculate_mape(actual, predicted) -> float:
     )
 
 
+def evaluate_time_holdout(
+    data: pd.DataFrame,
+    weighting_function,
+    use_prophet=True,
+    holdout_years: int = 2,
+):
+    """Evaluate on the latest years only (never a random split).
+
+    Groups hold roughly 9-11 yearly observations, so the final one or two
+    years are held out. Returns ``None`` when the group has too few years.
+    """
+    if "year" not in data.columns:
+        return None
+
+    years = sorted({int(year) for year in data["year"].dropna().unique()})
+    if len(years) < 3:
+        return None
+
+    # Keep at least two training years and reserve at most two test years.
+    test_count = min(holdout_years, max(1, len(years) // 3))
+    test_count = min(test_count, len(years) - 2)
+    if test_count < 1:
+        return None
+
+    test_years = set(years[-test_count:])
+    train_years = set(years) - test_years
+
+    train_data = data[data["year"].isin(train_years)].copy()
+    test_data = data[data["year"].isin(test_years)].copy()
+    if len(train_data) < 2 or test_data.empty:
+        return None
+
+    weighted_train = weighting_function(train_data)
+    model = fit_forecast(weighted_train, use_prophet)
+
+    cols = ["ds"] + (
+        ["rainfall"] if "rainfall" in (getattr(model, "extra_regressors", {}) or {}) else []
+    )
+    forecast = model.predict(test_data[cols])
+    actual = test_data["y"].to_numpy(dtype=float)
+    predicted = forecast["yhat"].to_numpy(dtype=float)
+
+    return {
+        "mae": round(calculate_mae(actual, predicted), 4),
+        "rmse": round(calculate_rmse(actual, predicted), 4),
+        "mape": round(calculate_mape(actual, predicted), 4),
+        "evaluation_records": int(len(test_data)),
+        "train_years": sorted(train_years),
+        "test_years": sorted(test_years),
+    }
+
+
 def evaluate_prophet_model(
     data: pd.DataFrame,
     weighting_function,

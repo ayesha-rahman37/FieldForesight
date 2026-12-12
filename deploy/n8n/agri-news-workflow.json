@@ -1,0 +1,174 @@
+{
+  "updatedAt": "2026-12-10T18:31:58.000Z",
+  "createdAt": "2026-10-24T04:49:34.045Z",
+  "id": "WTBZQR45k97pyuiN",
+  "name": "My workflow",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -288,
+        -32
+      ],
+      "id": "6393d5b8-8542-484a-a208-6fe8a535acda",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://www.dhakatribune.com/feed/"
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [
+        -80,
+        -32
+      ],
+      "id": "f9b4ea84-4eff-4b99-9d23-fc9d17054662",
+      "name": "Fetch Agriculture RSS"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/webhooks/agri-news",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Webhook-Secret",
+              "value": "REPLACE_WITH_N8N_WEBHOOK_SECRET"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.payload }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        384,
+        -32
+      ],
+      "id": "f429ef01-31c4-40a3-a347-f6fad7f689e7",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items=$input.all(); const alerts=[]; for(const it of items){const j=it.json; const title=j.title||\"\"; const url=j.link||j.url||\"\"; const text=(title+\" \"+(j.contentSnippet||j.summary||\"\")).toLowerCase(); if(!url||title.length<10)continue; alerts.push({title:title,url:url,summary:(j.contentSnippet||title).slice(0,200),district:\"National\",risk_tag:\"General\"}); if(alerts.length>=10)break;} return [{json:{payload:alerts}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        176,
+        -32
+      ],
+      "id": "f5c23dcb-b8d0-42b0-babf-54727d6c88ef",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -288,
+        120
+      ],
+      "id": "aa7713f7-1042-4dc1-96d6-cf6da4c41225",
+      "name": "Manual Trigger"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Agriculture RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Agriculture RSS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Agriculture RSS": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "staticData": {
+    "node:Schedule Trigger": {
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
+    }
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "pinData": {},
+  "versionId": "cb9784e3-f6f3-43f2-ad7f-bbd4a7c80178",
+  "activeVersionId": "cb9784e3-f6f3-43f2-ad7f-bbd4a7c80178",
+  "versionCounter": 92,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

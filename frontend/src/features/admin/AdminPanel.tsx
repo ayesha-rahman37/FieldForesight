@@ -20,12 +20,30 @@ export const AdminPanel: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<boolean>(false);
   const [search, setSearch] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+
+  const patchUser = async (user: UserItem, path: string, body: Record<string, unknown>) => {
+    setBusyId(user.id);
+    setActionError(null);
+    try {
+      await api.patch(`/api/admin/users/${user.id}/${path}`, body);
+      await loadUsers();
+    } catch {
+      setActionError(t('আপডেট ব্যর্থ হয়েছে। আবার চেষ্টা করুন।', 'Update failed. Please try again.'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const toggleStatus = (u: UserItem) => patchUser(u, 'status', { is_active: !u.is_active });
+  const toggleRole = (u: UserItem) =>
+    patchUser(u, 'role', { role_name: u.role === 'admin' ? 'farmer' : 'admin' });
 
   const loadUsers = async () => {
     setLoading(true);
     setError(false);
     try {
-      // Assuming group 4 implements this endpoint
       const res = await api.get<UserItem[]>('/api/admin/users');
       setUsers(res.data);
     } catch (err) {
@@ -64,6 +82,9 @@ export const AdminPanel: React.FC = () => {
         />
       </div>
 
+      {actionError && (
+        <div style={{ color: '#B91C1C', fontSize: '13px', fontWeight: 600 }}>{actionError}</div>
+      )}
       <Card style={{ padding: 0, overflow: 'hidden' }}>
         {loading ? (
           <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -86,12 +107,13 @@ export const AdminPanel: React.FC = () => {
                   <th style={{ padding: '16px', fontWeight: 600, color: '#5A6E69', fontSize: '14px' }}>Email</th>
                   <th style={{ padding: '16px', fontWeight: 600, color: '#5A6E69', fontSize: '14px' }}>Role</th>
                   <th style={{ padding: '16px', fontWeight: 600, color: '#5A6E69', fontSize: '14px' }}>Status</th>
+                  <th style={{ padding: '16px', fontWeight: 600, color: '#5A6E69', fontSize: '14px' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredUsers.length === 0 ? (
                   <tr>
-                    <td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: '#5A6E69' }}>
+                    <td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: '#5A6E69' }}>
                       {t('কোনো ব্যবহারকারী পাওয়া যায়নি।', 'No users found.')}
                     </td>
                   </tr>
@@ -106,6 +128,24 @@ export const AdminPanel: React.FC = () => {
                       </td>
                       <td style={{ padding: '16px' }}>
                         <Badge label={u.is_active ? 'Active' : 'Inactive'} color={u.is_active ? 'green' : 'gray'} />
+                      </td>
+                      <td style={{ padding: '16px', whiteSpace: 'nowrap' }}>
+                        <button
+                          type="button"
+                          disabled={busyId === u.id}
+                          onClick={() => toggleRole(u)}
+                          style={{ marginRight: '8px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                        >
+                          {u.role === 'admin' ? t('Farmer করুন', 'Make Farmer') : t('Admin করুন', 'Make Admin')}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === u.id}
+                          onClick={() => toggleStatus(u)}
+                          style={{ fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                        >
+                          {u.is_active ? t('নিষ্ক্রিয় করুন', 'Deactivate') : t('সক্রিয় করুন', 'Activate')}
+                        </button>
                       </td>
                     </tr>
                   ))

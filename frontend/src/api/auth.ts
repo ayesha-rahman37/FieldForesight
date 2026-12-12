@@ -2,7 +2,6 @@ import api from './client';
 import type { User } from '../features/personalization/types';
 
 export interface LoginResponse {
-  access_token: string;
   token_type: string;
 }
 

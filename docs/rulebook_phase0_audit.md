@@ -1,0 +1,79 @@
+# Phase 0 audit — rules outside the rulebook (read-only)
+
+Rulebook: attached PDF "rule-config" Phase 1+2 (89 ids: A-F1..F11, A-I1..I4, A-S1, A-D1..D11, B-H1..H10 excl. gaps, B-S1..S17, B-P1..P5, C-X1..X4, C-T1..T10, D-C1..C9, E-V1..V2, G-S1..S3/G-D1/G-W1/G-Y1). Existing docs/rule-config.md + Neo4j :Rule hold the PREVIOUS 46-rule version.
+
+Classes: a=MATCHES rulebook · b=CONFLICTS · c=NO SOURCE in rulebook · d=NOT A RULE (model param / UI / display class).
+
+Counts per class: {'a': 4, 'b': 4, 'c': 14, 'd': 16, 'e': 2} (total 40)
+
+## Findings (severity order, chemicals/doses first)
+
+| Sev | ID | Class | Location | Finding | Read by |
+|---|---|---|---|---|---|
+| 1-chemicals/doses | P0-01 | c | app/services/graph_service.py:216 (Treatment t1, live in Neo4j) | Rice Blast treatment: potash 5 kg/bigha top-dress; tricyclazole (Trooper/Difa) or Nativo spray at approved dose (afternoon); Trichoderma seed treatment; withholding 14 d | Chatbot graph tools |
+| 1-chemicals/doses | P0-02 | c | app/services/graph_service.py:225 (Treatment t2) | BPH treatment: pymetrozine (Paxar) or dinotefuran spray at base; avoid pyrethroids; withholding 21 d | Chatbot graph tools |
+| 1-chemicals/doses | P0-03 | c | app/services/graph_service.py:234 (Treatment t3) | Stem borer: 8-10 bamboo perches/bigha; Trichogramma/Bracon release; carbofuran if >10% dead hearts; withholding 28 d | Chatbot graph tools |
+| 1-chemicals/doses | P0-04 | c | app/services/graph_service.py:243 (Treatment t4) | Potato late blight: mancozeb preventive; dimethomorph/Acrobat MZ on disease; withholding 14 d; rotate fungicide groups | Chatbot graph tools |
+| 1-chemicals/doses | P0-05 | c | app/services/groq_service.py (generate_fallback_advisory, doses) | Fallback doses for ALL crops: urea 300g + MOP 200g/decimal (medium risk), last urea/potash installment + 3-4 cm water (high), KNO3 10g/L spray, 72h irrigation claim. Behind ADVISORY_FREE_TEXT_ENABLED=false since honesty gate, code retained | Advisory card (legacy path) |
+| 1-chemicals/doses | P0-06 | b | app/services/groq_service.py (fallback climate overrides) | Fallback thresholds rainfall ±20% / temp ±1.5C drive dose advice above; rulebook A-F5/A-F8 give crop-specific kg/ha urea (wheat 150-175+75-90, lentil 40-45) - fallback 300g/decimal conflicts in form/scope | Advisory card (legacy) |
+| 1-chemicals/doses | P0-07 | c | docs/knowledge/*.md (BRRI/BARI/BJRI guides) | Document doses e.g. rice urea 800-900g, TSP 300-350g, MOP 400-450g per decimal in 3 splits; AWD depths. Split timing matches A-F3/A-F4, per-decimal dose numbers are NOT in rulebook | Chatbot RAG answers |
+| 1-chemicals/doses | P0-08 | d | app/services/langgraph_agent.py safety_guardrail_node | Chemical trigger wordlists incl. brand/generic names (Nativo, carbofuran, methamidophos-class terms in bn/en lists); supplemental SAAO/16123 warning appended. No dose advice itself | Chatbot replies |
+| 2-thresholds & seeded agronomy | P0-09 | c | DB risk_thresholds (9 rows, seed app/scripts/seed_samir_data.py:14) - see table below | Yield/NDVI/deficit thresholds with description 'Standard baseline' only; no document, no verified column. Rulebook: G-Y1 explicitly reserves yield-deficit % to officer (null); no yield-limit rules | Risk alerts + risk level |
+| 2-thresholds & seeded agronomy | P0-10 | c | app/services/risk_service.py (NDVI block) | Low-NDVI trigger 0.32 hardcoded + advice 'supplement zinc and sulfur'. CONFIRMED (Phase 0 item 4): no NDVI rule exists in rulebook | Field Risks card + score |
+| 2-thresholds & seeded agronomy | P0-11 | c | app/services/helper.py:112-114 classify_vegetation | NDVI classes >0.5 / >0.2 (healthy/moderate/poor). CONFIRMED: no rulebook rule. Used by live-fetch script only; dashboard status strings come from seeded cache | fetch_ndvi script (internal) |
+| 2-thresholds & seeded agronomy | P0-12 | c | app/scripts/load_data.py:59 PRECOMPUTED_NDVI_DATA + DB ndvi_cache (64 rows, all computed_at identical seed time) | Precomputed NDVI values per district presented via cache as current vegetation state | Vegetation card, NDVI alert, explainability, regional context |
+| 2-thresholds & seeded agronomy | P0-13 | c | app/services/graph_service.py:101-126 (Variety nodes) | Variety duration_days + yield_tha (dhan28 140d/5.5, dhan29 160d/7.2, dhan89 155d/8.0, Alu 7/8 90-95d/24.5-25, Gom 25/30, Sarisha 14 78d/1.5). Partial overlap with rulebook D-C/E-V totals but numbers differ per variety (e.g. dhan28 Boro 140d matches E-V1 example; Sarisha 14 graph 78d vs E-V2 conflict 80-90 vs 75-80) | Chatbot graph answers |
+| 2-thresholds & seeded agronomy | P0-14 | c | DB crop_varieties (seed_samir_data DEFAULT_VARIETIES) via app/routes/varieties.py | maturity_days + potential_yield_min/max per variety (e.g. Jute HYV 120d/3-4, Maize HYV 135d/8.5-11). Rulebook E-V1 requires provenance fields (crop/variety/season/min-max/basis/institution/doc/page/URL/edition/accessed) - DB stores none of those | Expected harvest date; variety info UI |
+| 2-thresholds & seeded agronomy | P0-15 | b | app/services/risk_service.py salinity alert vs G-S1/G-S3 | Code triggers on coastal region list + tolerance flag, advice 'switch variety'. Rulebook G-S1 classifies by measured EC class; G-S3 sets thresholds only for potato (EC>1.7) and dhan67 (G-S2). Region-list trigger conflicts with measurement-based rule | Field Risks card |
+| 2-thresholds & seeded agronomy | P0-16 | b | app/services/risk_service.py drought alert vs G-D1 | Code: Barendra/drought region list + rice/wheat -> AWD advice. Rulebook G-D1: Barendra definition null, dhan56 figure null (conflict), wheat crown-root qualitative only, numeric trigger disabled. Code alert is broader than rulebook allows | Field Risks card |
+| 2-thresholds & seeded agronomy | P0-17 | a | app/data/haor_flood_rules.json + haor_alert_service | Haor window 03-20..04-15, districts list, advice - matches C-X1 (window & advice). Differences: district list sourced from risk_service code (rulebook says 'haor' generically); caution_days/heavy_rain null in config = skipped, consistent with rulebook | Haor alert / Today's Actions |
+| 2-thresholds & seeded agronomy | P0-18 | b | app/data/action_rules.json + docs/rule-config.md (OLD 46-rule version) vs new PDF (89 rules) | Superseded decisions now wrong vs new PDF: A-F6/A-F7 resolved halves (were disabled), A-I2 resolved 15cm (was conflict-disabled), B-P1/B-P4 resolved (were flagged), B-P5 now disabled-generic (was enabled 2.5-4C/RH85-95), B-S4 wheat food-grain 12% fills old null, C-T7 region-keyed resolved (was disabled). 43 PDF rules have no counterpart in md/graph: A-F10,F11,I3,I4,D4-D11,B-H8,H9,H10,S10,S11,S12,S13,S14,S16,S17,X2,X3,X4,T10,D-C1..C9,E-V1,V2,G-S1..S3,G-D1,G-W1,G-Y1 | Today's Actions / Neo4j :Rule (old 46) |
+| 3-model params & data | P0-19 | a | app/data/action_rules.json (temperature rules C-T3/C-T5/C-T6/C-T8/C-T9) | Thresholds copied from old rule-config match new PDF for these ids (35C flowering rice, wheat >30, potato >25/29, lentil <10/>24/>32, maize <10/>=35). Stage timing judgement-flagged to Good-to-know (previous change) | Today's Actions (Good to know) |
+| 3-model params & data | P0-20 | a | app/data/action_rules.json (drying B-S3, storage B-S1/B-S4-seed/B-S5/B-S6) | Drying rain-cover matches B-S3 (qualitative). Storage moisture values match B-S1 (14/13%), B-S2 seed (in B-S4 refs), B-S5 maize 12-13, B-S6 lentil seed 8-9. Note PDF B-S4 wheat now food-grain 12% (fills null) - config refs seed-only, still accurate | Today's Actions |
+| 3-model params & data | P0-21 | a | app/services/risk_service.py haor list HAOR_FLOOD_REGIONS | District list identical in haor_flood_rules.json (sourced to this code). Rulebook C-X1 says 'haor' without district enumeration | Haor gating |
+| 3-model params & data | P0-22 | d | app/services/risk_service.py risk score | Base 25 + hand-set points (+45/+25/+15/+20/+20/+15, news +15/+5), clamp 5-98, levels 65/40. Model scoring parameter, not an agronomic rule; % display removed last round | Advisory card (level only now) |
+| 3-model params & data | P0-23 | d | app/services/risk_service.py uncertainty/simulation blocks | Spread >18% trigger; sim triggers rainfall -20%/+20%, temp shift; score formulas 0.6/0.5/5.5. Simulation parameters | Field Risks (sim alerts) |
+| 3-model params & data | P0-24 | d | app/services/adjustment_rules.py | Variety coefficients 0.82-1.18; mixed cropping 0.88/0.95. Comment claims field-trial calibration, no document | All predicted yields |
+| 3-model params & data | P0-25 | d | app/services/prediction_service.py CROP_CLIMATE_SENSITIVITY + quadratic penalties | Climate coefficients per crop (e.g. Potato 0.020/-0.038/-0.022) + drought/flood quadratic terms | Scenario adjusted yield |
+| 3-model params & data | P0-26 | d | app/services/regional_fallback.py NATIONAL_YIELD_DATA + REGIONAL_FACTORS + lat/lon formula | Fallback national series 2015-2024 (comment 'Source-based', no per-value doc), explicit factors (Rice/Dhaka 4.1/3.3...) + formula clamp 0.85-1.20, recent-weight 3.0, blend weight by training_records<8 | Fallback predicted yield |
+| 3-model params & data | P0-27 | d | app/services/explainability_service.py _compute_contributions + placeholders | Driver % from rain/10, temp/35, NDVI (default 0.5); placeholder temp 25.0/rain 5.0 defaults; latitude gradient +0.35/deg. Now gated: placeholder/missing NDVI -> no contributions | Vegetation & Driver card |
+| 3-model params & data | P0-28 | d | frontend VegetationDriverCard (historical defaults/formulas, removed last round) | Former defaults 34.6/16.9/48.5 + slider reweighting (/60, /6) - REMOVED in honesty-gate change; recorded here as already-fixed finding | Vegetation & Driver card |
+| 3-model params & data | P0-29 | c | app/services/graph_service.py Symptoms (7) + PestDisease severity/type/causal_agent | Symptom names/stages and severity ratings (high/critical) seeded with no rulebook counterpart (rulebook disease rules are weather-based, no symptom catalogue) | Chatbot graph answers |
+| 3-model params & data | P0-30 | c | app/services/graph_service.py Districts (6) THRIVES_IN links | Only Rangpur/Bogura/Dinajpur/Munshiganj/Rajshahi/Tangail with AEZ zones; links only for Rice/Potato. No rulebook district/variety mapping | Chatbot graph answers |
+| 3-model params & data | P0-31 | d | app/scripts/load_data.py supplemental Potato/Mustard series | Fabricated annual series: yield base+i*0.28, rainfall 1850+i*18 (potato), mustard similar. Synthetic data feeding training DB | Historical yields -> models |
+| 3-model params & data | P0-32 | d | app/services/prediction_service.py _get_default_future_rainfall | Default rainfall 1850.0 mm shared across districts when DB empty (Prophet regressor input) | Predicted yield (internal) |
+| 3-model params & data | P0-33 | d | app/routes/advisory_risk.py _resolve_yield_and_bounds | Fallback yield 4.2 t/ha on prediction failure (all crops); stale frontend yield trusted over prediction_id history (potato 3.87 incident) | Advisory text numbers |
+| 3-model params & data | P0-34 | d | app/data/crop_season_config.json + crop_calendar.py | Season sowing months per crop; header honestly states TO BE VERIFIED / Not authoritative. No rulebook season-month table to match against (rulebook uses named seasons + DAT/DAS) | Season auto-detect shown to user |
+| 4-UI/internal | P0-35 | d | app/services/chat_service.py greeting/scope fixed replies | Static bn/en greeting + out-of-scope replies. UI text, no agronomic content | Chatbot widget |
+| 4-UI/internal | P0-36 | d | app/services/langgraph_agent.py SYSTEM_PROMPT + tools | Prompt claims BARC/BRRI/DAE-approved assistant; tool descriptions reference graph/RAG. Identity claim, no thresholds | Chatbot (system) |
+| 4-UI/internal | P0-37 | d | app/mcp_server.py advisory tool | 'Verified Knowledge Base' label over RAG chunks (docs/knowledge frontmatter sources exist); fallback marker text if LLM unavailable | MCP tool output (internal) |
+| 4-UI/internal | P0-38 | d | frontend labels (post honesty-gate) | Remaining claims after last round's fixes: HomePage marketing copy (partially neutralized), YieldInsights 'BBS & DAE Calibrated Series' over raw_yield_data.csv of unrecorded provenance, ProjectedYield confidence range from Prophet bounds (live), weather 'open-meteo' (live, true) | Home/YieldInsights/ProjectedYield cards |
+| 4-UI/internal | P0-39 | e | app/scripts/load_data.py seed_roles_and_users | Demo admin/farmer accounts with hardcoded credentials in seed script (values redacted here) | internal (login accounts) |
+| 4-UI/internal | P0-40 | e | Neo4j live graph (queried) | Live counts: Crop 7, Variety 9, PestDisease 6, Symptom 7, Treatment 4, District 6, Rule 46 (OLD rulebook); rels HAS_RULE 42, HAS_VARIETY 9, EXHIBITS_SYMPTOM 7, AFFECTED_BY 6, THRIVES_IN 6, MANAGED_BY 4, SUSCEPTIBLE_TO 1. Rule nodes carry old-PDF fields, no rulebook_version | Graph tools/chatbot |
+
+## Neo4j inventory (live, queried)
+
+- Labels: Rule 46 (old rulebook seed), Variety 9, Crop 7, Symptom 7, PestDisease 6, District 6, Treatment 4 = 85 nodes.
+- Relationships: HAS_RULE 42, HAS_VARIETY 9, EXHIBITS_SYMPTOM 7, AFFECTED_BY 6, THRIVES_IN 6, MANAGED_BY 4, SUSCEPTIBLE_TO 1 = 75.
+- Treatments/chemicals/doses/withholding days: see P0-01..P0-04 — all class c (no rulebook source; rulebook disease rules A-D1..D11 contain no chemical treatments).
+- Symptoms (7) and PestDisease severity/causal_agent: P0-29 class c. Variety duration/yield: P0-13 class c (partial numeric overlaps with D-C/E-V examples, no provenance fields).
+- Rule nodes: 46 = old PDF set only; 43 new/changed PDF rules absent (P0-18). No rulebook_version property exists yet.
+
+## Confirmed known cases (Phase 0 item 4)
+
+- NDVI classes >0.5 / >0.2: `app/services/helper.py:112-114` (classify_vegetation, live-fetch script only) — **no rulebook rule**.
+- Low-NDVI risk trigger 0.32: `app/services/risk_service.py` NDVI block — **no rulebook rule**; also conflicts with DB ndvi_vegetation_index row (0.55/0.38/0.25).
+- Yield-deficit %: rulebook G-Y1 sets it null (officer decision), yet DB has Rice lower_bound_deficit_pct row (5/15/25) and code defaults exist — conflict recorded as P0-09.
+
+## Vocabulary mismatches (season/stage)
+
+- **Kharif-1** (rulebook: maize A-F9/C-T9/D-C8, hybrid maize E-V2) vs app season vocab `Kharif` (crop_season_config maize Kharif; varieties DB). No Kharif-1 season exists in app config/DB.
+- Rulebook stage words used by app nowhere as ids: DAT/DAS offsets, PI, tillering-booting, hard dough, crown-root, stolon, earthing-up, siliqua, seed stage, reduction division — app stage handling is free-text `applicable_stage` + developer judgement flags (previous change), no stage_id vocabulary.
+- Rulebook seasons `all seasons`, `monsoon storage`, crop+season combos like `Aus and Aman`, `Boro, long/short duration >150d` have no app season equivalents (app: Aus/Aman/Boro/Rabi/Kharif only).
+- Rulebook crops beyond app's 7: vegetables, fruit, seedbed, banana (C-X4); `rice grain` vs `rice seed` subtypes (B-S1/B-S2) vs app single Rice crop. Jute present in both.
+- Region-keyed rule C-T7 names Dhaka/Sylhet/Dinajpur vs >32 elsewhere; app has no region-keyed threshold mechanism (only haor district list).
+- Variety naming: rulebook `BRRI dhan28/55/67/79/82/85/87/88/89/92/95/96`, `BARI Alu 28`, `Hybrid Maize 7`, `BJRI Tossa Pat 6` vs app variety codes (BRRI_DHAN_28/29/89/56, BARI_ALU_7/8, BARI_GOM_25/30, BARI_SARISHA_14, BARI_MASUR_8...) — mostly different sets.
+
+## Q6 — spreadsheet/JSON source?
+
+**Question for the user (Phase 0 item 6): does an original spreadsheet or JSON exist that this PDF was generated from?** If yes, Phase 1 should transcribe from that (exact Bangla strings/numbers) instead of PDF text farther. If no, Phase 1 will transcribe from the PDF text provided and the cross-check diff report becomes the review artifact. STOP here pending the answer and Phase 0 sign-off.

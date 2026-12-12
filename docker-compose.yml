@@ -10,20 +10,31 @@ services:
     restart: unless-stopped
     ports:
       - "8000:8000"
+    env_file:
+      - .env
     environment:
-      - DATABASE_URL=postgresql+psycopg2://postgres:12345@db:5432/fieldforesight
+      - DATABASE_URL=postgresql+psycopg2://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/fieldforesight
       - FRONTEND_ORIGIN=http://localhost:5173
       - NEO4J_URI=bolt://neo4j:7687
       - NEO4J_USER=neo4j
-      - NEO4J_PASSWORD=fieldforesight123
+      - NEO4J_PASSWORD=${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}
       - GROQ_API_KEY=${GROQ_API_KEY}
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - REDIS_URL=redis://redis:6379/0
+      # Local with profile: OLLAMA_URL=http://ollama:11434 docker compose --profile ollama up
+      - OLLAMA_URL=${OLLAMA_URL:-}
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen2.5:3b}
+      - OLLAMA_API_KEY=${OLLAMA_API_KEY:-}
+      - OLLAMA_TIMEOUT=${OLLAMA_TIMEOUT:-30}
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     volumes:
       - ./app:/app/app:ro
+      - ./rulebook:/app/rulebook:ro
 
   # ==========================================
   # PostgreSQL Database
@@ -34,10 +45,10 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: 12345
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: fieldforesight
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -54,15 +65,46 @@ services:
     container_name: fieldforesight_neo4j
     restart: unless-stopped
     environment:
-      NEO4J_AUTH: neo4j/fieldforesight123
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:?Set NEO4J_PASSWORD in .env}
       NEO4J_PLUGINS: '["apoc"]'
     ports:
-      - "7474:7474" # Web Browser UI
-      - "7687:7687" # Bolt Protocol
+      - "127.0.0.1:7474:7474" # Web Browser UI (loopback only)
+      - "127.0.0.1:7687:7687" # Bolt Protocol (loopback only)
     volumes:
       - neo4j_data:/data
 
+  # ==========================================
+  # Redis (distributed rate limiter)
+  # ==========================================
+  redis:
+    image: redis:7-alpine
+    container_name: fieldforesight_redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Optional local Ollama (open-weight fallback). Start with:
+  #   OLLAMA_URL=http://ollama:11434 docker compose --profile ollama up -d
+  # First start pulls qwen2.5:3b into the ollama_data volume.
+  ollama:
+    profiles: ["ollama"]
+    image: ollama/ollama:latest
+    container_name: fieldforesight_ollama
+    restart: unless-stopped
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
 volumes:
+  ollama_data:
   postgres_data:
   neo4j_data:
-
+  redis_data:

@@ -86,7 +86,7 @@ export const SecurityArchitecturePage: React.FC = () => {
                 </p>
               </div>
               <div className="mt-4 pt-2 border-t border-slate-200/50 flex items-center text-[11px] font-medium text-emerald-800">
-                <span>TLS / OAuth2 Bearer</span>
+                <span>Google Sign-in + Session Cookie</span>
               </div>
             </div>
 
@@ -107,7 +107,7 @@ export const SecurityArchitecturePage: React.FC = () => {
                 </p>
               </div>
               <div className="mt-4 pt-2 border-t border-slate-200/50 flex items-center text-[11px] font-medium text-emerald-800">
-                <span>XGBoost + SHAP Tree</span>
+                <span>Seasonal Prophet (+ Ridge fallback)</span>
               </div>
             </div>
 
@@ -128,7 +128,7 @@ export const SecurityArchitecturePage: React.FC = () => {
                 </p>
               </div>
               <div className="mt-4 pt-2 border-t border-slate-200/50 flex items-center text-[11px] font-medium text-emerald-800">
-                <span>Localized Visuals / SMS</span>
+                <span>Localized Visuals (in-app)</span>
               </div>
             </div>
           </div>
@@ -147,15 +147,15 @@ export const SecurityArchitecturePage: React.FC = () => {
               <svg className="w-3 h-3 text-emerald-600 shrink-0" width="12" height="12" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" clipRule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" />
               </svg>
-              <span>{t('AES-256 এনক্রিপশন প্রয়োগকৃত', 'AES-256 Storage Enforced')}</span>
+              <span>{t('পাসওয়ার্ড হ্যাশিং প্রয়োগকৃত', 'Salted Password Hashing Enforced')}</span>
             </span>
           </div>
           <p className="text-sm text-slate-600 leading-relaxed">
-            {t('আমরা আধুনিক অথেন্টিকেশন ও এনক্রিপশন প্রোটোকল ব্যবহার করে অ্যাকাউন্ট ও তথ্যের সুরক্ষাকে সর্বোচ্চ অগ্রাধিকার দিই।', 'We prioritize user account and data protection using industry-standard authentication and encryption.')}
+            {t('আমরা সার্ভার-সাইড সেশন ও সল্টেড পাসওয়ার্ড হ্যাশিং ব্যবহার করে অ্যাকাউন্টের সুরক্ষাকে সর্বোচ্চ অগ্রাধিকার দিই।', 'We protect accounts with server-side sessions and salted password hashing.') }
           </p>
         </div>
 
-        {/* Security Item 1: JWT Token Security */}
+        {/* Security Item 1: Session Security */}
         <div className="border border-slate-200/80 rounded-xl p-4 bg-slate-50/50 hover:bg-slate-50 transition-colors flex items-start space-x-3.5">
           <div className="p-2 bg-emerald-100/70 text-emerald-800 rounded-lg shrink-0 mt-0.5">
             <svg className="w-4 h-4 shrink-0" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -164,11 +164,11 @@ export const SecurityArchitecturePage: React.FC = () => {
           </div>
           <div className="space-y-1 w-full">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <h4 className="text-sm font-semibold text-slate-900">{t('JWT টোকেন নিরাপত্তা', 'JWT Token Security')}</h4>
+              <h4 className="text-sm font-semibold text-slate-900">{t('সেশন নিরাপত্তা', 'Session Security')}</h4>
               <span className="text-[10px] font-mono font-medium text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-full">{t('২৪ ঘণ্টা মেয়াদ', '24h Expiry')}</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              {t('প্রতিটি সুরক্ষিত এপিআই অনুরোধের জন্য Bearer Access Tokens আবশ্যক যা ২৪ ঘণ্টা পর স্বয়ংক্রিয়ভাবে মোছ যায়।', 'All protected API requests require Bearer Access Tokens that expire after 24 hours.')}
+              {t('লগইন সেশন সার্ভারে সংরক্ষিত হ্যাশ আকারে থাকে এবং ২৪ ঘণ্টা পর মেয়াদ উত্তীর্ণ হয়; ব্রাউজারে httpOnly কুকি পাঠানো হয়।', 'Login sessions are stored server-side as hashes, expire after 24 hours, and are sent to the browser as an httpOnly cookie.')}
             </p>
           </div>
         </div>

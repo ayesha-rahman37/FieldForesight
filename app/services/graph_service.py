@@ -2,12 +2,13 @@
 Neo4j Graph Database Service: Agricultural Knowledge Graph & Multi-Hop Query Engine
 Provides:
   1. Connection lifecycle and health check for Neo4j Bolt driver
-  2. Agricultural Ontology Seeding (Crops, Varieties, Pests/Diseases, Symptoms, Safe Treatments, Agro-zones)
+  2. Agricultural Ontology Seeding (Crops, Varieties, Pests/Diseases, Symptoms, Agro-zones (treatments removed in Phase 4; rules via scripts/seed_graph.py))
   3. GraphRAG query methods for LangGraph Agent
 """
 
 import os
 import logging
+import re
 from typing import Any, Dict, List, Optional
 from dotenv import load_dotenv
 from neo4j import GraphDatabase, Driver
@@ -44,22 +45,41 @@ def close_graph_driver() -> None:
 
 
 def check_graph_connection() -> Dict[str, Any]:
-    """Tests connection to Neo4j database and returns basic status."""
+    """Tests connection to Neo4j database and returns basic status.
+
+    Also reports the seeded RuleBookMeta version hash vs the current
+    rulebook version (``stale`` when they differ or no meta exists).
+    """
+    try:
+        from app.services import rulebook_service
+
+        current_version = rulebook_service.rulebook_version()
+    except Exception:
+        current_version = None
     try:
         driver = get_graph_driver()
         with driver.session() as session:
             result = session.run("RETURN 1 AS connected, datetime() AS server_time")
             record = result.single()
             if record:
+                meta = session.run(
+                    "MATCH (m:RuleBookMeta {name: 'rulebook'}) RETURN m.version_hash AS v"
+                ).single()
+                graph_version = meta["v"] if meta else None
                 return {
                     "status": "connected",
                     "uri": NEO4J_URI,
                     "server_time": str(record["server_time"]),
+                    "rulebook_version": current_version,
+                    "graph_rulebook_version": graph_version,
+                    "stale": graph_version != current_version,
                 }
     except Exception as exc:
         logger.error(f"Neo4j connection error: {exc}")
-        return {"status": "error", "error": str(exc), "uri": NEO4J_URI}
-    return {"status": "error", "error": "Unknown connection state"}
+        return {"status": "error", "error": str(exc), "uri": NEO4J_URI,
+                "rulebook_version": current_version, "stale": True}
+    return {"status": "error", "error": "Unknown connection state",
+            "rulebook_version": current_version, "stale": True}
 
 
 def seed_agricultural_knowledge_graph() -> Dict[str, int]:
@@ -69,7 +89,7 @@ def seed_agricultural_knowledge_graph() -> Dict[str, int]:
     - Varieties with growth duration and resistance profiles
     - Pests & Diseases (ব্লাস্ট, বাদামি গাছফড়িং, মাজরা, নাবি ধসা, জাবপোকা)
     - Field Symptoms
-    - Certified IPM & Safe Chemical Treatments
+    - Pest/disease graph content (treatments removed in Phase 4, see seed_graph.py)
     - Agro-Ecological Zones & Key Districts
     """
     driver = get_graph_driver()
@@ -196,63 +216,9 @@ def seed_agricultural_knowledge_graph() -> Dict[str, int]:
         MERGE (aphid)-[:EXHIBITS_SYMPTOM]->(s7)
         """,
 
-        # --- 7. Seed Treatments ---
-        """
-        MERGE (t1:Treatment {
-            name: 'Rice Blast Certified Management',
-            bangla_name: 'ধানের ব্লাস্ট সমন্বিত দমন',
-            cultural_practice: 'জমির পানি শুকাতে না দেওয়া, অতিরিক্ত ইউরিয়া বন্ধ রাখা এবং বিঘা প্রতি ৫ কেজি পটাশ সার উপরিপ্রয়োগ।',
-            biological_control: 'ট্রাইকোডার্মা বায়ো-ফাংগিসাইড বীজ শোধন।',
-            chemical_rule: 'তীব্র আক্রমণে ট্রাইসাইক্লাজল (যেমন ট্রুপার/দিফা) অথবা নেটিভো অনুমোদিত মাত্রায় বিকেলে স্প্রে করুন।',
-            withholding_period_days: 14,
-            safety_warning: 'কীটনাশক বা ছত্রাকনাশক ব্যবহারের আগে স্থানীয় উপ-সহকারী কৃষি কর্মকর্তা (SAAO) বা ১৬১২৩ নম্বরে পরামর্শ নিন।'
-        })
-        MERGE (t2:Treatment {
-            name: 'BPH Ecological & Chemical Control',
-            bangla_name: 'কারেন্ট পোকা (বিপিএইচ) নিয়ন্ত্রণ',
-            cultural_practice: 'জমির পানি সরিয়ে দেওয়া (AWD), বিলি কেটে আলো-বাতাস প্রবেশের ব্যবস্থা করা।',
-            biological_control: 'উপকারী মাকড়সা ও মিরিড বাগ সংরক্ষণ, আলোক ফাঁদ ব্যবহার।',
-            chemical_rule: 'গাছের গোড়ায় পাইমেট্রোজিন (যেমন প্যাক্সার) বা ডিনেটোফুরান স্প্রে করুন।',
-            withholding_period_days: 21,
-            safety_warning: 'পাইরেথ্রয়েড জাতীয় কীটনাশক স্প্রে করবেন না—এতে পোকা দ্রুত বংশবৃদ্ধি করে (Resurgence)।'
-        })
-        MERGE (t3:Treatment {
-            name: 'Stem Borer Perching & IPM',
-            bangla_name: 'মাজরা পোকার পার্চিং ও জৈব দমন',
-            cultural_practice: 'ক্ষেতে বিঘা প্রতি ৮-১০টি বাঁশের কঞ্চি পোঁতা (পার্চিং) যাতে পাখি বসে পোকা খায়।',
-            biological_control: 'ট্রাইকোগ্রামা ও ব্রাকন বোলতা জৈব পরজীবী অবমুক্তকরণ।',
-            chemical_rule: 'কুশি শুকিয়ে যাওয়া ১০% ছাড়ালে কার্বোফিউরান অনুমোদিত মাত্রায় ব্যবহার করা যেতে পারে।',
-            withholding_period_days: 28,
-            safety_warning: 'মাছ বা জলজ প্রাণীর ক্ষতি এড়াতে প্লাবন এলাকা ও বর্ষায় দানাদার কীটনাশক পরিহার করুন।'
-        })
-        MERGE (t4:Treatment {
-            name: 'Potato Late Blight Preventative Action',
-            bangla_name: 'আলুর নাবি ধসার আগাম সতর্কতা',
-            cultural_practice: 'ঘন কুয়াশা ও মেঘলা আবহাওয়ায় সেচ বন্ধ রাখা, আক্রান্ত গাছ তুলে ধ্বংস করা।',
-            biological_control: 'সুস্থ ও প্রত্যয়িত রোগমুক্ত বীজ আলু বপন।',
-            chemical_rule: 'কুয়াশার আগে ম্যানকোজেব আগাম স্প্রে; রোগ দেখা দিলে ডাইমিথোমর্ফ বা এক্রোব্যাট এম জেড প্রয়োগ।',
-            withholding_period_days: 14,
-            safety_warning: 'টানা ২ বারের বেশি একই গ্রুপের ছত্রাকনাশক ব্যবহার করবেন না যাতে ছত্রাক প্রতিরোধী না হয়।'
-        })
-        """,
-
-        # --- 7b. Link Treatments to Diseases ---
-        """
-        MATCH (blast:PestDisease {name: 'Rice Blast'}), (t1:Treatment {name: 'Rice Blast Certified Management'})
-        MERGE (blast)-[:MANAGED_BY]->(t1)
-        """,
-        """
-        MATCH (bph:PestDisease {name: 'Brown Planthopper (BPH)'}), (t2:Treatment {name: 'BPH Ecological & Chemical Control'})
-        MERGE (bph)-[:MANAGED_BY]->(t2)
-        """,
-        """
-        MATCH (borer:PestDisease {name: 'Yellow Stem Borer'}), (t3:Treatment {name: 'Stem Borer Perching & IPM'})
-        MERGE (borer)-[:MANAGED_BY]->(t3)
-        """,
-        """
-        MATCH (lblight:PestDisease {name: 'Potato Late Blight'}), (t4:Treatment {name: 'Potato Late Blight Preventative Action'})
-        MERGE (lblight)-[:MANAGED_BY]->(t4)
-        """,
+        # --- 7. Treatments removed in Phase 4: chemical/dose content
+        # has no rulebook source (Phase 0 P0-01..P0-04). Rule-derived
+        # content is seeded by scripts/seed_graph.py from rulebook/rules.yaml.
 
         # --- 8. Seed Districts & Link to Crops ---
         """
@@ -293,37 +259,54 @@ def seed_agricultural_knowledge_graph() -> Dict[str, int]:
 
 # --- Graph Multi-Hop Query Functions for LangGraph Agent ---
 
+
+_PEST_TO_HAZARDS = {
+    "rice blast": [],
+    "brown planthopper (bph)": ["Brown planthopper"],
+    "yellow stem borer": ["Stem borer"],
+    "potato late blight": ["Late blight"],
+    "mustard aphid": ["Mustard aphid"],
+    "wheat blast": ["Wheat blast"],
+}
+
+
+def _rule_ids_for_pest(pest_name: str) -> List[str]:
+    """Rulebook rule ids for a pest hazard (text fetched via rulebook_service)."""
+    from app.services import rulebook_service
+
+    hazards = _PEST_TO_HAZARDS.get((pest_name or "").strip().lower(), [])
+    ids: List[str] = []
+    for hazard in hazards:
+        ids.extend(r["id"] for r in rulebook_service.list_rules(hazard=hazard))
+    return ids
+
+
 def query_crop_disease_graph(crop_name: str) -> List[Dict[str, Any]]:
     """
     Multi-hop Cypher traversal:
     Given a Crop (e.g., 'Rice' or 'Potato'), retrieves:
     - Associated Pests/Diseases
     - Field Symptoms
-    - Certified Management Protocols & Safety Warnings
+    - Rulebook rule ids for the pest hazard (text via rulebook_service)
     """
     cypher = """
     MATCH (c:Crop)
     WHERE c.name =~ ('(?i)' + $crop_name) OR c.bangla_name =~ ('(?i)' + $crop_name)
     MATCH (c)-[:AFFECTED_BY]->(p:PestDisease)
     OPTIONAL MATCH (p)-[:EXHIBITS_SYMPTOM]->(s:Symptom)
-    OPTIONAL MATCH (p)-[:MANAGED_BY]->(t:Treatment)
     RETURN
         c.name AS crop,
         c.bangla_name AS crop_bn,
         p.name AS pest_disease,
         p.bangla_name AS pest_disease_bn,
         p.severity AS severity,
-        collect(DISTINCT s.bangla_name) AS symptoms_bn,
-        t.bangla_name AS treatment_plan,
-        t.cultural_practice AS cultural_practice,
-        t.chemical_rule AS chemical_rule,
-        t.safety_warning AS safety_warning
+        collect(DISTINCT s.bangla_name) AS symptoms_bn
     LIMIT 6
     """
     driver = get_graph_driver()
     results = []
     with driver.session() as session:
-        records = session.run(cypher, crop_name=crop_name.strip())
+        records = session.run(cypher, crop_name=re.escape(crop_name.strip()))
         for rec in records:
             results.append({
                 "crop": rec["crop"],
@@ -332,10 +315,7 @@ def query_crop_disease_graph(crop_name: str) -> List[Dict[str, Any]]:
                 "pest_disease_bn": rec["pest_disease_bn"],
                 "severity": rec["severity"],
                 "symptoms_bn": rec["symptoms_bn"],
-                "treatment_plan": rec["treatment_plan"],
-                "cultural_practice": rec["cultural_practice"],
-                "chemical_rule": rec["chemical_rule"],
-                "safety_warning": rec["safety_warning"],
+                "rule_ids": _rule_ids_for_pest(rec["pest_disease"] or ""),
             })
     return results
 
@@ -344,23 +324,19 @@ def find_disease_by_symptom(symptom_keyword: str) -> List[Dict[str, Any]]:
     """
     Reverse Graph Traversal:
     Given a visual symptom described by the farmer (e.g. 'সাদা শীষ', 'চোখের দাগ', 'পুড়ে যাওয়া'),
-    identifies the exact disease, affecting crop, and safe treatment.
+    identifies the exact disease and affecting crop, with rulebook rule ids.
     """
     cypher = """
     MATCH (s:Symptom)
     WHERE s.bangla_name CONTAINS $keyword OR toLower(s.name) CONTAINS toLower($keyword)
     MATCH (p:PestDisease)-[:EXHIBITS_SYMPTOM]->(s)
     MATCH (c:Crop)-[:AFFECTED_BY]->(p)
-    OPTIONAL MATCH (p)-[:MANAGED_BY]->(t:Treatment)
     RETURN
         c.name AS crop,
         c.bangla_name AS crop_bn,
         p.name AS disease,
         p.bangla_name AS disease_bn,
-        s.bangla_name AS matched_symptom,
-        t.cultural_practice AS cultural_action,
-        t.chemical_rule AS certified_chemical,
-        t.safety_warning AS safety_warning
+        s.bangla_name AS matched_symptom
     LIMIT 4
     """
     driver = get_graph_driver()
@@ -374,9 +350,7 @@ def find_disease_by_symptom(symptom_keyword: str) -> List[Dict[str, Any]]:
                 "disease": rec["disease"],
                 "disease_bn": rec["disease_bn"],
                 "symptom": rec["matched_symptom"],
-                "cultural_action": rec["cultural_action"],
-                "certified_chemical": rec["certified_chemical"],
-                "safety_warning": rec["safety_warning"],
+                "rule_ids": _rule_ids_for_pest(rec["disease"] or ""),
             })
     return results
 
@@ -404,7 +378,7 @@ def query_variety_recommendation(crop_name: str, district_name: Optional[str] = 
     driver = get_graph_driver()
     results = []
     with driver.session() as session:
-        records = session.run(cypher, crop_name=crop_name.strip())
+        records = session.run(cypher, crop_name=re.escape(crop_name.strip()))
         for rec in records:
             results.append({
                 "crop": rec["crop"],

@@ -31,6 +31,11 @@ class VarietyResponse(BaseModel):
     is_recommended: bool
 
 
+def _escape_ilike(value: str) -> str:
+    """Escape LIKE wildcards so %/_ in user input match literally."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 @router.get("/varieties", response_model=List[VarietyResponse])
 def get_varieties(
     crop: Optional[str] = Query(None, description="Filter varieties by crop name, e.g. Rice"),
@@ -44,11 +49,11 @@ def get_varieties(
 
     query = db.query(CropVariety)
     if crop and crop.strip():
-        query = query.filter(CropVariety.crop.ilike(f"%{crop.strip()}%"))
+        query = query.filter(CropVariety.crop.ilike(f"%{_escape_ilike(crop.strip())}%", escape="\\"))
     if season and season.strip():
-        query = query.filter((CropVariety.season.ilike(f"%{season.strip()}%")) | (CropVariety.season == "All"))
+        query = query.filter((CropVariety.season.ilike(f"%{_escape_ilike(season.strip())}%", escape="\\")) | (CropVariety.season == "All"))
     if stress and stress.strip():
-        query = query.filter(CropVariety.stress_tolerance.ilike(f"%{stress.strip()}%"))
+        query = query.filter(CropVariety.stress_tolerance.ilike(f"%{_escape_ilike(stress.strip())}%", escape="\\"))
 
     return query.order_by(CropVariety.is_recommended.desc(), CropVariety.yield_coefficient.desc()).all()
 

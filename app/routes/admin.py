@@ -87,6 +87,11 @@ def update_user_role(
         )
 
     user.role_id = role.id
+    # Privilege change: invalidate all of the target user's sessions so
+    # the new role takes effect on next login (rotation on change).
+    from app.models.session import UserSession
+
+    db.query(UserSession).filter(UserSession.user_id == user.id).delete()
     db.commit()
     db.refresh(user)
 

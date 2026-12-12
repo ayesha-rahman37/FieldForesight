@@ -75,14 +75,14 @@ export default function AgriUpdatesPage() {
   const money = moneyFormat(language)
   const { data, state, refresh } = useSource<News>('news')
   const feeds = data ? [{ type: t('জাতীয় কৃষি আবহাওয়া', 'National agrometeorological advice'), feed: data.national }, { type: t('বিশেষ কৃষি আবহাওয়া বিজ্ঞপ্তি', 'Special agriculture weather bulletins'), feed: data.special }, { type: t('কৃষি সম্প্রসারণ অধিদপ্তরের খবর', 'Department of Agricultural Extension news'), feed: data.dae_news }] : []
-  return <main className="mx-auto max-w-6xl space-y-5 px-4 py-8 sm:px-6" lang={language}>
+  return <div className="min-h-screen w-full" style={{ backgroundColor: '#F4F6F8' }}><main className="mx-auto w-full max-w-[1400px] space-y-5 px-4 py-5 sm:px-6" lang={language}>
     <header className={panel + " bg-emerald-50/90"}>
       <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-bold tracking-[.15em] text-emerald-800">FieldForesight / {t('কৃষির খবর', 'Agri Updates')}</p><h1 className="text-3xl font-bold">{t('কৃষির খবর ও সতর্কতা', 'Agriculture News & Alerts')}</h1></div><Retry run={refresh} loading={state === 'loading'} /></div>
       <p className="mt-3 text-slate-600">{t('সরকারি কৃষি আবহাওয়া বুলেটিন, জেলা পরামর্শ ও কৃষি খবরের উৎস। পুরোনো বিজ্ঞপ্তি আর্কাইভ হিসেবে দেখানো হয়।', 'Official agriculture weather bulletins, district advice, and news sources. Older reports are labeled as archived.')}</p>
     </header>
     {state === 'failed' && <p role="status" className={panel + " bg-white"}>{t('সাইটটি আপডেট আনতে পারেনি। নিচের সরকারি লিংকগুলো থেকে সরাসরি দেখুন।', 'Updates could not be loaded. Open the official sources below.')}</p>}
     {state === 'loading' && !data && <p role="status" className={panel + " bg-white"}>{t('সরকারি বুলেটিন যাচাই করা হচ্ছে…', 'Checking official bulletins…')}</p>}
-    <div className="grid items-start gap-4 lg:grid-cols-2">{feeds.filter(({feed}) => feed).map(({ type, feed }) => <section key={type} className={panel + " bg-white"}>
+    <div className="grid gap-4 sm:grid-cols-2">{feeds.filter(({feed}) => feed).map(({ type, feed }) => <section key={type} className={panel + " bg-white h-full"}>
       <h2 className="mb-2 text-xl font-semibold">{type}</h2><UpdateNote feed={feed} />
       {!feed.items.length && <p className="mt-4 text-slate-600">{t('যাচাই করা বুলেটিন পাওয়া যায়নি।', 'No verified bulletins are available.')}</p>}
       <ul className="mt-4 divide-y divide-emerald-100">{feed.items.slice(0, 2).map(row => <li key={row.url} className="space-y-1 py-3">
@@ -103,7 +103,7 @@ export default function AgriUpdatesPage() {
         <li><a className={link} href={dae} target="_blank" rel="noreferrer">{t('কৃষি সম্প্রসারণ অধিদপ্তর · সংবাদ ও নোটিশ', 'Department of Agricultural Extension · News and notices')}</a></li>
         <li><Link className={link} to="/market-profit">{t('বাজারদর ও লাভের হিসাব', 'Market Prices & Profit')}</Link></li></ul>
     </section>
-  </main>
+  </main></div>
 }
 
 export function CurrentMarketFeed({ crop }: { crop: string }) {

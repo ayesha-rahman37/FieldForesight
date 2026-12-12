@@ -1,3 +1,4 @@
+import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,16 +13,22 @@ from app.data.district_coordinates import (
     normalize_region_name,
 )
 from app.models.crop import Crop
+from app.models.historical_yield import HistoricalYield
 from app.models.ndvi_cache import NDVICache
 from app.models.region import Region
 from app.models.role import Role
 from app.models.user import User
 from app.models.user_preference import UserPreference
+from app.services.seasonal_dataset import (
+    DATASET_FILENAME,
+    DATASET_VERSION,
+    load_seasonal_dataset,
+)
 from app.services.security import hash_password
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 DATA_DIR = BASE_DIR / "app" / "data"
-WEATHER_PATH = DATA_DIR / "weather_yearly.csv"
+SEASONAL_CSV_PATH = DATA_DIR / DATASET_FILENAME
 
 DEFAULT_CROPS = [
     {"name": "Rice", "type": "cereal"},
@@ -104,47 +111,6 @@ PRECOMPUTED_NDVI_DATA = {
 }
 
 
-def clean_data(df: pd.DataFrame) -> pd.DataFrame:
-    df = df.copy()
-    df.columns = [column.strip().lower() for column in df.columns]
-
-    if "yield_tons_per_hectare" not in df.columns and "yield" in df.columns:
-        df["yield_tons_per_hectare"] = df["yield"]
-
-    required_columns = {"year", "crop", "region", "yield_tons_per_hectare"}
-    missing_columns = required_columns - set(df.columns)
-    if missing_columns:
-        raise ValueError("Missing required columns: " + ", ".join(sorted(missing_columns)))
-
-    df["year"] = pd.to_numeric(df["year"], errors="coerce")
-    df["yield_tons_per_hectare"] = pd.to_numeric(df["yield_tons_per_hectare"], errors="coerce")
-    if "rainfall" in df.columns:
-        df["rainfall"] = pd.to_numeric(df["rainfall"], errors="coerce")
-
-    df = df.dropna(subset=["year", "crop", "region", "yield_tons_per_hectare"])
-    df["crop"] = df["crop"].astype(str).str.strip().str.title()
-    df["region"] = df["region"].astype(str).str.strip().apply(normalize_region_name)
-
-    return df
-
-
-def load_weather_data() -> pd.DataFrame:
-    if not os.path.exists(WEATHER_PATH):
-        raise FileNotFoundError(f"Weather data file not found: {WEATHER_PATH}")
-
-    weather = pd.read_csv(WEATHER_PATH)
-    required_columns = {"year", "total_rainfall"}
-    missing_columns = required_columns - set(weather.columns)
-    if missing_columns:
-        raise ValueError("Missing weather columns: " + ", ".join(sorted(missing_columns)))
-
-    weather["year"] = pd.to_numeric(weather["year"], errors="coerce")
-    weather["total_rainfall"] = pd.to_numeric(weather["total_rainfall"], errors="coerce")
-    weather = weather.dropna(subset=["year", "total_rainfall"])
-
-    return weather[["year", "total_rainfall"]]
-
-
 def get_or_create_crop(session, name: str, crop_type: str | None = None) -> Crop:
     clean_name = name.strip().title()
     inferred_type = crop_type or CROP_TYPE_MAP.get(clean_name.lower(), "cereal")
@@ -197,6 +163,22 @@ def seed_ndvi_cache(session) -> int:
     return seeded
 
 
+
+def _seed_password(env_name: str, label: str) -> str:
+    """Seed passwords come from the environment only (no hardcoded defaults).
+
+    If unset, a strong random password is generated and printed ONCE for
+    the operator to store; it is never written anywhere else.
+    """
+    import secrets as _secrets
+    value = os.getenv(env_name, "").strip()
+    if value:
+        return value
+    generated = _secrets.token_urlsafe(18)
+    print(f"[SEED] {label} password generated (store it now, it will not be shown again): {generated}")
+    return generated
+
+
 def seed_roles_and_users(session) -> None:
     admin_role = session.query(Role).filter(Role.name == "admin").first()
     if not admin_role:
@@ -215,7 +197,7 @@ def seed_roles_and_users(session) -> None:
         admin_user = User(
             username="admin",
             email="admin@fieldforesight.com",
-            password_hash=hash_password("admin123"),
+            password_hash=hash_password(_seed_password("SEED_ADMIN_PASSWORD", "admin")),
             role_id=admin_role.id,
             is_active=True,
         )
@@ -227,7 +209,7 @@ def seed_roles_and_users(session) -> None:
         farmer_user = User(
             username="karim",
             email="karim@fieldforesight.com",
-            password_hash=hash_password("farmer123"),
+            password_hash=hash_password(_seed_password("SEED_FARMER_PASSWORD", "farmer")),
             role_id=farmer_role.id,
             is_active=True,
         )
@@ -249,9 +231,13 @@ def seed_roles_and_users(session) -> None:
 def load_data(db=None):
     Base.metadata.create_all(bind=engine)
 
+    combined_df, report = load_seasonal_dataset(SEASONAL_CSV_PATH)
+
     own_session = db is None
     session = SessionLocal() if own_session else db
 
+    inserted = 0
+    deleted = 0
 
     try:
         # 1. Seed all canonical crops and 64 districts
@@ -261,6 +247,33 @@ def load_data(db=None):
         for district_name in CANONICAL_DISTRICT_COORDINATES:
             get_or_create_region(session, district_name)
 
+        # 2. Replace the old annual rows with the v2 seasonal dataset.
+        #    HistoricalYield is derived seed data and the unique key now
+        #    includes season, so a full replace is safe and explicit.
+        deleted = session.query(HistoricalYield).delete(synchronize_session=False)
+
+        for _, row in combined_df.iterrows():
+            crop_obj = get_or_create_crop(session, row["crop"])
+            region_obj = get_or_create_region(session, row["region"])
+
+            record = HistoricalYield(
+                crop_id=crop_obj.id,
+                region_id=region_obj.id,
+                season=row["season"],
+                year=int(row["year"]),
+                rainfall=float(row["rainfall"]) if pd.notna(row["rainfall"]) else None,
+                yield_value=float(row["yield"]),
+                source_name=(
+                    None if pd.isna(row["source_name"]) else str(row["source_name"])
+                ),
+                source_url=(
+                    None if pd.isna(row["source_url"]) else str(row["source_url"])
+                ),
+                qa_flag=None,
+            )
+            session.add(record)
+            inserted += 1
+
         # 3. Seed NDVI cache for all 64 districts
         ndvi_seeded = seed_ndvi_cache(session)
 
@@ -269,7 +282,10 @@ def load_data(db=None):
 
         session.commit()
 
-        print(f"Catalog initialized; {ndvi_seeded} NDVI records seeded.")
+        report["rows_replaced"] = int(deleted)
+        report["rows_inserted"] = inserted
+        report["ndvi_rows_seeded"] = ndvi_seeded
+        print(json.dumps(report, ensure_ascii=False, indent=2))
     except Exception:
         session.rollback()
         raise

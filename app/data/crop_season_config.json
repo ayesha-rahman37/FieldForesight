@@ -1,0 +1,84 @@
+{
+  "_meta": {
+    "description": "Crop season month ranges for Bangladesh. TO BE VERIFIED AGAINST THE BRRI/BARI CROP CALENDAR.",
+    "source": "Based on existing season windows in the project (crop_varieties.season field). Not authoritative.",
+    "note": "If a month falls in multiple season ranges for a crop, the service returns all possible seasons and lets the user choose."
+  },
+  "crops": {
+    "Rice": {
+      "seasons": {
+        "Aus": {
+          "sowing_months": [3, 4, 5],
+          "description": "Pre-monsoon / early summer rice (March-May sowing)"
+        },
+        "Aman": {
+          "sowing_months": [6, 7],
+          "description": "Monsoon rice (June-July sowing)"
+        },
+        "Boro": {
+          "sowing_months": [11, 12, 1],
+          "description": "Winter/irrigated rice (November-January sowing)"
+        }
+      },
+      "default_season": "Aman"
+    },
+    "Wheat": {
+      "seasons": {
+        "Rabi": {
+          "sowing_months": [11, 12, 1],
+          "description": "Winter season (November-January sowing)"
+        }
+      },
+      "default_season": "Rabi"
+    },
+    "Maize": {
+      "seasons": {
+        "Rabi": {
+          "sowing_months": [10, 11, 12, 1],
+          "description": "Winter maize (October-January sowing)"
+        },
+        "Kharif": {
+          "sowing_months": [3, 4, 5, 6],
+          "description": "Summer/monsoon maize (March-June sowing)"
+        }
+      },
+      "default_season": "Rabi"
+    },
+    "Potato": {
+      "seasons": {
+        "Rabi": {
+          "sowing_months": [10, 11, 12],
+          "description": "Winter potato (October-December sowing)"
+        }
+      },
+      "default_season": "Rabi"
+    },
+    "Mustard": {
+      "seasons": {
+        "Rabi": {
+          "sowing_months": [10, 11, 12],
+          "description": "Winter mustard (October-December sowing)"
+        }
+      },
+      "default_season": "Rabi"
+    },
+    "Lentil": {
+      "seasons": {
+        "Rabi": {
+          "sowing_months": [10, 11, 12],
+          "description": "Winter lentil (October-December sowing)"
+        }
+      },
+      "default_season": "Rabi"
+    },
+    "Jute": {
+      "seasons": {
+        "Kharif": {
+          "sowing_months": [3, 4, 5, 6],
+          "description": "Monsoon jute (March-June sowing)"
+        }
+      },
+      "default_season": "Kharif"
+    }
+  }
+}

@@ -10,13 +10,27 @@ FieldForesight is an academic agricultural decision-support platform that combin
 ## Features
 
 - **Crop yield forecasting:** Time-series forecasts generated with Prophet or Ridge Regression models, including a regression fallback when Prophet execution is blocked.
-- **Crop and region coverage:** The local training dataset was reported to cover 26 crop-region combinations.
+- **Crop and region coverage:** Seasonal models per crop + district + season from `app/data/training_data_filtered.csv` (471 trained groups; 23 sparse groups intentionally have no model).
 - **Historical yield records:** Historical agricultural data is loaded and exposed through backend APIs.
 - **Prediction history:** Previously generated prediction records can be viewed in the application.
 - **Agricultural chatbot:** A LangGraph agent uses a Groq-hosted language model (GPT-OSS 120B configured as the primary model) to answer user questions.
 - **RAG-based knowledge retrieval:** ChromaDB stores indexed agricultural knowledge chunks represented using a character n-gram HashingVectorizer.
 - **Web dashboard:** React interface for accessing prediction and agricultural information.
 - **REST API:** FastAPI endpoints with interactive API documentation.
+
+## Fresh Clone: Bootstrap Seasonal Models
+
+Model `.pkl` files are gitignored (never commit them or secrets). On a fresh
+clone with PostgreSQL running (`docker compose up -d db`):
+
+```bash
+python -m app.scripts.bootstrap_seasonal_models
+```
+
+This loads `app/data/training_data_filtered.csv` into PostgreSQL, trains one
+Prophet model per crop + district + season (471 groups), writes
+`model_metadata` rows (dataset `v3`) and verifies every `.pkl` exists.
+Check readiness anytime via `GET /api/models/status`.
 
 ## Technology Stack
 
@@ -236,3 +250,160 @@ FieldForesight is an academic prototype intended for learning, demonstration, an
 ## License
 
 No license is currently specified. Unless a license is added to this repository, reuse and redistribution are not automatically granted.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/predict` | Returns crop yield prediction with confidence range |
+| GET | `/api/predictions/history` | Returns previous prediction records |
+| GET | `/api/crops` | Returns available crops |
+| GET | `/api/regions` | Returns available regions |
+
+Additional modules are available for authentication, explainability, scenario planning, personalization, NDVI, community features, data ownership, and weather forecasting.
+
+## Weather Forecast API
+
+### Example Request
+
+```bash
+GET /api/weather/forecast?region=Rangpur&days=7
+```
+
+### Example Response
+
+```json
+{
+  "region": "Rangpur",
+  "available": true,
+  "daily": [
+    {
+      "date": "2026-12-10",
+      "temperature_max": 28.5,
+      "temperature_min": 18.0,
+      "temperature_mean": 23.2,
+      "precipitation_mm": 0.0,
+      "precipitation_probability": 10,
+      "humidity_mean": 65.0,
+      "wind_speed_max": 12.5
+    }
+  ],
+  "fetched_at": "2026-12-10T10:30:00",
+  "source": "open-meteo",
+  "is_stale": false
+}
+```
+
+### Response Fields
+
+| Field | Description |
+|---|---|
+| `region` | Canonical district name |
+| `available` | Whether forecast data is available |
+| `daily[]` | Array of daily forecast objects (up to requested days) |
+| `daily[].date` | Date in YYYY-MM-DD format |
+| `daily[].temperature_max` | Maximum temperature (°C) |
+| `daily[].temperature_min` | Minimum temperature (°C) |
+| `daily[].temperature_mean` | Mean temperature (°C) |
+| `daily[].precipitation_mm` | Precipitation sum (mm) |
+| `daily[].precipitation_probability` | Max precipitation probability (%) |
+| `daily[].humidity_mean` | Mean relative humidity (%) |
+| `daily[].wind_speed_max` | Maximum wind speed (km/h) |
+| `fetched_at` | ISO timestamp when data was fetched |
+| `source` | Data source ("open-meteo") |
+| `is_stale` | True if returned cached data older than TTL but within 6 hours |
+
+## Open-Meteo Licensing Note
+
+This project uses the [Open-Meteo](https://open-meteo.com/) weather forecast API.
+
+**Important:** The free tier of Open-Meteo is for **non-commercial use only**. For commercial applications, you must obtain a commercial license from Open-Meteo.
+
+- Free tier: https://open-meteo.com/ (non-commercial use, attribution required)
+- Commercial plans: https://open-meteo.com/pricing
+
+If deploying commercially, set the `OPEN_METEO_API_KEY` environment variable with your commercial API key to use the commercial endpoint (`customer.open-meteo.com`). The free endpoint (`api.open-meteo.com`) will be used by default.
+
+This project does not make licensing decisions for you. Ensure your usage complies with Open-Meteo's terms.
+
+## Prediction API
+
+### Example Request
+
+```json
+{
+  "crop": "Rice",
+  "region": "Rangpur",
+  "variety": "HYV",
+  "cropping_type": "single"
+}
+```
+
+### Example Response
+
+```json
+{
+  "predicted_yield": 4.89,
+  "lower_bound": 4.67,
+  "upper_bound": 5.10,
+  "message": "Yield prediction generated for Rice in Rangpur using HYV variety and single cropping."
+}
+```
+
+## Prediction Logic
+
+The prediction system uses Prophet for time-series forecasting.
+
+The prediction pipeline is:
+
+```text
+Historical Yield Data
+        ↓
+Recent-Anomaly Weighting
+        ↓
+Prophet Forecasting
+        ↓
+Base Yield Prediction
+        ↓
+Variety Adjustment
+        ↓
+Cropping-Type Adjustment
+        ↓
+Final Prediction
+        ↓
+Prediction History
+```
+
+### Variety Support
+
+| Variety | Coefficient |
+|---|---:|
+| HYV | 1.00 |
+| Local | 0.82 |
+
+### Cropping-Type Support
+
+| Cropping Type | Coefficient |
+|---|---:|
+| Single | 1.00 |
+| Intercrop | 0.88 |
+| Rotation | 0.95 |
+
+## Prediction History
+
+Each successful prediction is stored in the database.
+
+Stored information includes:
+
+- Crop
+- Region
+- Variety
+- Cropping type
+- Predicted yield
+- Lower prediction bound
+- Upper prediction bound
+- Prediction timestamp
+
+The stored records can be retrieved using:
+
+```text
+GET /api/predictions/history
+```

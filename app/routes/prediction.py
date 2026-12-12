@@ -7,9 +7,39 @@ from app.models.prediction_history import PredictionHistory
 from app.models.schemas import PredictionRequest, PredictionResponse
 from app.models.user import User
 from app.services.auth_service import get_current_user
-from app.services.prediction_service import get_prediction
+from app.services.prediction_service import NoSeasonalModelError, get_prediction
 
 router = APIRouter()
+
+
+@router.get("/models/status")
+def get_seasonal_model_status(db: Session = Depends(get_db)):
+    """Report whether seasonal models are trained (fresh-clone check)."""
+    from pathlib import Path
+
+    from app.models.model_metadata import ModelMetadata
+    from app.services.seasonal_dataset import DATASET_VERSION
+
+    count = (
+        db.query(ModelMetadata)
+        .filter(ModelMetadata.dataset_version == DATASET_VERSION)
+        .count()
+    )
+    models_dir = Path(__file__).resolve().parents[1] / "data" / "models"
+    pkl_count = len(list(models_dir.glob("*__*__*__*.pkl"))) if models_dir.exists() else 0
+    ready = count > 0 and pkl_count > 0
+    return {
+        "status": "ready" if ready else "missing",
+        "dataset_version": DATASET_VERSION,
+        "seasonal_models_in_db": count,
+        "seasonal_model_files": pkl_count,
+        "expected_trained_groups": 471,
+        "message": (
+            "Seasonal models are trained and loadable."
+            if ready
+            else "No seasonal models found. Run: python -m app.scripts.bootstrap_seasonal_models"
+        ),
+    }
 
 
 @router.post("/predict", response_model=PredictionResponse)
@@ -20,28 +50,31 @@ def predict_yield(
 ):
     if not data.crop or not data.crop.strip() or not data.region or not data.region.strip():
         raise HTTPException(status_code=400, detail="Crop and region parameters must not be empty.")
+    if not data.season or not data.season.strip():
+        raise HTTPException(status_code=400, detail="Season is required for a seasonal prediction.")
 
-    clean_crop = data.crop.strip().title()
     canonical_region = normalize_region_name(data.region)
 
     try:
         result = get_prediction(
-            crop=clean_crop,
+            crop=data.crop.strip().title(),
             region=canonical_region,
+            season=data.season,
             variety=data.variety,
             cropping_type=data.cropping_type,
             db=db,
         )
-    except FileNotFoundError as exc:
+    except NoSeasonalModelError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     try:
         history = PredictionHistory(
             user_id=current_user.id if current_user else None,
-            crop=clean_crop,
+            crop=data.crop.strip().title(),
             region=canonical_region,
+            season=result["season"],
             variety=data.variety,
             cropping_type=data.cropping_type,
             predicted_yield=result["predicted_yield"],
@@ -53,6 +86,6 @@ def predict_yield(
         db.refresh(history)
     except Exception as exc:
         db.rollback()
-        raise HTTPException(status_code=500, detail=f"Failed to persist prediction history: {exc}") from exc
+        raise HTTPException(status_code=500, detail="Failed to persist prediction history") from exc
 
     return {**result, "prediction_id": history.id}

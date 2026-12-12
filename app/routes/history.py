@@ -6,7 +6,7 @@ from app.models.prediction_history import PredictionHistory
 
 
 from app.models.user import User
-from app.services.auth_service import get_optional_current_user
+from app.services.auth_service import get_current_user
 
 
 router = APIRouter()
@@ -15,13 +15,11 @@ router = APIRouter()
 @router.get("/predictions/history")
 def get_prediction_history(
     db: Session = Depends(get_db),
-    current_user: User | None = Depends(get_optional_current_user),
+    current_user: User = Depends(get_current_user),
 ):
-    query = db.query(PredictionHistory)
-    if current_user:
-        query = query.filter(PredictionHistory.user_id == current_user.id)
-    else:
-        query = query.filter(PredictionHistory.user_id == None)
+    query = db.query(PredictionHistory).filter(
+        PredictionHistory.user_id == current_user.id
+    )
 
     predictions = (
         query.order_by(PredictionHistory.created_at.desc())
@@ -33,6 +31,7 @@ def get_prediction_history(
             "id": prediction.id,
             "crop": prediction.crop,
             "region": prediction.region,
+            "season": prediction.season,
             "variety": prediction.variety,
             "cropping_type": prediction.cropping_type,
             "predicted_yield": prediction.predicted_yield,
