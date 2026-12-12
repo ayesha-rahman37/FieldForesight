@@ -56,6 +56,7 @@ const AppRoutes: React.FC = () => {
                   <Route path="/agri-updates" element={<ProtectedRoute><AgriUpdatesPage /></ProtectedRoute>} />
           <Route path="/security" element={<SecurityArchitecturePage />} />
           <Route path="/docs" element={<DocsPage />} />
+          <Route path="/docs/admin" element={<ProtectedRoute requiredRole="admin"><DocsPage admin /></ProtectedRoute>} />
         </Routes>
       </div>
       <ChatWidget />
