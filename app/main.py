@@ -4,7 +4,7 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.database import Base, engine
+from app.database import Base, IS_PRODUCTION, engine
 from app import models as models_module  # noqa: F401
 from app.models.advisory_history import AdvisoryHistory
 from app.models.crop import Crop
@@ -62,10 +62,12 @@ def initialize_database():
         seed_samir_data()
     except Exception as exc:
         print(f"Warning: seed_samir_data failed: {exc}")
-    try:
-        load_data()
-    except Exception as exc:
-        print(f"Warning: load_data failed: {exc}")
+    # The loader replaces historical data. Do not run it at production startup.
+    if not IS_PRODUCTION:
+        try:
+            load_data()
+        except Exception as exc:
+            print(f"Warning: load_data failed: {exc}")
     try:
         from app.services.graph_service import seed_agricultural_knowledge_graph
         seed_agricultural_knowledge_graph()
@@ -112,12 +114,14 @@ async def lifespan(app: FastAPI):
         print(f"Warning: graph rulebook-version check failed: {exc}")
     try:
         from app.database import SessionLocal as _SL
+        from app.services.forecast_catalog import forecast_catalog as _catalog
         from app.models.model_metadata import ModelMetadata as _MM
         from app.services.seasonal_dataset import DATASET_VERSION as _DV
 
         _db = _SL()
         try:
-            _n = _db.query(_MM).filter(_MM.dataset_version == _DV).count()
+            with _catalog(_db) as model_db:
+                _n = model_db.query(_MM).filter(_MM.dataset_version == _DV).count()
         finally:
             _db.close()
         if _n == 0:

@@ -105,3 +105,6 @@ app/data/seasonal_yield.local.tmp
 
 # Generated local validation data
 app/data/chroma-smoke/
+
+# Generated forecast release catalog
+/app/data/models/release-v3/

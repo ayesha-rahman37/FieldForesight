@@ -7,6 +7,7 @@ from app.models.prediction_history import PredictionHistory
 from app.models.schemas import PredictionRequest, PredictionResponse
 from app.models.user import User
 from app.services.auth_service import get_current_user
+from app.services.forecast_catalog import forecast_catalog
 from app.services.prediction_service import NoSeasonalModelError, get_prediction
 
 router = APIRouter()
@@ -20,11 +21,12 @@ def get_seasonal_model_status(db: Session = Depends(get_db)):
     from app.models.model_metadata import ModelMetadata
     from app.services.seasonal_dataset import DATASET_VERSION
 
-    paths = (
-        db.query(ModelMetadata.model_path)
-        .filter(ModelMetadata.dataset_version == DATASET_VERSION)
-        .all()
-    )
+    with forecast_catalog(db) as model_db:
+        paths = (
+            model_db.query(ModelMetadata.model_path)
+            .filter(ModelMetadata.dataset_version == DATASET_VERSION)
+            .all()
+        )
     count = len(paths)
     repo_root = Path(__file__).resolve().parents[2]
     models_dir = (repo_root / "app" / "data" / "models").resolve()
