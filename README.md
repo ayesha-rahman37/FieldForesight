@@ -416,3 +416,10 @@ GET /api/predictions/history
 - Local QA run: 327 tests passed, no failures or skips. Redis and unavailable AI provider cases use deterministic test fixtures; this is not production service verification.
 - Keep `.env`, test databases, generated model files, and local chat caches out of commits. A live deployment must provision its own trusted model files and matching metadata.
 - On Windows use process-local `FIELD_MODEL=regression` for model training. Run bootstrap only against disposable data and an isolated model directory; it is not a production migration.
+
+## Public documentation and publishing
+
+- Open /docs for the public pitch, architecture and data-flow diagrams, source links, limitations, and live catalog/weather status. Live checks use public aggregate endpoints and never display user records.
+- Use /docs/admin with an existing application administrator account to edit and reorder sections, save a private draft or publish it. Access can be turned off or limited to an optional start/end time. The browser displays local time; the backend stores timezone-aware values and enforces the window.
+- The docs initially stay public unless an admin changes access. Public contributor details must be approved for publication; account contact details are never imported.
+- The docs publishing table is additive. It does not use the legacy database reset or replace historical records.

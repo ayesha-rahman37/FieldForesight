@@ -215,6 +215,8 @@ from app.routes.public_updates import router as public_updates_router
 app.include_router(public_updates_router)
 app.include_router(farm_plans_router, prefix="/api", tags=["Farm Plans"])
 from app.routes.account import router as account_router
+from app.routes.docs_module import router as docs_module_router
+app.include_router(docs_module_router)
 app.include_router(account_router)
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
 app.include_router(admin.router, prefix="/api/admin", tags=["Admin"])
