@@ -626,8 +626,8 @@ _UNIT_TOKEN = (
 )
 # Extended dose pattern: digit / spelled-out / Bangla doses with real units.
 EXTENDED_DOSAGE_PATTERN = re.compile(
-    r"\b(?P<num>" + _NUMBER_TOKEN + r")\s*(?P<unit>" + _UNIT_TOKEN + r")" +
-    r"(?:\s*(?:per|/)\s*(?:ha|hectare|acre|bigha|liter|litre|l|ml|জমিতে|হেক্টরে))?",
+    r"\b(?P<num>" + _NUMBER_TOKEN + r")\s*(?P<unit>" + _UNIT_TOKEN + r")(?![A-Za-z])"
+    + r"(?:\s*(?:per|/)\s*(?:hectare|ha|acre|bigha|liter|litre|ml|l|জমিতে|হেক্টরে)(?![A-Za-z]))?",
     re.IGNORECASE,
 )
 
@@ -777,8 +777,13 @@ def check_output_guardrail(
                 ungrounded.append(dosage.strip())
         if ungrounded:
             warnings.append(f"Ungrounded dosage(s) removed: {ungrounded}")
-            for dosage in ungrounded:
-                cleaned = re.sub(re.escape(dosage), "[মাত্রা যাচাই করা যায়নি]", cleaned, flags=re.IGNORECASE)
+            ungrounded_matches = {dose.casefold() for dose in ungrounded}
+            cleaned = EXTENDED_DOSAGE_PATTERN.sub(
+                lambda match: "[মাত্রা যাচাই করা যায়নি]"
+                if match.group(0).casefold() in ungrounded_matches
+                else match.group(0),
+                cleaned,
+            )
         # Ungrounded brand names are removed too.
         for brand in BRAND_NAMES:
             bm = re.search(r"\b" + re.escape(brand) + r"\b", cleaned, re.IGNORECASE)

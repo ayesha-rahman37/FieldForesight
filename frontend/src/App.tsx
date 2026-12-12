@@ -1,3 +1,4 @@
+import { DocsPage } from './pages/DocsPage';
 import { EditProfilePage } from './pages/AccountPages';
 import React from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
@@ -54,6 +55,7 @@ const AppRoutes: React.FC = () => {
                   <Route path="/profile/edit" element={<ProtectedRoute><EditProfilePage /></ProtectedRoute>} />
                   <Route path="/agri-updates" element={<ProtectedRoute><AgriUpdatesPage /></ProtectedRoute>} />
           <Route path="/security" element={<SecurityArchitecturePage />} />
+          <Route path="/docs" element={<DocsPage />} />
         </Routes>
       </div>
       <ChatWidget />

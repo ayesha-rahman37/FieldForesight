@@ -317,19 +317,20 @@ def test_rate_limiter_memory_mode_blocks_after_limit(monkeypatch):
 
 
 def test_rate_limiter_redis_mode(monkeypatch):
-    url = os.getenv("TEST_REDIS_URL", "redis://ff-redis-test:6379/15")
-    try:
-        import redis as _redis
+    # Use a fresh Redis-protocol test store; never clear a shared Redis database.
+    import fakeredis
+    import redis
 
-        probe = _redis.from_url(url, socket_connect_timeout=2)
-        probe.ping()
-        probe.flushdb()
-        probe.close()
-    except Exception:
-        pytest.skip("Redis test instance unreachable")
-    client = _limiter_client(redis_url=url, monkeypatch=monkeypatch)
+    server = fakeredis.FakeServer()
+    def fake_connection(*args, **kwargs):
+        return fakeredis.FakeRedis(server=server, decode_responses=True)
+
+    monkeypatch.setattr(redis.Redis, "from_url", fake_connection)
+    client = _limiter_client(redis_url="redis://test-only.invalid/15", monkeypatch=monkeypatch)
     codes = [client.post("/api/auth/login").status_code for _ in range(12)]
+    assert codes[0] == 200
     assert 429 in codes
-    probe = _redis.from_url(url, socket_connect_timeout=2)
-    assert probe.exists("rl:hits:*:*") or probe.keys("rl:hits:*")
-    probe.flushdb(); probe.close()
+    probe = fake_connection()
+    keys = probe.keys("rl:hits:*")
+    assert keys and all(probe.ttl(key) > 0 for key in keys)
+    probe.close()

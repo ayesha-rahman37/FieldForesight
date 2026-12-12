@@ -124,23 +124,23 @@ async def fetch_weather_forecast(
         )
         if cached:
             age_hours = (_utcnow() - cached.fetched_at).total_seconds() / 3600
-            if age_hours <= cache_ttl_hours:
+            if age_hours <= cache_ttl_hours and cached.days >= forecast_days:
                 # Fresh cache hit
                 return {
                     "region": canonical_region,
                     "available": True,
-                    "daily": _deserialize_forecast(cached.forecast_data),
+                    "daily": _deserialize_forecast(cached.forecast_data)[:forecast_days],
                     "fetched_at": cached.fetched_at.isoformat(),
                     "source": cached.source,
                     "is_stale": False,
                 }
-            elif age_hours <= MAX_STALE_HOURS:
+            elif age_hours <= MAX_STALE_HOURS and cached.days >= forecast_days:
                 # Stale but usable - return it but mark as stale
                 logger.info(f"Returning stale weather cache for {canonical_region} (age: {age_hours:.1f}h)")
                 return {
                     "region": canonical_region,
                     "available": True,
-                    "daily": _deserialize_forecast(cached.forecast_data),
+                    "daily": _deserialize_forecast(cached.forecast_data)[:forecast_days],
                     "fetched_at": cached.fetched_at.isoformat(),
                     "source": cached.source,
                     "is_stale": True,
@@ -192,7 +192,7 @@ async def fetch_weather_forecast(
                     return {
                         "region": canonical_region,
                         "available": True,
-                        "daily": _deserialize_forecast(cached.forecast_data),
+                        "daily": _deserialize_forecast(cached.forecast_data)[:forecast_days],
                         "fetched_at": cached.fetched_at.isoformat(),
                         "source": cached.source,
                         "is_stale": True,

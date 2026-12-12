@@ -1,3 +1,4 @@
+import { apiDocsUrl } from '../../api/docs';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
@@ -151,13 +152,13 @@ export const TopNavbar: React.FC = () => {
                   <Shield className="w-4 h-4 text-emerald-400" />
                   <span>{t('নিরাপত্তা ও আর্কিটেকচার', 'Security & Architecture')}</span>
                 </Link>
-                <Link
-                  to="/security"
+                <a
+                  href={apiDocsUrl} target="_blank" rel="noreferrer"
                   className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-800/60 rounded-lg transition-colors"
                 >
                   <BookOpen className="w-4 h-4 text-emerald-400" />
                   <span>{t('এপিআই ডকুমেন্টেশন', 'API Documentation')}</span>
-                </Link>
+                </a>
                 <Link
                   to="/security"
                   className="flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-800/60 rounded-lg transition-colors"

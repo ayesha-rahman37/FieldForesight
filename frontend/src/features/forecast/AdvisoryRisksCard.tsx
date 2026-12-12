@@ -238,8 +238,8 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
           {isFallback && (
             <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">
               {t(
-                'AI সেবা এখন বন্ধ, সাধারণ নিয়মভিত্তিক পরামর্শ দেখানো হচ্ছে।',
-                'AI service is currently unavailable; showing rule-based advice.'
+                'নিয়মভিত্তিক পরামর্শ দেখানো হচ্ছে।',
+                'Showing rule-based advice.'
               )}
             </div>
           )}

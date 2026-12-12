@@ -71,16 +71,17 @@ class TestBackendComprehensive(unittest.TestCase):
         hist_res = self.client.get("/api/historical-data", params={"crop": "Rice", "region": "Rangpur"})
         self.assertEqual(hist_res.status_code, 200)
         hist_json = hist_res.json()
-        self.assertEqual(hist_json["source_type"], "local_historical")
+        self.assertEqual(hist_json["source_type"], "current_dataset_area_weighted")
         self.assertGreaterEqual(len(hist_json["years"]), 10)
-        self.assertEqual(len(hist_json["rainfall"]), len(hist_json["years"]))
+        self.assertEqual(hist_json["rainfall"], [])
         self.assertEqual(len(hist_json["yield"]), len(hist_json["years"]))
-        self.assertIsNotNone(hist_json["rainfall"][0])
+        self.assertEqual(len(hist_json["season_counts"]), len(hist_json["years"]))
+        self.assertTrue(all(count > 0 for count in hist_json["season_counts"]))
 
         # Test legacy spelling normalization ("Bogra" -> "Bogura")
         hist_alias = self.client.get("/api/historical-data", params={"crop": "Potato", "region": "Bogra"})
         self.assertEqual(hist_alias.status_code, 200)
-        self.assertEqual(hist_alias.json()["source_type"], "local_historical")
+        self.assertEqual(hist_alias.json()["source_type"], "current_dataset_area_weighted")
         # Seasonal filtered dataset: Potato is Rabi-only with 9 recorded years.
         self.assertGreaterEqual(len(hist_alias.json()["years"]), 9)
 

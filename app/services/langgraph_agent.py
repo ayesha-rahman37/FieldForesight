@@ -124,6 +124,14 @@ def input_guardrail_node(state: AgentState) -> Dict[str, Any]:
             "steps_taken": ["Input Guardrail: Blocked"],
         }
 
+    from app.services.agriculture_scope import is_clearly_outside_agriculture
+
+    if is_clearly_outside_agriculture(user_message):
+        return {
+            "messages": [AIMessage(content="আমি কৃষি ও FieldForesight নিয়ে সাহায্য করি। I can help with agriculture and FieldForesight.")],
+            "steps_taken": ["Input Guardrail: Blocked (outside agriculture scope)"],
+        }
+
     return {"steps_taken": ["Input Guardrail: Passed"]}
 
 

@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional
 
 from sklearn.feature_extraction.text import HashingVectorizer
 
+from app.services.agriculture_scope import is_clearly_outside_agriculture
 from app.services.rag_config import (
     RAG_CHROMA_DIR,
     RAG_COLLECTION_NAME,
@@ -159,7 +160,7 @@ def retrieve(
     k: int = RAG_DEFAULT_TOP_K,
 ) -> List[Dict[str, Any]]:
 
-    if not query or not query.strip():
+    if not query or not query.strip() or is_clearly_outside_agriculture(query):
         return []
 
     try:

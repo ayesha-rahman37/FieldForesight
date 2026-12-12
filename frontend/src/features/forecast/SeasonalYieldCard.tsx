@@ -10,12 +10,12 @@ type Report = {
   test_metrics: Record<string, {mae: number; rmse: number}>;
 };
 
-export function SeasonalYieldCard({ crop, district }: {crop: string; district: string}) {
+export function SeasonalYieldCard({ crop, district, lockedSeason }: {crop: string; district: string; lockedSeason?: string}) {
   const {t} = useLanguage();
   const [data, setData] = useState<Report>();
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [attempt, setAttempt] = useState(0);
-  const [season, setSeason] = useState('');
+  const [season, setSeason] = useState(() => new URLSearchParams(window.location.search).get('season') ?? '');
   useEffect(() => {
     const ctrl = new AbortController();
     api.get<Report>('/api/seasonal-yield', {signal: ctrl.signal})
@@ -24,7 +24,8 @@ export function SeasonalYieldCard({ crop, district }: {crop: string; district: s
     return () => ctrl.abort();
   }, [attempt]);
   const available = data?.forecasts.filter(f => f.crop.toLowerCase() === crop.toLowerCase()
-    && f.district.toLowerCase() === district.toLowerCase()) ?? [];
+    && f.district.toLowerCase() === district.toLowerCase()
+    && (!lockedSeason || f.season.toLowerCase() === lockedSeason.toLowerCase())) ?? [];
   const result = available.find(f => f.season === season) ?? available[0];
 
   return <section className="overflow-hidden rounded-3xl border border-emerald-200 bg-white shadow-sm" aria-labelledby="seasonal-heading">

@@ -49,16 +49,21 @@ def setup(path):
 def verify(app):
     from fastapi.testclient import TestClient
 
-    with TestClient(app) as client:
-        one, two = [
-            {"Authorization": "Bearer " + client.post("/api/auth/login", json={
+    with (
+        TestClient(app, base_url="https://testserver") as guest,
+        TestClient(app, base_url="https://testserver") as one,
+        TestClient(app, base_url="https://testserver") as two,
+    ):
+        for browser, username in ((one, "ff_demo_one"), (two, "ff_demo_two")):
+            login = browser.post("/api/auth/login", json={
                 "username": username, "password": "LocalDemo-2026",
-            }).json()["access_token"]}
-            for username in ("ff_demo_one", "ff_demo_two")
-        ]
-        assert client.get("/api/farm-plans").status_code == 401
-        assert client.get("/api/seasonal-yield").status_code == 401
-        forecast = client.get("/api/seasonal-yield", headers=one)
+            })
+            assert login.status_code == 200, login.status_code
+            assert login.json() == {"token_type": "cookie"}
+            assert browser.get("/api/auth/me").status_code == 200
+        assert guest.get("/api/farm-plans").status_code == 401
+        assert guest.get("/api/seasonal-yield").status_code == 401
+        forecast = one.get("/api/seasonal-yield")
         assert forecast.status_code == 200, forecast.text
         report = forecast.json()
         assert report["train_years"][-1] < report["test_years"][0]
@@ -71,17 +76,17 @@ def verify(app):
             "production_bdt": 85000, "selling_bdt": 5000,
             "quote_date": "2026-01-01", "source": "Example mill quote",
         }
-        assert client.post("/api/farm-plans", json={**payload, "user_id": 999}, headers=one).status_code == 422
-        assert client.post("/api/farm-plans", json={**payload, "hectares": -1}, headers=one).status_code == 422
-        assert client.post("/api/farm-plans", json={**payload, "quote_date": "2100-01-01"}, headers=one).status_code == 422
-        created = client.post("/api/farm-plans", json=payload, headers=one)
+        assert one.post("/api/farm-plans", json={**payload, "user_id": 999}).status_code == 422
+        assert one.post("/api/farm-plans", json={**payload, "hectares": -1}).status_code == 422
+        assert one.post("/api/farm-plans", json={**payload, "quote_date": "2100-01-01"}).status_code == 422
+        created = one.post("/api/farm-plans", json=payload)
         assert created.status_code == 201, created.text
         url = f"/api/farm-plans/{created.json()['id']}"
-        assert client.get(url, headers=one).json()["inputs"] == payload
-        assert len(client.get("/api/farm-plans", headers=one).json()) == 1
-        assert client.get("/api/farm-plans", headers=two).json() == []
-        assert client.get(url, headers=two).status_code == 404
-        assert client.get("/api/regions").status_code == 200
+        assert one.get(url).json()["inputs"] == payload
+        assert len(one.get("/api/farm-plans").json()) == 1
+        assert two.get("/api/farm-plans").json() == []
+        assert two.get(url).status_code == 404
+        assert guest.get("/api/regions").status_code == 200
     print("PASS: seasonal forecast, existing regions route, farm-plan create/list/read, validation and account isolation")
 
 
@@ -98,7 +103,6 @@ def main():
             else:
                 verify(app)
         finally:
-            from app.database import engine
             from app.database import engine
             engine.dispose()
 

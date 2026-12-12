@@ -10,6 +10,7 @@ interface TodaysActionsCardProps {
   crop?: string;
   region?: string;
   variety?: string;
+  season?: string;
 }
 
 export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
@@ -17,6 +18,7 @@ export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
   crop,
   region,
   variety,
+  season,
 }) => {
   const { t } = useLanguage();
   const [data, setData] = useState<DailyActionsResponse | null>(null);
@@ -34,10 +36,12 @@ export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
         const wantedCrop = (crop || '').toLowerCase();
         const wantedDistrict = (region || '').toLowerCase();
         const wantedVariety = (variety || '').toLowerCase();
+        const wantedSeason = (season || '').toLowerCase();
         const matching = plans.filter(
           (p) =>
             p.crop.toLowerCase() === wantedCrop &&
-            p.district.toLowerCase() === wantedDistrict,
+            p.district.toLowerCase() === wantedDistrict &&
+            (!wantedSeason || (p.season || '').toLowerCase() === wantedSeason),
         );
         const exact =
           matching.find((p) => p.variety_code.toLowerCase() === wantedVariety) ||
@@ -58,7 +62,7 @@ export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [planId, crop, region, variety]);
+  }, [planId, crop, region, variety, season]);
 
   useEffect(() => {
     void load();
