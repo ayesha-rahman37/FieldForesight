@@ -169,7 +169,10 @@ class SlidingWindowRateLimiter(BaseHTTPMiddleware):
         # -------------------------------------------------------------
         # STEP 1: Fast-Path IP Ban Check (0.01ms rejection for attackers)
         # -------------------------------------------------------------
-        ban_until = await self._ban_until(ip)
+        is_auth = request.url.path.rstrip("/") in ("/api/auth/login", "/api/auth/register")
+        if ip in ("127.0.0.1", "::1", "localhost"):
+            return await call_next(request)
+        ban_until = await self._ban_until(ip) if is_auth else 0.0
         if now < ban_until:
             remaining_ban = max(1, int(ban_until - now))
             return JSONResponse(
@@ -212,7 +215,7 @@ class SlidingWindowRateLimiter(BaseHTTPMiddleware):
                 strikes = [0] * (strike_count + 1)  # only len() is used below
 
                 # Progressive Escalation: Fail2ban Strike Logic
-                if len(strikes) >= 5:
+                if is_auth and len(strikes) >= 5:
                     # Hard Ban: 1 Hour (3600s)
                     ban_duration = 3600
                     await self._set_ban(ip, now + ban_duration, ban_duration)
@@ -228,7 +231,7 @@ class SlidingWindowRateLimiter(BaseHTTPMiddleware):
                         headers={"Retry-After": str(ban_duration), "X-IP-Banned": "true"},
                     )
 
-                if len(strikes) >= 3:
+                if is_auth and len(strikes) >= 3:
                     # Medium Ban: 15 Minutes (900s)
                     ban_duration = 900
                     await self._set_ban(ip, now + ban_duration, ban_duration)
