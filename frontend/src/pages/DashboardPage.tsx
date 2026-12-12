@@ -1,13 +1,9 @@
-import React, { useCallback, useEffect, useState, useRef } from 'react';
+import React, { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Phone, Sprout, BarChart3, Satellite, ShieldAlert, Sparkles, RotateCcw } from 'lucide-react';
-import { Loader } from '../components/common/Loader';
-import { ErrorState } from '../components/common/ErrorState';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
+import { ProtectedRoute } from '../components/common/ProtectedRoute';
 import { useLanguage } from '../context/LanguageContext';
-import type { DashboardSection } from '../components/layout/DashboardNav';
-import api from '../api/client';
-import { fetchCrops, fetchRegions } from '../api/auth';
+import { useChat } from '../context/ChatContext';
 import { MyDataPanel } from '../features/personalization/MyDataPanel';
 import { UserProfile } from '../features/personalization/UserProfile';
 import { AdminPanel } from '../features/admin/AdminPanel';
@@ -103,7 +99,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 }) => {
   const { user, loading: authLoading } = useAuth();
   const { t } = useLanguage();
-  const location = useLocation();
+  const { search } = useLocation();
   const { setPageContext } = useChat();
 
   const getTabFromURL = (): DashboardSection => {
@@ -255,9 +251,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   }, [initialCrop, initialRegion]);
 
   useEffect(() => {
-    if (initialCrop) setSelectedCrop(initialCrop);
-    if (initialRegion) setSelectedRegion(initialRegion);
-  }, [initialCrop, initialRegion]);
+    // Do not surface or pass the retired dashboard estimate to chat.
+    try { localStorage.removeItem('fieldforesight_active_forecast'); } catch { /* Storage may be unavailable. */ }
+    setPageContext({ crop: initialCrop || undefined, region: initialRegion || undefined, predicted_yield: null });
+  }, [initialCrop, initialRegion, setPageContext]);
 
   const baseYield = prediction?.predicted_yield ?? 0;
   const displayedYield = scenarioResult ? scenarioResult.adjusted_yield : baseYield;
@@ -661,108 +658,17 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <ErrorBoundary featureName={t('লাইভ কৃষি সংবাদ', 'Live Agri News')}>
               <LiveAgriNewsTicker selectedDistrict={selectedRegion} />
             </ErrorBoundary>
-            {!authLoading && !user ? (
-              <div className="bg-white border border-emerald-100 rounded-3xl p-8 sm:p-12 text-center shadow-lg shadow-emerald-950/5 max-w-2xl mx-auto my-8">
-                <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto mb-4 text-emerald-800">
-                  <ShieldAlert className="w-8 h-8 text-emerald-700" />
-                </div>
-                <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-                  {t('এআই পূর্বাভাস ও পরামর্শ পেতে সাইন ইন করুন', 'Sign In to Access Precision Yield Forecasting')}
-                </h2>
-                <p className="mt-2 text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-                  {t(
-                    'বাংলাদেশের ৬৪টি জেলার মেটা প্রফেট ইয়েল্ড মডেল, স্যাটেলাইট এনডিভিআই এবং এআই এগ্রোনমিক পরামর্শ নিরাপদে ব্যবহারের জন্য লগইন করুন।',
-                    'Access district-level Meta Prophet yield projections, satellite vegetation indices, and localized agricultural advisories securely.'
-                  )}
-                </p>
-                <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-                  <Link
-                    to="/login"
-                    className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#047857] hover:bg-[#065f46] text-white font-semibold text-sm transition shadow-sm"
-                  >
-                    {t('সাইন ইন করুন', 'Sign In')}
-                  </Link>
-                  <Link
-                    to="/signup"
-                    className="w-full sm:w-auto px-6 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm transition shadow-sm"
-                  >
-                    {t('নতুন একাউন্ট তৈরি করুন', 'Create Account')}
-                  </Link>
-                </div>
+            <section className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-10">
+              <h1 className="text-2xl font-bold mb-2">{t('ফলন ও খামারের পরিকল্পনা', 'Yield & Farm Planning')}</h1>
+              <p className="text-sm text-slate-600 max-w-2xl">{t('নতুন ডেটাসেটের মৌসুমি অনুমান দেখতে ফসল, জেলা ও মৌসুম বেছে নিন। পুরোনো পূর্বাভাস ও আবহাওয়া সিমুলেশন আর চালু নেই।', 'Choose a crop, district and season to see estimates from the current dataset. The previous forecast and its weather simulation have been retired.')}</p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <Link to={insights} className="rounded-xl bg-emerald-800 px-4 py-2.5 text-sm text-white font-semibold">{t('ফলন ইনসাইটস', 'Open Yield Insights')}</Link>
+                <Link to="/market-profit" className="rounded-xl border border-emerald-900/20 px-4 py-2.5 text-sm font-semibold text-emerald-900">{t('বাজার ও লাভ', 'Market & Profit')}</Link>
+                <Link to="/farm-plans" className="rounded-xl border border-emerald-900/20 px-4 py-2.5 text-sm font-semibold text-emerald-900">{t('খামারের পরিকল্পনা', 'Farm Plan')}</Link>
               </div>
-            ) : (
-              renderOverviewResults()
-            )}
-          </div>
-        );
-      case 'my-data':
-        return (
-          <ProtectedRoute>
-            <MyDataPanel />
-          </ProtectedRoute>
-        );
-      case 'profile':
-        return (
-          <ProtectedRoute>
-            <UserProfile />
-          </ProtectedRoute>
-        );
-      case 'admin':
-        return (
-          <ProtectedRoute requiredRole="admin">
-            <AdminPanel />
-          </ProtectedRoute>
-        );
-      default:
-        return renderOverviewResults();
-    }
-  };
-
-  return (
-    <div
-      className="min-h-screen text-slate-900 flex flex-col antialiased selection:bg-[#047857] selection:text-white"
-      style={{
-        fontFamily: 'var(--font-sans)',
-        backgroundColor: '#F4F6F8',
-      }}
-    >
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-[1400px] w-full mx-auto px-4 sm:px-6 py-5">
-        {renderSectionPanel()}
+            </section>
+          </>}
       </main>
-
-      {/* Bottom Footer */}
-      <footer className="mt-auto border-t border-slate-200 bg-white py-3.5 text-xs text-slate-500">
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 flex flex-col md:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <span className="font-bold text-slate-800">
-              FieldForesight Platform © {new Date().getFullYear()}.
-            </span>
-            <span>
-              All agricultural models calibrated for Bangladesh agro-ecological zones.
-            </span>
-            <span className="inline-flex items-center text-[10px] font-bold tracking-wider px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
-              AI YIELD V2.4
-            </span>
-          </div>
-          <div className="flex items-center gap-5 text-slate-500 font-medium">
-            <Link className="hover:text-emerald-700 transition-colors" to="/security">
-              Privacy Shield
-            </Link>
-            <Link className="hover:text-emerald-700 transition-colors" to="/security">
-              API Documentation
-            </Link>
-            <span className="text-slate-300">|</span>
-            <a
-              href="tel:16123"
-              className="inline-flex items-center gap-1.5 text-emerald-800 font-bold hover:text-emerald-900 transition-colors"
-            >
-              <Phone className="w-3.5 h-3.5 text-emerald-700" />
-              <span>Farmer Support Helpline: 16123</span>
-            </a>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 };

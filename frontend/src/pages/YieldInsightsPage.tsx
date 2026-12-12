@@ -2,8 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { fetchCrops, fetchRegions } from '../api/auth';
-import { fetchPredictionHistory, type PredictionHistoryRaw } from '../api/dataOwnership';
-import { CommunityComparisonCard } from '../features/forecast/CommunityComparisonCard';
 import { Skeleton } from '../components/common/SkeletonLoader';
 import api from '../api/client';
 import { SeasonalYieldCard } from '../features/forecast/SeasonalYieldCard';
@@ -17,10 +15,9 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import {
-  Layers,
+
   RefreshCw,
-  CheckSquare,
-  Square,
+
   AlertCircle,
   Sparkles,
 } from 'lucide-react';
@@ -103,29 +100,6 @@ export const YieldInsightsPage: React.FC = () => {
     }
   }, [selectedCrop, selectedRegion]);
 
-  // Fetch Section 2: User Prediction History
-  const loadUserPredictions = async () => {
-    setLoadingPredictions(true);
-    try {
-      const list = await fetchPredictionHistory();
-      setUserPredictions(list);
-      if (list.length > 0) {
-        // Pre-select latest up to 3 predictions
-        const top3 = list.slice(0, 3).map((p) => p.id);
-        setSelectedPredIds(top3);
-        setActivePredYield(list[0].predicted_yield);
-      }
-    } catch {
-      setUserPredictions([]);
-    } finally {
-      setLoadingPredictions(false);
-    }
-  };
-
-  useEffect(() => {
-    void loadUserPredictions();
-  }, []);
-
   // Format historical chart data
   const chartData =
     historicalData?.years && historicalData?.yield
@@ -135,21 +109,6 @@ export const YieldInsightsPage: React.FC = () => {
           rainfall: historicalData.rainfall ? historicalData.rainfall[idx] : undefined,
         }))
       : [];
-
-  const toggleSelectPrediction = (id: number) => {
-    setSelectedPredIds((prev) => {
-      if (prev.includes(id)) {
-        return prev.filter((item) => item !== id);
-      }
-      if (prev.length >= 3) {
-        // Replace oldest or cap at 3
-        return [...prev.slice(1), id];
-      }
-      return [...prev, id];
-    });
-  };
-
-  const selectedPredObjects = userPredictions.filter((p) => selectedPredIds.includes(p.id));
 
   return (
     <div
@@ -166,7 +125,7 @@ export const YieldInsightsPage: React.FC = () => {
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2.5">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-              {t('ফলন ইনসাইটস ও কমিউনিটি তুলনা', 'Yield Insights & Benchmarks')}
+              {t('ফলন ইনসাইটস', 'Yield Insights')}
             </h1>
             <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
               <Sparkles className="w-3 h-3 text-emerald-600" />
@@ -190,7 +149,7 @@ export const YieldInsightsPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#004741]" />
                 <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900">
-                  {t('ঐতিহাসিক ফলন ট্রেন্ড (১০ বছরের পরিসংখ্যান)', 'Historical Yield Trend (10-Year Series)')}
+                  {t('ঐতিহাসিক ফলন', 'Historical Yield Trend')}
                 </h2>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">

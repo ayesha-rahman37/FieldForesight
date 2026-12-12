@@ -109,20 +109,13 @@ def _compute_climate_multiplier(
     else:
         rain_effect = (rainfall_adjustment_percent / 10.0) * rain_sens
 
-    # Extreme drought (< -25%) or waterlogging (> +30%) quadratic penalty
-    if rainfall_adjustment_percent < -25.0:
-        excess_drought = abs(rainfall_adjustment_percent + 25.0) / 10.0
-        rain_effect -= 0.018 * (excess_drought ** 1.35)
-    elif rainfall_adjustment_percent > 30.0:
-        excess_flood = (rainfall_adjustment_percent - 30.0) / 10.0
-        rain_effect -= 0.022 * (excess_flood ** 1.35)
+from sqlalchemy.orm import Session
 
-    # Temperature shift effect
-    temp_effect = temp_shift_c * temp_sens
-    if abs(temp_shift_c) > 1.5:
-        temp_effect += (abs(temp_shift_c) - 1.5) * heat_penalty
 
-    return max(0.35, 1.0 + rain_effect + temp_effect)
+LEGACY_FORECAST_UNAVAILABLE = (
+    "This legacy forecast has been retired. Open Yield Insights > Seasonal Yield "
+    "and select a crop, district, and season for an estimate from the current dataset."
+)
 
 
 def get_prediction(
