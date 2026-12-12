@@ -1,6 +1,8 @@
 import os
 import json
 import logging
+from email.utils import parsedate_to_datetime
+from time import monotonic
 from datetime import datetime, timezone, timedelta
 from typing import Optional, Dict, Any, List
 from sqlalchemy.orm import Session
@@ -32,6 +34,11 @@ DEFAULT_CACHE_TTL_HOURS = 2
 MAX_STALE_HOURS = 6
 REQUEST_TIMEOUT = 5.0
 MAX_RETRIES = 1
+FALLBACK_URL = "https://www.7timer.info/bin/api.pl"
+FALLBACK_SOURCE = "7timer"
+FALLBACK_CACHE_HOURS = 4
+_open_meteo_retry_at = 0.0
+_fallback_retry_at: dict[str, float] = {}
 
 
 def _get_env(key: str, default: str = "") -> str:
@@ -88,6 +95,79 @@ def _aggregate_hourly_humidity(hourly_data: Dict[str, Any]) -> List[float]:
     return [sum(daily_humidity[d]) / len(daily_humidity[d]) for d in sorted_dates]
 
 
+def _backoff_seconds(response) -> float:
+    raw = getattr(response, "headers", {}).get("Retry-After", "")
+    if raw:
+        try:
+            return max(60.0, float(int(raw)))
+        except ValueError:
+            try:
+                when = parsedate_to_datetime(raw)
+                return max(60.0, (when.astimezone(timezone.utc) - datetime.now(timezone.utc)).total_seconds())
+            except (TypeError, ValueError, OverflowError):
+                pass
+    return 900.0
+
+
+async def _temperature_fallback(region, latitude, longitude):
+    # CIVILLIGHT publishes daily min/max; it does not provide reliable rain
+    # amounts, humidity, wind speed, or a daily mean for this response.
+    if monotonic() < _fallback_retry_at.get(region, 0.0):
+        return []
+    _fallback_retry_at[region] = monotonic() + 300
+    try:
+        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
+            response = await client.get(FALLBACK_URL, params={
+                "lat": round(latitude, 4), "lon": round(longitude, 4),
+                "product": "civillight", "output": "json",
+            })
+            response.raise_for_status()
+            payload = response.json()
+        from app.services.dhaka_time import dhaka_today
+        today = dhaka_today()
+        days = {}
+        for row in payload.get("dataseries", []):
+            if not isinstance(row, dict):
+                continue
+            try:
+                day = datetime.strptime(str(row["date"]), "%Y%m%d").date()
+                high = float(row["temp2m"]["max"])
+                low = float(row["temp2m"]["min"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if 0 <= (day - today).days <= 7 and -80 <= low <= high <= 65:
+                days[day.isoformat()] = {
+                    "date": day.isoformat(), "temperature_max": high,
+                    "temperature_min": low, "temperature_mean": None,
+                    "precipitation_mm": None, "precipitation_probability": None,
+                    "humidity_mean": None, "wind_speed_max": None,
+                }
+        return [days[key] for key in sorted(days)][:7]
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError) as exc:
+        logger.warning("Weather backup unavailable for %s: %s", region, getattr(getattr(exc, "response", None), "status_code", type(exc).__name__))
+        return []
+
+
+def _save_forecast(db, cached, region, lat, lon, daily, source, days, fetched):
+    if db is None:
+        return
+    try:
+        row = cached if cached is not None else WeatherForecastCache(region=region)
+        row.forecast_data = _serialize_forecast(daily)
+        row.fetched_at = fetched
+        row.days = days
+        row.latitude = lat
+        row.longitude = lon
+        row.source = source
+        row.is_stale = 0
+        if cached is None:
+            db.add(row)
+        db.commit()
+    except Exception as exc:
+        logger.warning("Failed to cache weather forecast for %s: %s", region, type(exc).__name__)
+        db.rollback()
+
+
 async def fetch_weather_forecast(
     region: str,
     days: Optional[int] = None,
@@ -97,6 +177,7 @@ async def fetch_weather_forecast(
     Fetch 7-14 day weather forecast for a district from Open-Meteo.
     Returns cached data if available and not stale, otherwise fetches fresh data.
     """
+    global _open_meteo_retry_at
     canonical_region = normalize_region_name(region)
     coords = CANONICAL_DISTRICT_COORDINATES.get(canonical_region)
 
@@ -116,6 +197,7 @@ async def fetch_weather_forecast(
     cache_ttl_hours = _get_cache_ttl_hours()
 
     # Try to get cached data first
+    cached = None
     if db:
         cached = (
             db.query(WeatherForecastCache)
@@ -124,7 +206,10 @@ async def fetch_weather_forecast(
         )
         if cached:
             age_hours = (_utcnow() - cached.fetched_at).total_seconds() / 3600
-            if age_hours <= cache_ttl_hours and cached.days >= forecast_days:
+            is_backup = cached.source == FALLBACK_SOURCE
+            cache_ok = cached.days >= forecast_days or (is_backup and cached.days > 0)
+            max_age = FALLBACK_CACHE_HOURS if is_backup else cache_ttl_hours
+            if age_hours <= max_age and cache_ok:
                 # Fresh cache hit
                 return {
                     "region": canonical_region,
@@ -161,8 +246,10 @@ async def fetch_weather_forecast(
     if api_key:
         params["apikey"] = api_key
 
-    last_error = None
-    for attempt in range(MAX_RETRIES + 1):
+    rate_limited = monotonic() < _open_meteo_retry_at
+    last_error = "HTTP 429" if rate_limited else None
+    data = None
+    for attempt in range(0 if rate_limited else MAX_RETRIES + 1):
         try:
             async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
                 response = await client.get(base_url, params=params)
@@ -173,12 +260,28 @@ async def fetch_weather_forecast(
             last_error = f"Timeout after {REQUEST_TIMEOUT}s"
             logger.warning(f"Open-Meteo timeout for {canonical_region} (attempt {attempt + 1}): {e}")
         except httpx.HTTPStatusError as e:
-            last_error = f"HTTP {e.response.status_code}"
-            logger.warning(f"Open-Meteo HTTP error for {canonical_region} (attempt {attempt + 1}): {e}")
+            status = e.response.status_code
+            last_error = f"HTTP {status}"
+            logger.warning("Open-Meteo HTTP %s for %s", status, canonical_region)
+            if status == 429:
+                _open_meteo_retry_at = monotonic() + _backoff_seconds(e.response)
+                rate_limited = True
+                break
         except Exception as e:
             last_error = str(e)
             logger.warning(f"Open-Meteo error for {canonical_region} (attempt {attempt + 1}): {e}")
-    else:
+    if data is None:
+        if rate_limited:
+            fallback = await _temperature_fallback(canonical_region, lat, lon)
+            if fallback:
+                fetched = _utcnow()
+                _save_forecast(db, cached, canonical_region, lat, lon, fallback,
+                               FALLBACK_SOURCE, len(fallback), fetched)
+                return {
+                    "region": canonical_region, "available": True,
+                    "daily": fallback[:forecast_days], "fetched_at": fetched.isoformat(),
+                    "source": FALLBACK_SOURCE, "is_stale": False,
+                }
         # All retries failed - try to return stale cache if available
         if db:
             cached = (
@@ -240,34 +343,9 @@ async def fetch_weather_forecast(
         }
         daily_forecast.append(day_data)
 
-    # Save to cache
-    if db:
-        try:
-            if cached:
-                cached.forecast_data = _serialize_forecast(daily_forecast)
-                cached.fetched_at = _utcnow()
-                cached.days = forecast_days
-                cached.latitude = lat
-                cached.longitude = lon
-                cached.source = "open-meteo"
-                cached.is_stale = 0
-            else:
-                cached = WeatherForecastCache(
-                    region=canonical_region,
-                    latitude=lat,
-                    longitude=lon,
-                    forecast_data=_serialize_forecast(daily_forecast),
-                    fetched_at=_utcnow(),
-                    source="open-meteo",
-                    is_stale=0,
-                    days=forecast_days,
-                )
-                db.add(cached)
-            db.commit()
-        except Exception as e:
-            logger.warning(f"Failed to cache weather forecast for {canonical_region}: {e}")
-            db.rollback()
-
+    fetched = _utcnow()
+    _save_forecast(db, cached, canonical_region, lat, lon, daily_forecast,
+                   "open-meteo", forecast_days, fetched)
     return {
         "region": canonical_region,
         "available": True,
