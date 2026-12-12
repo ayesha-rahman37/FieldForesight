@@ -20,14 +20,22 @@ def get_seasonal_model_status(db: Session = Depends(get_db)):
     from app.models.model_metadata import ModelMetadata
     from app.services.seasonal_dataset import DATASET_VERSION
 
-    count = (
-        db.query(ModelMetadata)
+    paths = (
+        db.query(ModelMetadata.model_path)
         .filter(ModelMetadata.dataset_version == DATASET_VERSION)
-        .count()
+        .all()
     )
-    models_dir = Path(__file__).resolve().parents[1] / "data" / "models"
-    pkl_count = len(list(models_dir.glob("*__*__*__*.pkl"))) if models_dir.exists() else 0
-    ready = count > 0 and pkl_count > 0
+    count = len(paths)
+    repo_root = Path(__file__).resolve().parents[2]
+    models_dir = (repo_root / "app" / "data" / "models").resolve()
+    pkl_count = 0
+    for (model_path,) in paths:
+        if not model_path:
+            continue
+        candidate = (repo_root / model_path.lstrip("/" + chr(92))).resolve()
+        if candidate.is_relative_to(models_dir) and candidate.suffix == ".pkl" and candidate.is_file():
+            pkl_count += 1
+    ready = count > 0 and pkl_count == count
     return {
         "status": "ready" if ready else "missing",
         "dataset_version": DATASET_VERSION,

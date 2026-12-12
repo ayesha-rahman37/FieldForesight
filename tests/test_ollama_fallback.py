@@ -178,9 +178,11 @@ def test_advisory_ollama_down_verbatim(monkeypatch):
 # ---------------------------------------------------------------- chat
 def test_chat_cloud_down_ollama_success(monkeypatch):
     from app.services import chat_service
-    from app.services.token_optimizer import set_mode
+    # This provider test must not alter global mode or use the real response cache.
 
-    set_mode("live")
+    monkeypatch.setattr(chat_service, "get_current_mode", lambda: "live")
+    monkeypatch.setattr(chat_service, "get_cached_response", lambda *args: None)
+    monkeypatch.setattr(chat_service, "store_cached_response", lambda *args: None)
     monkeypatch.setattr(
         ollama, "ollama_chat",
         lambda messages, **kw: "Ollama উত্তর: ধানের ব্লাস্ট রোগে নির্দেশিকা মেনে চলুন।",
@@ -194,9 +196,11 @@ def test_chat_cloud_down_ollama_success(monkeypatch):
 
 def test_chat_ollama_down_rule_fallback(monkeypatch):
     from app.services import chat_service
-    from app.services.token_optimizer import set_mode
+    # This provider test must not alter global mode or use the real response cache.
 
-    set_mode("live")
+    monkeypatch.setattr(chat_service, "get_current_mode", lambda: "live")
+    monkeypatch.setattr(chat_service, "get_cached_response", lambda *args: None)
+    monkeypatch.setattr(chat_service, "store_cached_response", lambda *args: None)
     monkeypatch.setattr(ollama, "ollama_chat", lambda messages, **kw: None)
     out = chat_service.generate(
         messages=[{"role": "user", "content": "ধান ব্লাস্ট রোগ"}],

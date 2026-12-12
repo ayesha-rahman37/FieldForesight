@@ -20,7 +20,8 @@ export const ProjectedYieldCard: React.FC<ProjectedYieldCardProps> = ({
 }) => {
   // Show the reliability badge only for a trained Prophet model
   // (never for the regional fallback model).
-  const isTrainedModel = !!modelVersion?.startsWith('prophet-');
+  const isRegression = !!modelVersion?.startsWith('regression-');
+  const isTrainedModel = isRegression || !!modelVersion?.startsWith('prophet-');
   const { t } = useLanguage();
 
   const formattedRegion = region ? region.toUpperCase() : 'DHAKA';
@@ -45,7 +46,7 @@ export const ProjectedYieldCard: React.FC<ProjectedYieldCardProps> = ({
         </h3>
         {isTrainedModel && (
           <span className="px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold uppercase tracking-wider">
-            {t('উচ্চ নির্ভরযোগ্যতা', 'HIGH RELIABILITY')}
+            {isRegression ? t('মৌসুমি রিগ্রেশন · v3', 'Seasonal regression · v3') : t('মৌসুমি Prophet', 'Seasonal Prophet')}
           </span>
         )}
       </div>
@@ -79,10 +80,10 @@ export const ProjectedYieldCard: React.FC<ProjectedYieldCardProps> = ({
       <div className="mt-6 pt-2">
         <div className="flex items-center justify-between text-xs mb-2">
           <span className="font-bold text-slate-700">
-            {t('আত্মবিশ্বাসের পরিসীমা', 'Confidence Range')}
+            {isRegression ? t('আনুমানিক পরিসর (ক্যালিব্রেট করা নয়)', 'Heuristic range (not calibrated)') : t('মডেলের আনুমানিক পরিসর', 'Model estimate range')}
           </span>
           <span className="text-slate-500">
-            <span>{t('প্রত্যাশিত মধ্যমান:', 'Median Expected:')} </span>
+            <span>{t('প্রত্যাশিত মধ্যমান:', 'Point estimate:')} </span>
             <strong className="font-bold text-slate-900">{predictedYield.toFixed(2)} t/ha</strong>
           </span>
         </div>
@@ -98,11 +99,11 @@ export const ProjectedYieldCard: React.FC<ProjectedYieldCardProps> = ({
 
         {/* Min, Mean & Max Labels */}
         <div className="flex items-center justify-between text-[11px] font-medium text-slate-400 mt-1.5">
-          <span>{lowerBound.toFixed(2)} min</span>
+          <span>{lowerBound.toFixed(2)}</span>
           <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
-            AGRO-ECOLOGICAL MEAN
+            POINT ESTIMATE
           </span>
-          <span>{upperBound.toFixed(2)} max</span>
+          <span>{upperBound.toFixed(2)}</span>
         </div>
       </div>
     </div>

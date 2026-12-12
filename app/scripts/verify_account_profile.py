@@ -32,23 +32,24 @@ def main():
     site.dependency_overrides[get_db] = isolated_db
     site.include_router(auth.router, prefix='/api/auth')
     site.include_router(account.router)
-    one, two, other = [TestClient(site) for _ in range(3)]
+    one, two, other, guest = [TestClient(site, base_url='https://testserver') for _ in range(4)]
 
     def login(client, identity):
         res = client.post('/api/auth/login', json={'username': identity, 'password': password})
         assert res.status_code == 200, res.status_code
-        return {'Authorization': 'Bearer ' + res.json()['access_token']}
+        assert res.json() == {'token_type': 'cookie'}
+        return client.cookies.get('session_token')
 
     a, b, c = login(one, 'grower'), login(two, ' GROWER@EXAMPLE.ORG '), login(other, 'other-grower')
     assert a != b
-    assert one.get('/api/auth/me', headers=a).json()['id'] == two.get('/api/auth/me', headers=b).json()['id']
+    assert one.get('/api/auth/me').json()['id'] == two.get('/api/auth/me').json()['id']
     assert one.post('/api/auth/login', json={'username':'grower','password':'wrong'}).status_code == 401
-    saved = one.put('/api/auth/profile', headers=a, json={'display_name':'Test Grower', 'district':'Dhaka'})
+    saved = one.put('/api/auth/profile', json={'display_name':'Test Grower', 'district':'Dhaka'})
     assert saved.status_code == 200
-    assert two.get('/api/auth/profile', headers=b).json()['display_name'] == 'Test Grower'
-    assert other.get('/api/auth/profile', headers=c).json()['display_name'] is None
-    assert one.put('/api/auth/profile', headers=a, json={'role':'admin'}).status_code == 422
-    assert one.get('/api/auth/profile').status_code == 401
+    assert two.get('/api/auth/profile').json()['display_name'] == 'Test Grower'
+    assert other.get('/api/auth/profile').json()['display_name'] is None
+    assert one.put('/api/auth/profile', json={'role':'admin'}).status_code == 422
+    assert guest.get('/api/auth/profile').status_code == 401
     assert one.post('/api/auth/reset/request', json={'email':'grower@example.org'}).status_code == 404
     print('PASS: same account across two sessions, profile persistence and isolation; no reset route')
 

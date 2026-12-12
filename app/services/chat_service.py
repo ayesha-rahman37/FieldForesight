@@ -13,7 +13,7 @@ import uuid
 import re
 import requests
 from typing import Any, Dict, List, Optional, Union
-from dotenv import load_dotenv
+
 
 from app.services.rag_service import retrieve
 from app.schemas.chat import ChatRequest, ChatResponse, ChatContextPayload, ChatHistoryItem
@@ -60,7 +60,7 @@ def _is_agri_scope(text: str) -> bool:
 
 
 def _get_groq_api_key() -> str:
-    load_dotenv(override=True)
+    # Configuration is loaded once at app startup; keep process overrides.
     return os.getenv("GROQ_API_KEY", "").strip()
 
 

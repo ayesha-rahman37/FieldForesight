@@ -17,7 +17,7 @@ BAMIS = "https://www.bamis.gov.bd"
 NATIONAL = BAMIS + "/bulletin/nation/current/"
 SPECIAL = BAMIS + "/bulletin/special/archive/"
 DISTRICT = BAMIS + "/bulletin/district"
-DAE_NEWS = "https://dae.gov.bd/pages/news"
+DAE_NEWS = "https://dae.gov.bd/site/view/news"
 FOOD = "https://mofood.gov.bd/pages/static-pages/%E0%A6%AC%E0%A6%BE%E0%A6%9C%E0%A6%BE%E0%A6%B0%E0%A6%A6%E0%A6%B0-694a53144b6f274a1ca54653"
 DAM = "https://market.dam.gov.bd/market_daily_price_report/damweb/PublicPortal/index.php"
 DIGITS = str.maketrans("০১২৩৪৫৬৭৮৯", "0123456789")
@@ -154,11 +154,11 @@ def parse_dae_news(html):
     result = {}
     for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", html, re.I | re.S):
         cells = re.findall(r"<td\b[^>]*>(.*?)</td>", row, re.I | re.S)
-        if len(cells) != 6:
+        if len(cells) not in (6, 8):
             continue
-        title = clean(cells[1])
-        date_match = re.fullmatch(r"(\d{1,2})-(\d{1,2})-(20\d{2})", clean(cells[4]).translate(DIGITS))
-        target = re.search(r'''href\s*=\s*["']([^"']+)["']''', cells[5], re.I)
+        title = clean(cells[3] if len(cells) == 8 else cells[1])
+        date_match = re.fullmatch(r"(\d{1,2})-(\d{1,2})-(20\d{2})", clean(cells[-2]).translate(DIGITS))
+        target = re.search(r'''href\s*=\s*["']([^"']+)["']''', cells[-1], re.I)
         if not (title and date_match and target):
             continue
         day, month, year = map(int, date_match.groups())

@@ -1,3 +1,4 @@
+import { apiDocsUrl } from '../api/docs';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Phone, Sprout, BarChart3, Satellite, ShieldAlert, Sparkles, RotateCcw } from 'lucide-react';
@@ -24,6 +25,7 @@ import { SimulationScenariosCard } from '../features/forecast/SimulationScenario
 import { RegionalContextCard } from '../features/forecast/RegionalContextCard';
 import { AdvisoryRisksCard } from '../features/forecast/AdvisoryRisksCard';
 import { WeatherForecastCard } from '../features/forecast/WeatherForecastCard';
+import { SeasonalYieldCard } from '../features/forecast/SeasonalYieldCard';
 import { TodaysActionsCard } from '../features/forecast/TodaysActionsCard';
 import { WarningCards } from '../features/advisory/WarningCards';
 import { LiveAgriNewsTicker } from '../features/forecast/LiveAgriNewsTicker';
@@ -317,6 +319,24 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             )}
             onRetry={() => void runForecast()}
           />
+          <div className="mt-5 space-y-4">
+            <p className="text-sm text-slate-600">
+              {t('লাইভ ব্যক্তিগত পূর্বাভাস এখন পাওয়া যাচ্ছে না। নিচের মৌসুমি অনুমানে আজকের আবহাওয়া বা তোমার জমির তথ্য ধরা হয়নি।',
+                'The live personalized forecast is unavailable. The seasonal estimate below does not include current weather or farm inputs.')}
+            </p>
+            <Link className="font-semibold text-emerald-700 underline" to={
+              '/yield-insights?' + new URLSearchParams({ crop: selectedCrop, region: selectedRegion, season: selectedSeason }).toString()
+            }>{t('মৌসুমি ফলন দেখুন', 'View Seasonal Yield')}</Link>
+          </div>
+            {selectedRegion && <SeasonalYieldCard crop={selectedCrop} district={selectedRegion} lockedSeason={selectedSeason || undefined} />}
+            {selectedRegion && <ErrorBoundary featureName={t('আজকের করণীয়', "Weather actions")}><TodaysActionsCard planId={savedPlanId} crop={selectedCrop} region={selectedRegion} variety={selectedVariety} season={selectedSeason} /></ErrorBoundary>}
+          {selectedRegion && (
+            <div className="mt-6">
+              <ErrorBoundary featureName={t('আগামী ৭ দিনের আবহাওয়া', 'Next 7 Days Weather')}>
+                <WeatherForecastCard region={selectedRegion} days={7} />
+              </ErrorBoundary>
+            </div>
+          )}
         </section>
       );
     }
@@ -560,6 +580,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <ErrorBoundary featureName={t('আজকের করণীয়', "Today's Actions")}>
               <TodaysActionsCard
                 planId={savedPlanId}
+                    season={selectedSeason}
                 crop={selectedCrop}
                 region={selectedRegion}
                 variety={selectedVariety}
@@ -749,9 +770,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <Link className="hover:text-emerald-700 transition-colors" to="/security">
               Privacy Shield
             </Link>
-            <Link className="hover:text-emerald-700 transition-colors" to="/security">
+            <a className="hover:text-emerald-700 transition-colors" href={apiDocsUrl} target="_blank" rel="noreferrer">
               API Documentation
-            </Link>
+            </a>
             <span className="text-slate-300">|</span>
             <a
               href="tel:16123"

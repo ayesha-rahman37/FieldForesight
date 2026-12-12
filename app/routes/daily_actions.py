@@ -35,6 +35,7 @@ class ForecastEvidence(BaseModel):
 class DailyAction(BaseModel):
     id: str
     category: Optional[str] = None
+    section: Optional[str] = None
     title_bn: Optional[str] = None
     title_en: Optional[str] = None
     advice_bn: Optional[str] = None

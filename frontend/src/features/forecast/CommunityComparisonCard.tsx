@@ -46,7 +46,7 @@ export const CommunityComparisonCard: React.FC<CommunityComparisonCardProps> = (
   }, [region, crop, predictionValue]);
 
   const districtAvg = data?.district_avg_value ?? null;
-  const myPred = predictionValue ?? data?.llm_prediction ?? null;
+  const myPred = predictionValue ?? null;
 
   const diffPercent =
     districtAvg != null && myPred != null && districtAvg > 0
@@ -69,7 +69,7 @@ export const CommunityComparisonCard: React.FC<CommunityComparisonCardProps> = (
   const distBarPx = Math.round(Math.min(96, Math.max(0, ((districtAvg ?? 0) / maxVal) * 96)));
   const predBarPx = Math.round(Math.min(96, Math.max(0, ((myPred ?? 0) / maxVal) * 96)));
 
-  const modelBadgeName = modelVersion || 'Seasonal Prophet (v3)';
+  const modelBadgeName = myPred == null ? null : (modelVersion || null);
 
   return (
     <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
@@ -167,7 +167,7 @@ export const CommunityComparisonCard: React.FC<CommunityComparisonCardProps> = (
             </div>
 
             <p className="text-[11px] text-slate-500 text-center leading-relaxed mt-3 px-1">
-              {language === 'bn' && data?.comparison_note_bn
+              {!hasComparison ? t('তুলনার জন্য কোনো পূর্বাভাস নেই।', 'No personal forecast available for comparison.') : language === 'bn' && data?.comparison_note_bn
                 ? data.comparison_note_bn
                 : t(
                     `স্বাভাবিক বৃষ্টিপাতের প্রত্যাশায় আপনার পূর্বাভাসিত ফলন ১০ বছরের ${region} এগ্রো-ইকোলজিক্যাল বেঞ্চমার্কের সাথে সামঞ্জস্যপূর্ণ।`,
@@ -180,11 +180,12 @@ export const CommunityComparisonCard: React.FC<CommunityComparisonCardProps> = (
 
       {/* Footer */}
       <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400 font-medium">
-        <span className="inline-flex items-center gap-1">
-          <RefreshCw className="w-3 h-3 text-emerald-600" />
-          Model: {modelBadgeName}
-        </span>
-        <span>Updated: Today</span>
+        {modelBadgeName ? (
+          <span className="inline-flex items-center gap-1">
+            <RefreshCw className="w-3 h-3 text-emerald-600" />
+            Model: {modelBadgeName}
+          </span>
+        ) : <span>{t('ঐতিহাসিক ফলন', 'Historical benchmark')}</span>}
       </div>
     </div>
   );

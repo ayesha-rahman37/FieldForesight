@@ -14,7 +14,8 @@ class TestRAGRetrieval(unittest.TestCase):
                 self.assertIn("section", item)
                 self.assertIn("score", item)
                 self.assertIsInstance(item["score"], float)
-                self.assertGreaterEqual(item["score"], 0.82)
+                self.assertGreaterEqual(item["score"], rs.RAG_SIMILARITY_THRESHOLD)
+                self.assertLessEqual(item["score"], 1.0)
 
     def test_crop_metadata_filter(self):
         potato_results = retrieve("নাবি ধসা রোগ", crop="Potato", k=3)

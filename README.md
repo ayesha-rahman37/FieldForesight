@@ -350,7 +350,7 @@ This project does not make licensing decisions for you. Ensure your usage compli
 
 ## Prediction Logic
 
-The prediction system uses Prophet for time-series forecasting.
+The prediction system supports Prophet and Windows-native Ridge Regression for seasonal time-series forecasting.
 
 The prediction pipeline is:
 
@@ -359,7 +359,7 @@ Historical Yield Data
         ↓
 Recent-Anomaly Weighting
         ↓
-Prophet Forecasting
+Seasonal Prophet / Ridge Regression
         ↓
 Base Yield Prediction
         ↓
@@ -407,3 +407,12 @@ The stored records can be retrieved using:
 ```text
 GET /api/predictions/history
 ```
+## Latest local QA
+
+- Dashboard: seasonal v3 Regression or Prophet, with a separately labeled Seasonal Yield estimate when the trained model is unavailable. Regression bounds are heuristic, not calibrated confidence intervals.
+- Local Windows regression verification: 471 trained crop/district/season groups. Sparse groups can still report unavailable; no estimate is invented.
+- Application guide: frontend `/docs` (public). Interactive API Swagger is local-development only.
+- Weather horizons, DAE news, calendar, and weather-based daily actions were checked locally. DAE displays original publication dates.
+- Local QA run: 327 tests passed, no failures or skips. Redis and unavailable AI provider cases use deterministic test fixtures; this is not production service verification.
+- Keep `.env`, test databases, generated model files, and local chat caches out of commits. A live deployment must provision its own trusted model files and matching metadata.
+- On Windows use process-local `FIELD_MODEL=regression` for model training. Run bootstrap only against disposable data and an isolated model directory; it is not a production migration.
