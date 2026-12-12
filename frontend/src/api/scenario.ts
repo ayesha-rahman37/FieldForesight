@@ -1,3 +1,4 @@
+import { apiBaseUrl } from './baseUrl';
 import api from './client';
 import { formatApiDetail } from './apiError';
 import type { ScenarioRequest, ScenarioResponse } from '../features/scenario-planner/types';
@@ -23,7 +24,7 @@ export const streamScenario = async (
   onEvent: (event: ScenarioStreamEvent) => void,
   signal?: AbortSignal
 ): Promise<void> => {
-  const baseURL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
+  const baseURL = apiBaseUrl;
   const res = await fetch(`${baseURL}/api/scenario/stream`, {
     method: 'POST',
     headers: { "Content-Type": "application/json" },

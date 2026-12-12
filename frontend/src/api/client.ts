@@ -1,7 +1,10 @@
 import axios from 'axios';
+import { apiBaseUrl } from './baseUrl';
+
+const publicPaths = new Set(['', 'login', 'signup', 'docs', 'security']);
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? 'https://fieldforesight.onrender.com' : 'http://localhost:8000'),
+  baseURL: apiBaseUrl,
   // Session travels in the httpOnly cookie; JS never touches the token.
   withCredentials: true,
 });
@@ -17,8 +20,9 @@ api.interceptors.response.use(
   (error) => {
     if (error?.response?.status === 401) {
       localStorage.removeItem('fieldforesight_active_forecast');
-      const isAuthPage = window.location.pathname === '/login' || window.location.pathname === '/signup';
-      if (!isAuthPage && window.location.pathname !== '/') {
+      const path = window.location.pathname.split('/').filter(Boolean).join('/');
+      const isSessionProbe = error.config?.url?.endsWith('/api/auth/me');
+      if (!publicPaths.has(path) && !isSessionProbe) {
         // Smoothly redirect to login with query param
         window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
       }

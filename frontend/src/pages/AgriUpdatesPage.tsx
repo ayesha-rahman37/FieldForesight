@@ -1,8 +1,9 @@
+import { apiBaseUrl } from '../api/baseUrl';
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../context/LanguageContext'
 
-const base = (import.meta.env.VITE_API_URL || (import.meta.env.PROD ? 'https://fieldforesight.onrender.com' : 'http://localhost:8000')).replace(/\/$/, '')
+const base = apiBaseUrl;
 const bam = 'https://www.bamis.gov.bd'
 const dam = 'https://market.dam.gov.bd/market_daily_price_report/damweb/PublicPortal/index.php'
 const dae = 'https://dae.gov.bd/pages/news'
