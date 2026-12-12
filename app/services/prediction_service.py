@@ -10,6 +10,7 @@ from app.models.historical_yield import HistoricalYield
 from app.models.model_metadata import ModelMetadata
 from app.models.region import Region
 from app.services.adjustment_rules import apply_adjustments
+from app.services.forecast_catalog import forecast_catalog
 from app.services.seasonal_dataset import DATASET_VERSION, validate_crop_season
 
 
@@ -155,9 +156,10 @@ def get_prediction(
         or abs(temperature_adjustment_percent) > 1e-4
     )
 
-    metadata = get_latest_model_metadata(
-        db, clean_crop, canonical_region, clean_season
-    )
+    with forecast_catalog(db) as model_db:
+        metadata = get_latest_model_metadata(
+            model_db, clean_crop, canonical_region, clean_season
+        )
     if metadata is None:
         raise NoSeasonalModelError(
             f"No seasonal model is available for {clean_crop} in "
@@ -227,9 +229,10 @@ def get_prediction(
         extra_regressors = getattr(model, "extra_regressors", {}) or {}
         if "rainfall" in extra_regressors:
             has_rainfall_reg = True
-            base_rain = _get_default_future_rainfall(
-                db, clean_crop, canonical_region, clean_season
-            )
+            with forecast_catalog(db) as model_db:
+                base_rain = _get_default_future_rainfall(
+                    model_db, clean_crop, canonical_region, clean_season
+                )
             if base_rain is None:
                 raise NoSeasonalModelError(
                     f"Seasonal model for {clean_crop} in {canonical_region} "
