@@ -321,3 +321,44 @@ async def test_backup_cache_reused_for_another_horizon(mock_db):
         result = await svc.fetch_weather_forecast("Rangpur", days=7, db=mock_db)
     client.assert_not_called()
     assert result["available"] and result["source"] == "7timer"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("safe", [True, False])
+async def test_7timer_civillight_redirect(mock_db, monkeypatch, safe):
+    import httpx
+    from app.services import weather_forecast_service as svc
+    from app.services.dhaka_time import dhaka_today
+
+    monkeypatch.setattr(svc, "_open_meteo_retry_at", 0.0)
+    monkeypatch.setattr(svc, "_fallback_retry_at", {})
+    mock_db.query.return_value.filter.return_value.first.return_value = None
+    requested = []
+
+    def upstream(request):
+        requested.append(request.url)
+        if request.url.host == "api.open-meteo.com":
+            return httpx.Response(429)
+        if request.url.path == "/bin/api.pl":
+            target = ("/bin/civillight.php?output=json" if safe
+                      else "https://example.invalid/bin/civillight.php")
+            return httpx.Response(302, headers={"Location": target})
+        assert request.url.host == "www.7timer.info"
+        return httpx.Response(200, json={"dataseries": [{
+            "date": int(dhaka_today().strftime("%Y%m%d")),
+            "temp2m": {"max": 24, "min": 18},
+        }]})
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(svc.httpx, "AsyncClient", lambda **kw: real_client(
+        transport=httpx.MockTransport(upstream), **kw))
+    monkeypatch.delenv("OPEN_METEO_API_KEY", raising=False)
+    result = await svc.fetch_weather_forecast("Rangpur", days=7, db=mock_db)
+    assert result["available"] is safe
+    assert [url.path for url in requested] == (
+        ["/v1/forecast", "/bin/api.pl", "/bin/civillight.php"] if safe else
+        ["/v1/forecast", "/bin/api.pl"])
+    if safe:
+        assert result["source"] == "7timer"
+        assert result["daily"][0]["temperature_min"] == 18
+        assert result["daily"][0]["precipitation_mm"] is None
