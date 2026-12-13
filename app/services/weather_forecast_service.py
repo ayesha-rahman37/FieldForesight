@@ -121,6 +121,19 @@ async def _temperature_fallback(region, latitude, longitude):
                 "lat": round(latitude, 4), "lon": round(longitude, 4),
                 "product": "civillight", "output": "json",
             })
+            # The provider may redirect its API wrapper to the CivicLight
+            # endpoint. Allow a single HTTPS redirect to that exact endpoint.
+            if response.status_code in (301, 302, 303, 307, 308):
+                redirect = response.next_request
+                if (
+                    redirect is None
+                    or redirect.url.scheme != "https"
+                    or redirect.url.netloc != httpx.URL(FALLBACK_URL).netloc
+                    or redirect.url.path != "/bin/civillight.php"
+                ):
+                    logger.warning("Weather backup returned an unexpected redirect for %s", region)
+                    return []
+                response = await client.send(redirect, follow_redirects=False)
             response.raise_for_status()
             payload = response.json()
         from app.services.dhaka_time import dhaka_today
