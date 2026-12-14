@@ -18,6 +18,9 @@ FieldForesight is an academic agricultural decision-support platform that combin
 - **Web dashboard:** Save a crop plan with the selected crop, district, season, and variety so its sowing date appears in Today's Actions. The warning count opens the corresponding warning details.
 - **Scenario comparison:** When a compatible Dashboard forecast is available, compare the baseline yield with estimates under adjusted rainfall or temperature. Missing model results are shown as unavailable.
 - **Farmer-friendly chat:** The assistant uses colloquial Bangla and Banglish search hints and asks for clarification when a crop question is ambiguous.
+- **Crop guidance:** When no specific rule matches, the dashboard can show general, sourced crop guidance separately from field warnings and weather-triggered actions.
+- **Listen in Bangla:** The advisory reads aloud with a supported Bengali browser voice. A local voice is preferred; an available online browser voice is used only after the farmer explicitly chooses it.
+- **Seven-day weather:** Forecast dates and update times use Asia/Dhaka. Partial or stale results are labelled. The 7Timer! fallback shows only the temperature highs and lows it provides; missing rain, humidity and wind are not treated as zero.
 - **REST API:** FastAPI endpoints with interactive API documentation.
 
 ## Fresh Clone: Bootstrap Seasonal Models

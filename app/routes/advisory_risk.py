@@ -26,6 +26,7 @@ from app.services.llm_runtime import get_advisory_metrics, run_connectivity_chec
 from app.services.dhaka_time import dhaka_today
 from app.services import rulebook_service
 from app.services.honesty_gate import filter_farmer_items
+from app.services.general_crop_guidance import GeneralCropGuidance, get_general_crop_guidance
 from app.services.haor_alert_service import evaluate_haor_alert
 from app.services.prediction_service import get_prediction
 from app.services.risk_service import calculate_risk_and_alerts
@@ -141,6 +142,7 @@ class AdvisoryResponse(BaseModel):
     rule_ids: List[str] = []
     advisory_rule_items: List[AdvisoryRuleItem] = []
     rulebook_version: Optional[str] = None
+    general_guidance: Optional[GeneralCropGuidance] = None
 
 
 class RegionalContextResponse(BaseModel):
@@ -520,8 +522,9 @@ def _compute_advisory(
 
     # --- Grounded advisory: LLM writes ONLY from matched rulebook rules ---
     # Input: matched enabled rules + forecast + crop/district/season/stage
-    # + model yield with reliability label. No matched rule -> NO LLM call,
-    # neutral line. Validation failure -> rules' advice verbatim.
+    # + model yield with reliability label. No matched rule -> no LLM call;
+    # general guidance is separate from the advisory and alerts.
+    # Validation failure -> rules' advice verbatim.
     from app.services import grounded_advisory_service
 
     forecast_day = _cached_forecast_day(db, canonical_region)
@@ -573,7 +576,7 @@ def _compute_advisory(
         verified = bool(advisory_rule_items) and all(i.verified for i in advisory_rule_items)
         groq_result = {"precaution_alert": precaution_alert}
     else:
-        # No matched rule: LLM is NOT called; neutral line only.
+        # No matched rule: LLM is NOT called. Preserve legacy summary fields.
         advisory_text = NEUTRAL_ADVICE_BN
         action_items = []
         provider = "rule_engine"
@@ -638,6 +641,7 @@ def _compute_advisory(
         rule_ids=all_rule_ids,
         advisory_rule_items=advisory_rule_items,
         rulebook_version=rulebook_service.rulebook_version(),
+        general_guidance=None if matched_rules else get_general_crop_guidance(req.crop),
     )
 
 

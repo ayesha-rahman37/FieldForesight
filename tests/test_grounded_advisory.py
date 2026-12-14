@@ -183,6 +183,10 @@ def test_route_no_matched_rules_no_llm_call_neutral(monkeypatch):
     assert calls["n"] == 0
     assert res.advisory_text == "এই মুহূর্তে কোনো বিশেষ পরামর্শ নেই।"
     assert res.advisory_rule_items == []
+    assert res.general_guidance is not None
+    assert "ধান" in res.general_guidance.text_bn
+    assert "rice" in res.general_guidance.text_en
+    assert res.general_guidance.source_url.startswith("https://www.bamis.gov.bd/")
 
 
 def test_route_matched_rule_grounded_llm(monkeypatch):
@@ -198,6 +202,7 @@ def test_route_matched_rule_grounded_llm(monkeypatch):
                                   season="Rabi")
     res = _compute_advisory(req=req, db=_FakeDB(_forecast_row()), current_user=None, persist=False)
     assert res.source == "llm" and res.provider == "groq"
+    assert res.general_guidance is None
     assert "C-T7" in res.rule_ids
     assert res.advisory_rule_items and res.advisory_rule_items[0].rule_ids == ["C-T7"]
     assert res.advisory_rule_items[0].sources

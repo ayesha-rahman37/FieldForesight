@@ -3,14 +3,14 @@ import { useLanguage } from '../../context/LanguageContext';
 import {
   AlertTriangle,
   ClipboardCheck,
-  Volume2,
-  VolumeX,
   AlertCircle,
 } from 'lucide-react';
 import api from '../../api/client';
 import { type RiskLevel } from '../advisory/RiskLevelBadge';
 import { type RiskAlertItem } from '../advisory/WarningCards';
 import { ErrorState } from '../../components/common/ErrorState';
+import { GeneralCropGuidanceCard, type GeneralCropGuidance } from './GeneralCropGuidanceCard';
+import { AdvisoryListenButton } from '../advisory/AdvisoryListenButton';
 
 interface AdvisoryRisksCardProps {
   crop: string;
@@ -38,6 +38,7 @@ interface AdvisoryResponse {
   action_items: string[];
   precaution_alert?: string;
   warning_alerts?: RiskAlertItem[];
+  general_guidance?: GeneralCropGuidance | null;
   llm_provider: string;
   llm_model?: string;
   source?: 'llm' | 'rule_engine' | string;
@@ -71,7 +72,6 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
   const [advisory, setAdvisory] = useState<AdvisoryResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<boolean>(false);
-  const [speaking, setSpeaking] = useState<boolean>(false);
   const [completedItems, setCompletedItems] = useState<Record<number, boolean>>({});
 
   const loadData = async () => {
@@ -115,10 +115,6 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
 
   useEffect(() => {
     loadData();
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      setSpeaking(false);
-    }
   }, [crop, region, season, yieldVal, variety, predictionId, rainfallAdj, tempAdj]);
 
   const toggleActionItem = (index: number) => {
@@ -126,33 +122,6 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
       ...prev,
       [index]: !prev[index],
     }));
-  };
-
-  const handleSpeak = () => {
-    if (!('speechSynthesis' in window) || !advisory) return;
-
-    if (speaking) {
-      window.speechSynthesis.cancel();
-      setSpeaking(false);
-      return;
-    }
-
-    const textToRead = `${advisory.advisory_text}. করণীয় পদক্ষেপসমূহ: ${advisory.action_items.join('. ')}`;
-    const utterance = new SpeechSynthesisUtterance(textToRead);
-    utterance.lang = 'bn-BD';
-    utterance.rate = 0.95;
-
-    const voices = window.speechSynthesis.getVoices();
-    const bnVoice = voices.find((v) => v.lang.includes('bn') || v.lang.includes('BD'));
-    if (bnVoice) {
-      utterance.voice = bnVoice;
-    }
-
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
-
-    setSpeaking(true);
-    window.speechSynthesis.speak(utterance);
   };
 
   const riskLevel = advisory?.risk_level ?? null;
@@ -166,7 +135,7 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
     (advisory?.llm_provider === 'groq' || advisory?.llm_provider === 'gemini' ? 'llm' : 'rule_engine');
   const advisoryProvider = advisory?.provider ?? advisory?.llm_provider ?? 'rule_engine';
   const isAiAdvisory = advisorySource === 'llm';
-  const advisoryBadge = isAiAdvisory
+  const advisoryBadge = advisory?.general_guidance ? 'DAE / BAMIS' : isAiAdvisory
     ? `AI (${advisoryProvider})`
     : advisory?.verified
     ? 'BARC Expert Rule'
@@ -189,8 +158,7 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
 
   const precautionText =
     advisory?.precaution_alert ||
-    advisory?.warning_alerts?.[0]?.action_bn ||
-    t('এই মুহূর্তে কোনো বিশেষ পরামর্শ নেই', 'No specific advice at the moment');
+    advisory?.warning_alerts?.[0]?.action_bn;
 
   return (
     <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
@@ -241,7 +209,7 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
         />
       ) : (
         <>
-          {isFallback && (
+          {isFallback && !advisory.general_guidance && (
             <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">
               {t(
                 'নিয়মভিত্তিক পরামর্শ দেখানো হচ্ছে।',
@@ -264,9 +232,15 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
                     {advisoryBadge}
                   </span>
                 </div>
-                <p className="text-xs text-slate-700 leading-relaxed mt-1.5 font-medium">
-                  {advisory.advisory_text}
-                </p>
+                {advisory.general_guidance ? (
+                  <div className="mt-2">
+                    <GeneralCropGuidanceCard guidance={advisory.general_guidance} />
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-700 leading-relaxed mt-1.5 font-medium">
+                    {advisory.advisory_text}
+                  </p>
+                )}
                 {advisory.advisory_rule_items && advisory.advisory_rule_items.length > 0 && (
                   <div className="mt-2 space-y-1.5">
                     {advisory.advisory_rule_items.map((item, idx) => (
@@ -304,23 +278,11 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
             </div>
 
             <div className="mt-3.5 pt-2.5 border-t border-emerald-200/60 flex items-center justify-between gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={handleSpeak}
-                className={`px-3 py-1 rounded-full border text-[11px] font-bold inline-flex items-center gap-1.5 transition ${
-                  speaking
-                    ? 'bg-rose-50 border-rose-300 text-rose-700'
-                    : 'bg-white hover:bg-emerald-50 border-emerald-300 text-emerald-800'
-                }`}
-              >
-                {speaking ? (
-                  <VolumeX className="w-3.5 h-3.5 text-rose-600 animate-pulse" />
-                ) : (
-                  <Volume2 className="w-3.5 h-3.5 text-emerald-700" />
-                )}
-                <span>{speaking ? t('থামান (Stop)', 'Stop (থামান)') : 'Listen (শুনুন)'}</span>
-              </button>
-
+              <AdvisoryListenButton
+                advisoryText={advisory.general_guidance?.text_bn ?? advisory.advisory_text}
+                actionItems={actionItems}
+                compact
+              />
             </div>
           </div>
 
@@ -369,14 +331,14 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
             </div>
           )}
 
-          {/* Precaution Alert Banner */}
-          <div className="mt-4 p-3 rounded-xl bg-amber-50/90 border border-amber-300/90 flex items-center gap-2 text-xs text-amber-950">
+          {/* Show only actual precaution text; general guidance is not a warning. */}
+          {precautionText && <div className="mt-4 p-3 rounded-xl bg-amber-50/90 border border-amber-300/90 flex items-center gap-2 text-xs text-amber-950">
             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
             <span className="leading-snug">
               <strong className="font-bold">পরামর্শ: </strong>
               <span>{precautionText.replace(/^পরামর্শ:\s*/, '')}</span>
             </span>
-          </div>
+          </div>}
         </>
       )}
     </div>

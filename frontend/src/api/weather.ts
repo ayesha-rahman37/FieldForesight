@@ -23,10 +23,12 @@ export interface WeatherForecastResponse {
 
 export const fetchWeatherForecast = async (
   region: string,
-  days: number = 7
+  days: number = 7,
+  signal?: AbortSignal,
 ): Promise<WeatherForecastResponse> => {
   const res = await api.get<WeatherForecastResponse>('/api/weather/forecast', {
     params: { region, days },
+    signal,
   });
   return res.data;
 };

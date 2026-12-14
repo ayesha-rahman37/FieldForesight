@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.services.dhaka_time import dhaka_today
+from app.services.general_crop_guidance import get_general_crop_guidance
 from app.services.risk_service import HAOR_FLOOD_REGIONS
 
 logger = logging.getLogger(__name__)
@@ -584,6 +585,12 @@ def build_daily_actions(
 
     return {
         "actions": actions,
+        # General guidance is not a timed action or evidence of a warning.
+        "general_guidance": (
+            get_general_crop_guidance(plan_norm["crop"])
+            if not harvested and not any(a["section"] == "main" for a in actions)
+            else None
+        ),
         "forecast_available": forecast_available,
         "fetched_at": fetched_at,
         "message_bn": message_bn,

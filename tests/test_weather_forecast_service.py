@@ -1,11 +1,32 @@
 import json
-import json
 import pytest
 from datetime import datetime, timezone, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 from sqlalchemy.orm import Session
 
+from app.services import weather_forecast_service as svc
 from app.services.weather_forecast_service import fetch_weather_forecast
+
+# A fixed UTC timestamp makes the calendar tests independent of the run date.
+_NOW = datetime(2026, 12, 10, 4, 0)
+
+
+@pytest.fixture(autouse=True)
+def isolate_clock_and_backoff(monkeypatch):
+    monkeypatch.setattr(svc, "_utcnow", lambda: _NOW)
+    monkeypatch.setattr(svc, "_open_meteo_retry_at", 0.0)
+    monkeypatch.setattr(svc, "_fallback_retry_at", {})
+    monkeypatch.delenv("OPEN_METEO_API_KEY", raising=False)
+
+
+def _rangpur_cache(*, hours=1, source="open-meteo", rows=None):
+    entry = MagicMock(spec=WeatherForecastCache)
+    entry.latitude, entry.longitude = svc.CANONICAL_DISTRICT_COORDINATES["Rangpur"]
+    entry.forecast_data = json.dumps(_CACHED_DATA if rows is None else rows)
+    entry.fetched_at = _NOW - timedelta(hours=hours)
+    entry.source = source
+    entry.days = 7
+    return entry
 from app.models.weather_forecast_cache import WeatherForecastCache
 
 
@@ -82,6 +103,12 @@ async def test_fetch_weather_forecast_success(mock_db, sample_open_meteo_respons
     assert result["daily"][0]["temperature_max"] == 28.5
     assert result["daily"][0]["precipitation_probability"] == 10
     assert result["daily"][0]["humidity_mean"] == 65.0
+    assert result["fetched_at"] == "2026-12-10T04:00:00+00:00"
+    params = mock_client.return_value.__aenter__.return_value.get.await_args.kwargs["params"]
+    assert params["timezone"] == "Asia/Dhaka"
+    assert params["wind_speed_unit"] == "kmh"
+    assert params["precipitation_unit"] == "mm"
+    assert (params["latitude"], params["longitude"]) == svc.CANONICAL_DISTRICT_COORDINATES["Rangpur"]
 
     # Verify cache was saved
     mock_db.add.assert_called_once()
@@ -104,9 +131,9 @@ async def test_fetch_weather_forecast_cache_hit(mock_db, sample_open_meteo_respo
         }
     ]
 
-    cached_entry = MagicMock(spec=WeatherForecastCache)
+    cached_entry = _rangpur_cache()
     cached_entry.forecast_data = json.dumps(_CACHED_DATA)
-    cached_entry.fetched_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=1)
+    cached_entry.fetched_at = _NOW - timedelta(hours=1)
     cached_entry.source = "open-meteo"
     cached_entry.is_stale = 0
     cached_entry.days = 7
@@ -127,9 +154,9 @@ async def test_fetch_weather_forecast_cache_hit(mock_db, sample_open_meteo_respo
 @pytest.mark.asyncio
 async def test_fetch_weather_forecast_stale_cache_returned(mock_db, sample_open_meteo_response):
     """Test stale cache (older than TTL but within 6h) is returned and marked stale."""
-    cached_entry = MagicMock(spec=WeatherForecastCache)
+    cached_entry = _rangpur_cache()
     cached_entry.forecast_data = json.dumps(_CACHED_DATA)
-    cached_entry.fetched_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=4)
+    cached_entry.fetched_at = _NOW - timedelta(hours=4)
     cached_entry.source = "open-meteo"
     cached_entry.is_stale = 0
     cached_entry.days = 7
@@ -242,9 +269,9 @@ async def test_fetch_weather_forecast_humidity_aggregation_from_hourly(mock_db):
 @pytest.mark.asyncio
 async def test_fetch_weather_forecast_all_retries_fail_then_stale_cache(mock_db, sample_open_meteo_response):
     """Test when all retries fail, stale cache (within 6h) is returned."""
-    cached_entry = MagicMock(spec=WeatherForecastCache)
+    cached_entry = _rangpur_cache()
     cached_entry.forecast_data = json.dumps(_CACHED_DATA)
-    cached_entry.fetched_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=3)
+    cached_entry.fetched_at = _NOW - timedelta(hours=3)
     cached_entry.source = "open-meteo"
     cached_entry.is_stale = 0
     cached_entry.days = 7
@@ -286,7 +313,7 @@ async def test_429_uses_truthful_temperature_backup(mock_db, monkeypatch):
     from app.services.dhaka_time import dhaka_today
     monkeypatch.setattr(svc, "_open_meteo_retry_at", 0.0)
     monkeypatch.setattr(svc, "_fallback_retry_at", {})
-    today = dhaka_today()
+    today = dhaka_today(_NOW)
     mock_db.query.return_value.filter.return_value.first.return_value = None
     payload = {"dataseries": [
         {"date": int(today.strftime("%Y%m%d")), "temp2m": {"max": 25, "min": 17}},
@@ -311,7 +338,7 @@ async def test_429_uses_truthful_temperature_backup(mock_db, monkeypatch):
 @pytest.mark.asyncio
 async def test_backup_cache_reused_for_another_horizon(mock_db):
     from app.services import weather_forecast_service as svc
-    cached = MagicMock(spec=WeatherForecastCache)
+    cached = _rangpur_cache()
     cached.source = "7timer"
     cached.fetched_at = svc._utcnow() - timedelta(hours=3)
     cached.days = 6
@@ -345,7 +372,7 @@ async def test_7timer_civillight_redirect(mock_db, monkeypatch, safe):
             return httpx.Response(302, headers={"Location": target})
         assert request.url.host == "www.7timer.info"
         return httpx.Response(200, json={"dataseries": [{
-            "date": int(dhaka_today().strftime("%Y%m%d")),
+            "date": int(dhaka_today(_NOW).strftime("%Y%m%d")),
             "temp2m": {"max": 24, "min": 18},
         }]})
 
@@ -362,3 +389,87 @@ async def test_7timer_civillight_redirect(mock_db, monkeypatch, safe):
         assert result["source"] == "7timer"
         assert result["daily"][0]["temperature_min"] == 18
         assert result["daily"][0]["precipitation_mm"] is None
+
+
+def test_hourly_fallback_tracks_calendar_date_and_preserves_zero():
+    result = svc._open_meteo_forecast({
+        "daily": {
+            "time": ["2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12"],
+            "temperature_2m_max": [25, 25, 27, 29],
+            "relative_humidity_2m_mean": [80, None, None, None],
+            "precipitation_sum": [0, 0, None, -9999],
+        },
+        "hourly": {
+            "time": ["2026-12-12T06:00", "2026-12-12T18:00", "2026-12-10T06:00"],
+            "relative_humidity_2m": [90, None, 70],
+        },
+    }, _NOW.date(), 3)
+    assert [day["date"] for day in result] == ["2026-12-10", "2026-12-11", "2026-12-12"]
+    assert [day["humidity_mean"] for day in result] == [70.0, None, 90.0]
+    assert [day["precipitation_mm"] for day in result] == [0.0, None, None]
+
+
+@pytest.mark.asyncio
+async def test_cache_crossing_dhaka_midnight_refreshes_and_never_reuses_yesterday(mock_db, monkeypatch):
+    now = datetime(2026, 12, 10, 18, 20)  # Dec 11 in Dhaka, Dec 10 UTC
+    monkeypatch.setattr(svc, "_utcnow", lambda: now)
+    cached = _rangpur_cache(rows=[*_CACHED_DATA, {**_CACHED_DATA[0], "date": "2026-12-11"}])
+    cached.fetched_at = now - timedelta(hours=1)
+    mock_db.query.return_value.filter.return_value.first.return_value = cached
+    with patch.object(svc.httpx, "AsyncClient") as client:
+        call = AsyncMock(return_value=MockResponse({}, 429))
+        client.return_value.__aenter__.return_value.get = call
+        result = await fetch_weather_forecast("Rangpur", days=7, db=mock_db)
+    assert result["source"] == "open-meteo"
+    assert result["is_stale"] is True
+    assert [day["date"] for day in result["daily"]] == ["2026-12-11"]
+    call.assert_awaited_once()  # keep usable primary cache, don't overwrite with 7Timer
+
+
+@pytest.mark.asyncio
+async def test_mismatched_district_coordinates_do_not_reuse_cache(mock_db, sample_open_meteo_response):
+    cached = _rangpur_cache()
+    cached.latitude, cached.longitude = svc.CANONICAL_DISTRICT_COORDINATES["Dhaka"]
+    mock_db.query.return_value.filter.return_value.first.return_value = cached
+    with patch.object(svc.httpx, "AsyncClient") as client:
+        call = AsyncMock(return_value=MockResponse(sample_open_meteo_response))
+        client.return_value.__aenter__.return_value.get = call
+        result = await fetch_weather_forecast("Rangpur", days=7, db=mock_db)
+    call.assert_awaited_once()
+    assert result["available"] and len(result["daily"]) == 3
+
+
+def test_weather_endpoint_exposes_partial_forecast_without_inventing_metrics(mock_db, monkeypatch):
+    import httpx
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.routes.weather import router, get_db
+
+    requested = []
+    def upstream(req):
+        requested.append(req.url)
+        if req.url.host == "api.open-meteo.com":
+            return httpx.Response(503)
+        return httpx.Response(200, json={"dataseries": [
+            {"date": 20261209, "temp2m": {"max": 25, "min": 17}},
+            {"date": 20261211, "temp2m": {"max": 24, "min": 18}},
+            {"date": 20261217, "temp2m": {"max": 26, "min": 20}},
+        ]})
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(svc.httpx, "AsyncClient", lambda **kwargs: real_client(
+        transport=httpx.MockTransport(upstream), **kwargs))
+    mock_db.query.return_value.filter.return_value.first.return_value = None
+    app = FastAPI()
+    app.include_router(router, prefix="/api")
+    app.dependency_overrides[get_db] = lambda: mock_db
+    result = TestClient(app).get("/api/weather/forecast", params={"region": "Rangpur", "days": 7})
+    assert result.status_code == 200
+    forecast = result.json()
+    assert forecast["region"] == "Rangpur" and forecast["source"] == "7timer"
+    assert forecast["available"] and not forecast["is_stale"]
+    assert forecast["fetched_at"].endswith("+00:00")
+    assert [day["date"] for day in forecast["daily"]] == ["2026-12-11"]
+    assert forecast["daily"][0]["temperature_max"] == 24
+    assert forecast["daily"][0]["precipitation_mm"] is None
+    assert len(requested) == 3

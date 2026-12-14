@@ -19,6 +19,7 @@ from app.routes.crop_plan import _compute_expected_harvest
 from app.services.auth_service import get_current_user
 from app.services.daily_actions_service import build_daily_actions, get_rule_meta
 from app.services.dhaka_time import dhaka_today
+from app.services.general_crop_guidance import GeneralCropGuidance
 from app.services.weather_forecast_service import fetch_weather_forecast
 
 router = APIRouter(tags=["Daily Actions"])
@@ -58,6 +59,7 @@ class DailyActionsResponse(BaseModel):
     rules_disabled_count: int
     message_bn: Optional[str] = None
     message_en: Optional[str] = None
+    general_guidance: Optional[GeneralCropGuidance] = None
 
 
 def _load_owned_plan(db: Session, user_id: int, plan_id: int) -> CropPlan:
