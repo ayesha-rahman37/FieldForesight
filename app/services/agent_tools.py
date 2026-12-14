@@ -178,9 +178,11 @@ def _recommend_crop_varieties_core(crop: str, district: Optional[str] = None) ->
 
 def _search_agronomic_documents_core(query: str, crop: Optional[str] = None) -> str:
     """Core document search logic."""
+    from app.services.agriculture_scope import farmer_retrieval_query
+
     try:
         chunks = retrieve(
-            query=query,
+            query=farmer_retrieval_query(query),
             crop=crop,
             k=5,
         )

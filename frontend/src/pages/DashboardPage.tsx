@@ -8,6 +8,7 @@ import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { useLanguage } from '../context/LanguageContext';
 import type { DashboardSection } from '../components/layout/DashboardNav';
 import api from '../api/client';
+import type { CropPlanResponse } from '../api/dataOwnership';
 import { fetchCrops, fetchRegions } from '../api/auth';
 import { MyDataPanel } from '../features/personalization/MyDataPanel';
 import { UserProfile } from '../features/personalization/UserProfile';
@@ -27,7 +28,7 @@ import { AdvisoryRisksCard } from '../features/forecast/AdvisoryRisksCard';
 import { WeatherForecastCard } from '../features/forecast/WeatherForecastCard';
 import { SeasonalYieldCard } from '../features/forecast/SeasonalYieldCard';
 import { TodaysActionsCard } from '../features/forecast/TodaysActionsCard';
-import { WarningCards } from '../features/advisory/WarningCards';
+import { WarningCards, useFieldWarnings } from '../features/advisory/WarningCards';
 import { LiveAgriNewsTicker } from '../features/forecast/LiveAgriNewsTicker';
 
 interface DashboardPageProps {
@@ -68,10 +69,14 @@ interface StoredForecast {
   variety: string;
   prediction: PredictionData;
   predictionId: number | null;
+  croppingType?: string;
   simRainfallAdj?: number;
   simTempAdj?: number;
   scenarioResult?: ScenarioResponse | null;
 }
+
+const forecastKey = (crop: string, region: string, season: string, variety: string, croppingType: string) =>
+  JSON.stringify([crop, region, season, variety, croppingType]);
 
 const getStoredForecast = (): StoredForecast | null => {
   try {
@@ -127,17 +132,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     savedForecast?.season || defaultSeasonFor(initialCrop || savedForecast?.crop || '')
   );
   const [selectedVariety, setSelectedVariety] = useState<string>(savedForecast?.variety || 'HYV');
-  const [selectedCroppingType, setSelectedCroppingType] = useState<string>('single');
+  const [selectedCroppingType, setSelectedCroppingType] = useState<string>(savedForecast?.croppingType || 'single');
 
+  const [baselineKey, setBaselineKey] = useState(() => savedForecast
+    ? forecastKey(savedForecast.crop, savedForecast.region, savedForecast.season, savedForecast.variety, savedForecast.croppingType || 'single')
+    : '');
   const [prediction, setPrediction] = useState<PredictionData | null>(savedForecast?.prediction || null);
-  const [scenarioResult, setScenarioResult] = useState<ScenarioResponse | null>(savedForecast?.scenarioResult || null);
-  const [simRainfallAdj, setSimRainfallAdj] = useState<number>(savedForecast?.simRainfallAdj || 0);
-  const [simTempAdj, setSimTempAdj] = useState<number>(savedForecast?.simTempAdj || 0);
+  const [scenarioResult, setScenarioResult] = useState<ScenarioResponse | null>(null);
+  const [simRainfallAdj, setSimRainfallAdj] = useState<number>(0);
+  const [simTempAdj, setSimTempAdj] = useState<number>(0);
   const [predictionId, setPredictionId] = useState<number | null>(savedForecast?.predictionId ?? savedForecast?.prediction?.prediction_id ?? null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [forecastStarted, setForecastStarted] = useState(Boolean(savedForecast?.prediction));
-  const [savedPlanId, setSavedPlanId] = useState<number | null>(null);
+  const [savedPlan, setSavedPlan] = useState<CropPlanResponse | null>(null);
 
   useEffect(() => {
     setActiveSection(getTabFromURL());
@@ -175,6 +183,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           variety,
           cropping_type: selectedCroppingType,
         });
+        setBaselineKey(forecastKey(crop, region, res.data.season || season, variety, selectedCroppingType));
         setPrediction(res.data);
         setPredictionId(res.data.prediction_id ?? null);
         saveForecastToStorage({
@@ -182,6 +191,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           region,
           season: res.data.season || season,
           variety,
+          croppingType: selectedCroppingType,
           prediction: res.data,
           predictionId: res.data.prediction_id ?? null,
           simRainfallAdj: 0,
@@ -235,6 +245,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             setSelectedRegion(latest.region);
             setSelectedSeason(latest.season || defaultSeasonFor(latest.crop));
             if (latest.variety) setSelectedVariety(latest.variety);
+            setSelectedCroppingType(latest.cropping_type || "single");
+            setBaselineKey(forecastKey(latest.crop, latest.region, latest.season || defaultSeasonFor(latest.crop), latest.variety || 'HYV', latest.cropping_type || 'single'));
             setPrediction(restoredPred);
             setPredictionId(latest.id);
             setForecastStarted(true);
@@ -243,6 +255,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               region: latest.region,
               season: latest.season || defaultSeasonFor(latest.crop),
               variety: latest.variety || 'HYV',
+              croppingType: latest.cropping_type || 'single',
               prediction: restoredPred,
               predictionId: latest.id,
               simRainfallAdj: 0,
@@ -261,15 +274,22 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     if (initialRegion) setSelectedRegion(initialRegion);
   }, [initialCrop, initialRegion]);
 
+  const currentForecastKey = forecastKey(selectedCrop, selectedRegion, selectedSeason, selectedVariety, selectedCroppingType);
+  const baselineReady = !!prediction && !loading && !error && baselineKey === currentForecastKey;
+  const activeScenario = baselineReady ? scenarioResult : null;
   const baseYield = prediction?.predicted_yield ?? 0;
-  const displayedYield = scenarioResult ? scenarioResult.adjusted_yield : baseYield;
-  const displayedLower = scenarioResult
-    ? scenarioResult.lower_bound
+  const displayedYield = activeScenario ? activeScenario.adjusted_yield : baseYield;
+  const displayedLower = activeScenario
+    ? activeScenario.lower_bound
     : prediction?.lower_bound ?? 0;
-  const displayedUpper = scenarioResult
-    ? scenarioResult.upper_bound
+  const displayedUpper = activeScenario
+    ? activeScenario.upper_bound
     : prediction?.upper_bound ?? 0;
-  const baselineDelta = scenarioResult ? scenarioResult.adjusted_yield - baseYield : 0;
+  const baselineDelta = activeScenario ? activeScenario.adjusted_yield - activeScenario.original_yield : 0;
+  const fieldWarnings = useFieldWarnings({
+    crop: selectedCrop, region: selectedRegion, season: selectedSeason,
+    variety: selectedVariety, yieldVal: displayedYield,
+  }, !!user && baselineReady && activeSection === 'overview');
 
   const handlePresetSelect = (presetCrop: string, presetRegion: string, presetSeason?: string) => {
     setSelectedCrop(presetCrop);
@@ -294,6 +314,35 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     setSimTempAdj(0);
     setForecastStarted(false);
   };
+
+  const renderParameters = () => (
+    <ErrorBoundary featureName={t('পূর্বাভাস প্যারামিটার', 'Forecast Parameters')}>
+      <ParametersCard
+        crops={crops}
+        regions={regions}
+        selectedCrop={selectedCrop}
+        selectedRegion={selectedRegion}
+        selectedSeason={selectedSeason}
+        selectedCroppingType={selectedCroppingType}
+        selectedVariety={selectedVariety}
+        onCropChange={handleCropChange}
+        onRegionChange={(r) => setSelectedRegion(r)}
+        onSeasonChange={(s) => setSelectedSeason(s)}
+        onCroppingTypeChange={(c) => setSelectedCroppingType(c)}
+        onVarietyChange={(v) => setSelectedVariety(v)}
+        onRunForecast={() => void runForecast()}
+        onPlanSaved={setSavedPlan}
+        loading={loading}
+      />
+    </ErrorBoundary>
+  );
+
+  const renderTodaysActions = () => !!selectedCrop && !!selectedRegion && (
+    <ErrorBoundary featureName={t('আজকের করণীয়', "Today's Actions")}>
+      <TodaysActionsCard savedPlan={savedPlan} crop={selectedCrop} region={selectedRegion}
+        variety={selectedVariety} season={selectedSeason} />
+    </ErrorBoundary>
+  );
 
   const renderOverviewResults = () => {
     if (loading && !prediction) {
@@ -329,7 +378,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             }>{t('মৌসুমি ফলন দেখুন', 'View Seasonal Yield')}</Link>
           </div>
             {selectedRegion && <SeasonalYieldCard crop={selectedCrop} district={selectedRegion} lockedSeason={selectedSeason || undefined} />}
-            {selectedRegion && <ErrorBoundary featureName={t('আজকের করণীয়', "Weather actions")}><TodaysActionsCard planId={savedPlanId} crop={selectedCrop} region={selectedRegion} variety={selectedVariety} season={selectedSeason} /></ErrorBoundary>}
+            {renderParameters()}
+            {renderTodaysActions()}
           {selectedRegion && (
             <div className="mt-6">
               <ErrorBoundary featureName={t('আগামী ৭ দিনের আবহাওয়া', 'Next 7 Days Weather')}>
@@ -346,24 +396,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* LEFT COLUMN (lg:col-span-4): Parameters Card */}
           <div className="lg:col-span-4 space-y-4">
-            <ErrorBoundary featureName={t('পূর্বাভাস প্যারামিটার', 'Forecast Parameters')}>
-              <ParametersCard
-                crops={crops}
-                regions={regions}
-                selectedCrop={selectedCrop}
-                selectedRegion={selectedRegion}
-                selectedSeason={selectedSeason}
-                selectedCroppingType={selectedCroppingType}
-                selectedVariety={selectedVariety}
-                onCropChange={handleCropChange}
-                onRegionChange={(r) => setSelectedRegion(r)}
-                onSeasonChange={(s) => setSelectedSeason(s)}
-              onCroppingTypeChange={(c) => setSelectedCroppingType(c)}
-                onVarietyChange={(v) => setSelectedVariety(v)}
-                onRunForecast={() => void runForecast()}
-                loading={loading}
-              />
-            </ErrorBoundary>
+            {renderParameters()}
+            {renderTodaysActions()}
           </div>
 
           {/* RIGHT COLUMN (lg:col-span-8): Ready for Forecast Guide & Presets */}
@@ -502,25 +536,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         {/* LEFT COLUMN (lg:col-span-4): Parameters + Simulation Scenarios + Regional Validation Note */}
         <div className="contents lg:col-span-4 lg:flex lg:flex-col lg:gap-4">
           <div className="order-9 lg:order-none">
-          <ErrorBoundary featureName={t('পূর্বাভাস প্যারামিটার', 'Forecast Parameters')}>
-            <ParametersCard
-              crops={crops}
-              regions={regions}
-              selectedCrop={selectedCrop}
-              selectedRegion={selectedRegion}
-              selectedSeason={selectedSeason}
-              selectedCroppingType={selectedCroppingType}
-              selectedVariety={selectedVariety}
-              onCropChange={handleCropChange}
-              onRegionChange={(r) => setSelectedRegion(r)}
-              onSeasonChange={(s) => setSelectedSeason(s)}
-              onCroppingTypeChange={(c) => setSelectedCroppingType(c)}
-              onVarietyChange={(v) => setSelectedVariety(v)}
-              onRunForecast={() => void runForecast()}
-              onPlanSaved={(plan) => setSavedPlanId(plan?.id ?? null)}
-              loading={loading}
-            />
-          </ErrorBoundary>
+          {renderParameters()}
           </div>
 
           <div className="order-10 lg:order-none">
@@ -531,24 +547,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               season={selectedSeason}
               cropping_type={selectedCroppingType}
               variety={selectedVariety}
-              baseYield={baseYield}
+              baselineReady={baselineReady}
+              key={currentForecastKey + String(predictionId)}
               onScenarioChange={(res, rf, temp) => {
                 setScenarioResult(res);
                 setSimRainfallAdj(rf);
                 setSimTempAdj(temp);
-                if (prediction) {
-                  saveForecastToStorage({
-                    crop: selectedCrop,
-                    region: selectedRegion,
-                    season: selectedSeason,
-                    variety: selectedVariety,
-                    prediction,
-                    predictionId,
-                    simRainfallAdj: rf,
-                    simTempAdj: temp,
-                    scenarioResult: res,
-                  });
-                }
               }}
             />
           </ErrorBoundary>
@@ -577,15 +581,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </div>
 
           <div className="order-1 lg:order-none">
-            <ErrorBoundary featureName={t('আজকের করণীয়', "Today's Actions")}>
-              <TodaysActionsCard
-                planId={savedPlanId}
-                    season={selectedSeason}
-                crop={selectedCrop}
-                region={selectedRegion}
-                variety={selectedVariety}
-              />
-            </ErrorBoundary>
+            {renderTodaysActions()}
           </div>
 
           <div className="order-5 lg:order-none">
@@ -601,6 +597,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               upperBound={displayedUpper}
               rainfallAdj={simRainfallAdj}
               tempAdj={simTempAdj}
+              warningCount={fieldWarnings.warningCount}
             />
           </ErrorBoundary>
           </div>
@@ -609,7 +606,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         {/* RIGHT COLUMN (lg:col-span-3): Field Risks & Warnings + Next 7 Days Weather + Vegetation Health + Historical link */}
         <div className="contents lg:col-span-3 lg:flex lg:flex-col lg:gap-4">
           {/* Active Field Risk Warnings */}
-          <div id="field-warnings-section" className="order-2 lg:order-none bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
+          <div id="field-warnings-section" tabIndex={-1} className="order-2 lg:order-none bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
             <div className="flex items-center justify-between gap-2 mb-3.5">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 text-amber-600" />
@@ -619,13 +616,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               </div>
             </div>
             <ErrorBoundary featureName={t('মাঠ সতর্কতা', 'Field Warnings')}>
-              <WarningCards
-                crop={selectedCrop}
-                region={selectedRegion}
-                season={selectedSeason}
-                variety={selectedVariety}
-                yieldVal={displayedYield}
-              />
+              <WarningCards {...fieldWarnings} />
             </ErrorBoundary>
           </div>
 

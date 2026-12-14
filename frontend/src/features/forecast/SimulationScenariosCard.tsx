@@ -10,7 +10,7 @@ interface SimulationScenariosCardProps {
   season: string;
   variety?: string;
   cropping_type?: string;
-  baseYield: number;
+  baselineReady: boolean;
   onScenarioChange?: (
     result: ScenarioResponse | null,
     rainfallAdj: number,
@@ -24,59 +24,54 @@ export const SimulationScenariosCard: React.FC<SimulationScenariosCardProps> = (
   season,
   variety = 'HYV',
   cropping_type = 'single',
+  baselineReady,
   onScenarioChange,
 }) => {
   const { t } = useLanguage();
   const [rainfallAdj, setRainfallAdj] = useState<number>(0);
   const [tempAdj, setTempAdj] = useState<number>(0);
 
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const requestIdRef = useRef<number>(0);
+  const [status, setStatus] = useState<'idle' | 'loading' | 'error' | 'ready'>('idle');
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<ScenarioResponse | null>(null);
+  const onChange = useRef(onScenarioChange);
+  useEffect(() => { onChange.current = onScenarioChange; }, [onScenarioChange]);
 
   const isSliderActive = rainfallAdj !== 0 || tempAdj !== 0;
 
-  // Reset sliders when crop/region/variety changes
   useEffect(() => {
-    setRainfallAdj(0);
-    setTempAdj(0);
-    onScenarioChange?.(null, 0, 0);
-  }, [crop, region, season, variety]);
-
-  const fetchScenarioResult = async (rf: number, temp: number) => {
-    const currentReqId = ++requestIdRef.current;
-    try {
-      const res = await runScenario({
-        crop,
-        region,
-        season,
-        variety,
-        cropping_type,
-        rainfall_adjustment_percent: rf,
-        temperature_adjustment_percent: temp * 10,
-      });
-      if (currentReqId === requestIdRef.current) {
-        onScenarioChange?.(res, rf, temp);
-      }
-    } catch {
-      // Ignore transient errors
+    setResult(null);
+    onChange.current?.(null, 0, 0);
+    if (!baselineReady || !isSliderActive) {
+      setStatus('idle');
+      return;
     }
-  };
-
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-
-    debounceRef.current = setTimeout(() => {
-      if (isSliderActive) {
-        void fetchScenarioResult(rainfallAdj, tempAdj);
-      } else {
-        onScenarioChange?.(null, 0, 0);
+    setStatus('loading');
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const response = await runScenario({
+          crop, region, season, variety, cropping_type,
+          rainfall_adjustment_percent: rainfallAdj,
+          temperature_adjustment_percent: tempAdj * 10,
+        }, controller.signal);
+        if (controller.signal.aborted) return;
+        if (![response.original_yield, response.adjusted_yield, response.lower_bound,
+          response.upper_bound].every(Number.isFinite) || response.original_yield <= 0) {
+          throw new Error('No usable scenario result');
+        }
+        setResult(response);
+        setStatus('ready');
+        onChange.current?.(response, rainfallAdj, tempAdj);
+      } catch {
+        if (!controller.signal.aborted) setStatus('error');
       }
     }, 250);
-
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      clearTimeout(timer);
+      controller.abort();
     };
-  }, [rainfallAdj, tempAdj, crop, region, season, variety, cropping_type]);
+  }, [baselineReady, isSliderActive, rainfallAdj, tempAdj, crop, region, season, variety, cropping_type, attempt]);
 
   return (
     <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-xs">
@@ -89,7 +84,7 @@ export const SimulationScenariosCard: React.FC<SimulationScenariosCardProps> = (
           </h3>
         </div>
         <span className="px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-[10px] font-semibold text-slate-500">
-          Interactive
+          {t("আনুমানিক", "Estimated")}
         </span>
       </div>
 
@@ -106,6 +101,8 @@ export const SimulationScenariosCard: React.FC<SimulationScenariosCardProps> = (
           <div className="relative py-1">
             <input
               type="range"
+              aria-label={t("বৃষ্টিপাতের পরিবর্তন", "Rainfall variance")}
+              disabled={!baselineReady}
               min="-50"
               max="50"
               value={rainfallAdj}
@@ -132,6 +129,8 @@ export const SimulationScenariosCard: React.FC<SimulationScenariosCardProps> = (
           <div className="relative py-1">
             <input
               type="range"
+              aria-label={t("তাপমাত্রার পরিবর্তন", "Temperature shift")}
+              disabled={!baselineReady}
               min="-5"
               max="5"
               step="0.5"
@@ -145,6 +144,21 @@ export const SimulationScenariosCard: React.FC<SimulationScenariosCardProps> = (
               <span>+5°C</span>
             </div>
           </div>
+        </div>
+        <div role="status" className="text-xs text-slate-700">
+          {!baselineReady
+            ? t('এই ফসল, জেলা ও মৌসুমের পূর্বাভাস আগে চালান।', 'Run a forecast for the current selection first.')
+            : status === 'loading'
+            ? t('ফলন আবার হিসাব হচ্ছে…', 'Recalculating yield…')
+            : status === 'error'
+            ? <>{t('সিমুলেশন পাওয়া যাচ্ছে না। মূল ফলন অপরিবর্তিত দেখানো হচ্ছে।', 'Simulation unavailable. The baseline forecast is still shown.')}
+                {' '}<button type="button" className="underline" onClick={() => setAttempt(n => n + 1)}>{t('আবার চেষ্টা করুন', 'Try again')}</button></>
+            : result
+            ? t(
+                `মূল ফলন ${result.original_yield.toFixed(2)} → সিমুলেশন ${result.adjusted_yield.toFixed(2)} টন/হেক্টর। এটি আনুমানিক হিসাব।`,
+                `Baseline ${result.original_yield.toFixed(2)} → simulated ${result.adjusted_yield.toFixed(2)} t/ha. This is an estimate.`
+              )
+            : t('আনুমানিক প্রভাব দেখতে স্লাইডার সরান।', 'Move a slider to see the estimated impact.')}
         </div>
       </div>
     </div>

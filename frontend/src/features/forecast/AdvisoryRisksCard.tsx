@@ -23,6 +23,7 @@ interface AdvisoryRisksCardProps {
   upperBound?: number;
   rainfallAdj?: number;
   tempAdj?: number;
+  warningCount?: number;
 }
 
 interface AdvisoryResponse {
@@ -64,6 +65,7 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
   upperBound,
   rainfallAdj = 0,
   tempAdj = 0,
+  warningCount,
 }) => {
   const { t } = useLanguage();
   const [advisory, setAdvisory] = useState<AdvisoryResponse | null>(null);
@@ -154,7 +156,6 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
   };
 
   const riskLevel = advisory?.risk_level ?? null;
-  const warningCount = advisory?.warning_alerts?.length ?? 0;
   const actionItems = advisory?.action_items ?? [];
   const doneCount = Object.values(completedItems).filter(Boolean).length;
 
@@ -211,14 +212,19 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
           {riskLevel.toUpperCase()} RISK
         </span>
 
-        <a
-          href="#field-warnings-section"
+        {warningCount !== undefined && warningCount > 0 ? <button
+          type="button"
+          onClick={() => {
+            const section = document.getElementById("field-warnings-section");
+            section?.scrollIntoView({ block: "start" });
+            section?.focus({ preventScroll: true });
+          }}
           className="px-2.5 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200/70 border border-slate-200 text-slate-600 text-[11px] font-semibold transition inline-flex items-center gap-1 cursor-pointer"
           title={t('ডানপাশে সতর্কতা দেখুন', 'View warnings on the right')}
         >
-          <span>{warningCount} {warningCount === 1 ? 'Warning' : 'Warnings'}</span>
+          <span>{t(`${warningCount}টি সতর্কতা`, `${warningCount} ${warningCount === 1 ? 'Warning' : 'Warnings'}`)}</span>
           <span className="text-[10px] text-slate-400">→</span>
-        </a>
+        </button> : warningCount === 0 ? <span className="text-[11px] text-slate-600">{t("কোনো সতর্কতা নেই", "No warnings")}</span> : null}
       </div>
       )}
 

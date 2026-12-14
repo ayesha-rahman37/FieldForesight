@@ -15,7 +15,9 @@ FieldForesight is an academic agricultural decision-support platform that combin
 - **Prediction history:** Previously generated prediction records can be viewed in the application.
 - **Agricultural chatbot:** A LangGraph agent uses a Groq-hosted language model (GPT-OSS 120B configured as the primary model) to answer user questions.
 - **RAG-based knowledge retrieval:** ChromaDB stores indexed agricultural knowledge chunks represented using a character n-gram HashingVectorizer.
-- **Web dashboard:** React interface for accessing prediction and agricultural information.
+- **Web dashboard:** Save a crop plan with the selected crop, district, season, and variety so its sowing date appears in Today's Actions. The warning count opens the corresponding warning details.
+- **Scenario comparison:** When a compatible Dashboard forecast is available, compare the baseline yield with estimates under adjusted rainfall or temperature. Missing model results are shown as unavailable.
+- **Farmer-friendly chat:** The assistant uses colloquial Bangla and Banglish search hints and asks for clarification when a crop question is ambiguous.
 - **REST API:** FastAPI endpoints with interactive API documentation.
 
 ## Fresh Clone: Bootstrap Seasonal Models
