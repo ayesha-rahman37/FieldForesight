@@ -1,0 +1,4 @@
+{"crop": "all", "version": 0, "trained": 471, "skipped": 23, "total": 494}
+{"crop": "all", "version": 1, "trained": 471, "skipped": 23, "total": 494, "source_commit": "4d59d2a46a8547cd6eb4e95893b05bb6362b8324"}
+{"crop": "wheat", "version": 1, "trained": 49, "skipped": 4, "total": 53, "source_commit": "4d59d2a46a8547cd6eb4e95893b05bb6362b8324"}
+PASS: fixed-scope MCP stdio contract, crop filter, versions, invalid-version rejection

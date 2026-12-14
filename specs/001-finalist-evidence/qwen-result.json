@@ -1,0 +1,1 @@
+{"runtime": "llama.cpp via llama-cpp-python", "model": "Qwen2.5-0.5B-Instruct GGUF Q4_K_M", "hardware": "CPU", "result": "AWD", "scope": "offline agronomy acronym extraction; not production fallback and not an accuracy benchmark"}

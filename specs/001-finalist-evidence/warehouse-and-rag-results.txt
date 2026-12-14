@@ -1,0 +1,22 @@
+=======================================================
+FieldForesight Lightweight RAG Index Builder
+=======================================================
+Documents: 7
+Chunks: 28
+Generating character n-gram embeddings...
+=======================================================
+RAG INDEX BUILD SUCCESSFUL
+Indexed chunks: 28
+Collection: knowledge
+Storage: temporary QA index
+=======================================================
+PASS rice: 3 cited passages
+PASS wheat: 3 cited passages
+PASS potato: 3 cited passages
+Lentil | 40 | 8
+Maize | 68 | 10
+Mustard | 60 | 1
+Potato | 62 | 0
+Rice | 192 | 0
+Wheat | 49 | 4
+PASS warehouse QA: 471 trained, 23 skipped, 494 unique groups

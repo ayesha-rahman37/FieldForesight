@@ -1,0 +1,7 @@
+chromadb==1.5.9
+scikit-learn==1.9.0
+python-dotenv==1.2.3
+duckdb
+deltalake
+pyarrow
+mcp==2.3.0
