@@ -39,6 +39,7 @@ interface AdvisoryResponse {
   precaution_alert?: string;
   warning_alerts?: RiskAlertItem[];
   general_guidance?: GeneralCropGuidance | null;
+  rulebook_advice_en?: string[];
   llm_provider: string;
   llm_model?: string;
   source?: 'llm' | 'rule_engine' | string;
@@ -281,6 +282,8 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
               <AdvisoryListenButton
                 advisoryText={advisory.general_guidance?.text_bn ?? advisory.advisory_text}
                 actionItems={actionItems}
+                englishAdvice={advisory.general_guidance ? [advisory.general_guidance.text_en] : advisory.rulebook_advice_en}
+                englishFromRulebook={!advisory.general_guidance}
                 compact
               />
             </div>

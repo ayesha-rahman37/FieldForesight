@@ -1,5 +1,5 @@
 from typing import Optional
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
 
 
 class RegisterRequest(BaseModel):
@@ -15,7 +15,11 @@ class LoginRequest(BaseModel):
 
 
 class GoogleOAuthRequest(BaseModel):
-    credential: str = Field(..., description="Google ID Token JWT or Authorization Code")
+    credential: SecretStr
+
+
+class GoogleLinkRequest(GoogleOAuthRequest):
+    password: SecretStr
 
 
 class UserResponse(BaseModel):
@@ -27,6 +31,7 @@ class UserResponse(BaseModel):
     role_id: int
     role: str = "farmer"
     is_active: bool
+    google_linked: bool = False
 
 
 class TokenResponse(BaseModel):

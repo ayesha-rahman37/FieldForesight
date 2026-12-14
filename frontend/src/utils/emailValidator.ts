@@ -206,5 +206,19 @@ export function translateAuthError(error: string | null | undefined, language: '
     return language === 'bn' ? "বারংবার সীমা লঙ্ঘনের কারণে আপনার আইপি ১৫ মিনিটের জন্য সাময়িক নিষিদ্ধ করা হয়েছে।" : "Your IP has been temporarily banned for 15 minutes due to repeated security violations.";
   }
 
+  const googleMessages: Record<string, string> = {
+    "Google sign-in is unavailable. Use your FieldForesight password.": "গুগল সাইন-ইন এখন চালু নেই। FieldForesight পাসওয়ার্ড দিয়ে সাইন ইন করুন।",
+    "Google authentication failed.": "গুগল সাইন-ইন সম্পন্ন হয়নি। আবার চেষ্টা করুন।",
+    "Use your FieldForesight password, then link Google in Edit profile.": "FieldForesight পাসওয়ার্ড দিয়ে সাইন ইন করুন, তারপর প্রোফাইল সম্পাদনা থেকে গুগল যুক্ত করুন।",
+    "Use a Google account with a verified email address.": "যাচাইকৃত ইমেইলসহ একটি গুগল অ্যাকাউন্ট ব্যবহার করুন।",
+    "For a new Google sign-in, use Gmail or Google Workspace.": "নতুন গুগল সাইন-ইনের জন্য Gmail বা Google Workspace অ্যাকাউন্ট ব্যবহার করুন।",
+    "A Google account is already linked.": "এই অ্যাকাউন্টের সঙ্গে একটি গুগল অ্যাকাউন্ট ইতিমধ্যে যুক্ত আছে।",
+    "FieldForesight password is incorrect.": "FieldForesight পাসওয়ার্ডটি সঠিক নয়।",
+    "Enter your current FieldForesight password.": "বর্তমান FieldForesight পাসওয়ার্ড দিন।",
+    "Use the same email for Google and FieldForesight.": "গুগল ও FieldForesight-এ একই ইমেইল ব্যবহার করুন।",
+    "This Google account cannot be linked.": "এই গুগল অ্যাকাউন্টটি যুক্ত করা যাচ্ছে না।",
+  };
+  if (language === 'bn' && googleMessages[trimmed]) return googleMessages[trimmed];
+
   return trimmed;
 }

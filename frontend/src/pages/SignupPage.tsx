@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { registerUser } from '../api/auth';
-import { RealGoogleSignInButton } from '../components/auth/RealGoogleSignInButton';
+import { RealGoogleSignInButton, googleSignInAvailable } from '../components/auth/RealGoogleSignInButton';
 import { validateEmail, translateAuthError } from '../utils/emailValidator';
 import { getApiErrorMessage } from '../api/apiError';
 
@@ -199,14 +199,14 @@ export const SignupPage: React.FC = () => {
                 </div>
               )}
 
-              <div className="mb-6">
+              {googleSignInAvailable && <div className="mb-6">
                 <RealGoogleSignInButton onError={(msg) => setError(msg)} />
                 <div className="relative flex items-center justify-center my-6">
                   <div className="border-t border-slate-200 w-full"></div>
                   <span className="bg-white px-3 text-xs text-slate-400 uppercase tracking-wider font-medium">{t('অথবা ইমেইল দিয়ে নিবন্ধন করুন', 'Or register with email')}</span>
                   <div className="border-t border-slate-200 w-full"></div>
                 </div>
-              </div>
+              </div>}
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>

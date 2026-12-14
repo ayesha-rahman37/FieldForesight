@@ -183,6 +183,7 @@ def test_route_no_matched_rules_no_llm_call_neutral(monkeypatch):
     assert calls["n"] == 0
     assert res.advisory_text == "এই মুহূর্তে কোনো বিশেষ পরামর্শ নেই।"
     assert res.advisory_rule_items == []
+    assert res.rulebook_advice_en == []
     assert res.general_guidance is not None
     assert "ধান" in res.general_guidance.text_bn
     assert "rice" in res.general_guidance.text_en
@@ -207,3 +208,8 @@ def test_route_matched_rule_grounded_llm(monkeypatch):
     assert res.advisory_rule_items and res.advisory_rule_items[0].rule_ids == ["C-T7"]
     assert res.advisory_rule_items[0].sources
     assert res.action_items == ["৩০ ডিগ্রির বেশি গরম হলে সতর্ক থাকুন।"]
+    from app.services import rulebook_service
+
+    rule = rulebook_service.get_rule("C-T7")
+    assert res.rulebook_advice_en == [rule["advice_en"]]
+    assert res.rulebook_advice_en != res.action_items

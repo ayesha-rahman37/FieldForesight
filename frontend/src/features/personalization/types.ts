@@ -5,6 +5,7 @@ export interface User {
   role_id: number;
   role: string;
   is_active: boolean;
+  google_linked?: boolean;
 }
 
 export interface UserPreference {

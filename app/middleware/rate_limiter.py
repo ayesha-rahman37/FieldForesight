@@ -12,6 +12,9 @@ from starlette.responses import JSONResponse
 logger = logging.getLogger("fieldforesight.security")
 
 
+AUTH_PATHS = {"/api/auth/login", "/api/auth/register", "/api/auth/oauth/google", "/api/auth/oauth/google/link"}
+
+
 class SlidingWindowRateLimiter(BaseHTTPMiddleware):
     """
     Enterprise-Grade Adaptive Rate Limiter & Threat Neutralization Middleware.
@@ -144,7 +147,7 @@ class SlidingWindowRateLimiter(BaseHTTPMiddleware):
         normalized_path = path.rstrip("/")
 
         # Auth brute-force prevention
-        if normalized_path in ("/api/auth/login", "/api/auth/register"):
+        if normalized_path in AUTH_PATHS:
             return 10
 
         # AI and Heavy Compute endpoints
@@ -169,7 +172,7 @@ class SlidingWindowRateLimiter(BaseHTTPMiddleware):
         # -------------------------------------------------------------
         # STEP 1: Fast-Path IP Ban Check (0.01ms rejection for attackers)
         # -------------------------------------------------------------
-        is_auth = request.url.path.rstrip("/") in ("/api/auth/login", "/api/auth/register")
+        is_auth = request.url.path.rstrip("/") in AUTH_PATHS
         if ip in ("127.0.0.1", "::1", "localhost"):
             return await call_next(request)
         ban_until = await self._ban_until(ip) if is_auth else 0.0

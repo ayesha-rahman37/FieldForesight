@@ -143,6 +143,7 @@ class AdvisoryResponse(BaseModel):
     advisory_rule_items: List[AdvisoryRuleItem] = []
     rulebook_version: Optional[str] = None
     general_guidance: Optional[GeneralCropGuidance] = None
+    rulebook_advice_en: List[str] = []
 
 
 class RegionalContextResponse(BaseModel):
@@ -618,6 +619,16 @@ def _compute_advisory(
             print(f"Warning: Failed to save advisory history: {e}")
 
     alerts_list = [RiskAlertItem(**a) for a in gated_alerts]
+    # Read the authored English guidance for rules the advisory actually cites.
+    # This is not a translation of model output or an additional provider call.
+    used_rule_ids = {rid for item in advisory_rule_items for rid in item.rule_ids}
+    rulebook_advice_en = list(dict.fromkeys(
+        rule["advice_en"].strip()
+        for rule in matched_rules
+        if rule["id"] in used_rule_ids
+        and isinstance(rule.get("advice_en"), str)
+        and rule["advice_en"].strip()
+    ))
 
     return AdvisoryResponse(
         id=entry_id,
@@ -642,6 +653,7 @@ def _compute_advisory(
         advisory_rule_items=advisory_rule_items,
         rulebook_version=rulebook_service.rulebook_version(),
         general_guidance=None if matched_rules else get_general_crop_guidance(req.crop),
+        rulebook_advice_en=rulebook_advice_en,
     )
 
 

@@ -12,6 +12,7 @@ import {
 import api from '../../api/client';
 import { RiskLevelBadge, type RiskLevel } from './RiskLevelBadge';
 import { AdvisoryListenButton } from './AdvisoryListenButton';
+import { GeneralCropGuidanceCard, type GeneralCropGuidance } from '../forecast/GeneralCropGuidanceCard';
 
 interface AdvisoryResponse {
   id?: number;
@@ -23,6 +24,8 @@ interface AdvisoryResponse {
   risk_score: number;
   advisory_text: string;
   action_items: string[];
+  general_guidance?: GeneralCropGuidance | null;
+  rulebook_advice_en?: string[];
   precaution_alert?: string;
   llm_provider: string;
   llm_model?: string;
@@ -113,7 +116,9 @@ export const BanglaAdvisorySection: React.FC<BanglaAdvisorySectionProps> = ({
 
   const handleCopy = () => {
     if (!data) return;
-    const fullText = `${data.advisory_text}\n\nকরণীয়:\n${data.action_items.map((item, i) => `${i + 1}. ${item}`).join('\n')}`;
+    const fullText = data.general_guidance
+      ? t(data.general_guidance.text_bn, data.general_guidance.text_en)
+      : [data.advisory_text, '', 'করণীয়:', ...data.action_items.map((item, i) => (i + 1) + '. ' + item)].join('\n');
     navigator.clipboard.writeText(fullText).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
@@ -125,7 +130,7 @@ export const BanglaAdvisorySection: React.FC<BanglaAdvisorySectionProps> = ({
     (data?.llm_provider === 'groq' || data?.llm_provider === 'gemini' ? 'llm' : 'rule_engine');
   const advisoryProvider = data?.provider ?? data?.llm_provider ?? 'rule_engine';
   const isAiAdvisory = advisorySource === 'llm';
-  const advisoryBadge = isAiAdvisory
+  const advisoryBadge = data?.general_guidance ? "DAE / BAMIS" : isAiAdvisory
     ? `AI (${advisoryProvider})`
     : data?.verified
     ? 'BARC Expert Rule'
@@ -185,7 +190,7 @@ export const BanglaAdvisorySection: React.FC<BanglaAdvisorySectionProps> = ({
           </div>
         </div>
 
-        {isFallback && (
+        {isFallback && !data.general_guidance && (
           <div className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800">
             {t(
               'AI সেবা এখন বন্ধ, সাধারণ নিয়মভিত্তিক পরামর্শ দেখানো হচ্ছে।',
@@ -198,7 +203,12 @@ export const BanglaAdvisorySection: React.FC<BanglaAdvisorySectionProps> = ({
         <div className="flex items-center gap-2">
           <RiskLevelBadge level={data.risk_level} score={data.risk_score} size="sm" />
 
-          <AdvisoryListenButton advisoryText={data.advisory_text} actionItems={data.action_items} />
+          <AdvisoryListenButton
+            advisoryText={data.general_guidance?.text_bn ?? data.advisory_text}
+            actionItems={data.action_items}
+            englishAdvice={data.general_guidance ? [data.general_guidance.text_en] : data.rulebook_advice_en}
+            englishFromRulebook={!data.general_guidance}
+          />
 
           {/* Copy Button */}
           <button
@@ -217,9 +227,11 @@ export const BanglaAdvisorySection: React.FC<BanglaAdvisorySectionProps> = ({
         <div className="flex items-start gap-3">
           <span className="text-xl select-none">📢</span>
           <div>
-            <p className="text-[14px] sm:text-[15px] leading-relaxed font-normal text-slate-800">
-              {data.advisory_text}
-            </p>
+            {data.general_guidance ? <GeneralCropGuidanceCard guidance={data.general_guidance} /> : (
+              <p className="text-[14px] sm:text-[15px] leading-relaxed font-normal text-slate-800">
+                {data.advisory_text}
+              </p>
+            )}
             {data.advisory_rule_items && data.advisory_rule_items.length > 0 && (
               <div className="mt-2 space-y-1">
                 {data.advisory_rule_items.map((item, idx) => (

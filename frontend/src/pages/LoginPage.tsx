@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useComingSoon } from '../context/ComingSoonContext';
 import { loginUser } from '../api/auth';
-import { RealGoogleSignInButton } from '../components/auth/RealGoogleSignInButton';
+import { RealGoogleSignInButton, googleSignInAvailable } from '../components/auth/RealGoogleSignInButton';
 import { translateAuthError } from '../utils/emailValidator';
 import { getApiErrorMessage } from '../api/apiError';
 
@@ -235,7 +235,7 @@ export const LoginPage: React.FC = () => {
                 </div>
               )}
 
-              <div className="mb-6">
+              {googleSignInAvailable && <div className="mb-6">
                 <RealGoogleSignInButton onError={(msg) => setError(msg)} />
                 <div className="relative flex items-center justify-center my-6">
                   <div className="border-t border-slate-200 w-full" />
@@ -244,7 +244,7 @@ export const LoginPage: React.FC = () => {
                   </span>
                   <div className="border-t border-slate-200 w-full" />
                 </div>
-              </div>
+              </div>}
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
