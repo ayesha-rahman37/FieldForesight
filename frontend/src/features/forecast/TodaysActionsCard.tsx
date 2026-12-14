@@ -3,10 +3,10 @@ import { ListChecks, AlertCircle, CalendarPlus } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { fetchDailyActions, type DailyActionsResponse } from '../../api/dailyActions';
 import { getApiErrorMessage } from '../../api/apiError';
-import { fetchCropPlans } from '../../api/dataOwnership';
+import { fetchCropPlans, type CropPlanResponse } from '../../api/dataOwnership';
 
 interface TodaysActionsCardProps {
-  planId?: number | null;
+  savedPlan?: CropPlanResponse | null;
   crop?: string;
   region?: string;
   variety?: string;
@@ -14,7 +14,7 @@ interface TodaysActionsCardProps {
 }
 
 export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
-  planId,
+  savedPlan,
   crop,
   region,
   variety,
@@ -26,27 +26,23 @@ export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [noPlan, setNoPlan] = useState(false);
 
-  const load = useCallback(async () => {
+  const [attempt, setAttempt] = useState(0);
+
+  const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
-      let resolvedPlanId = planId ?? null;
+      const norm = (value?: string | null) => (value || '').trim().toLowerCase();
+      const matches = (p: CropPlanResponse) =>
+        p.is_active && !p.harvested_at &&
+        norm(p.crop) === norm(crop) && norm(p.district) === norm(region) &&
+        (!variety || norm(p.variety_code) === norm(variety)) &&
+        (!season || norm(p.season) === norm(season));
+      let resolvedPlanId = savedPlan && matches(savedPlan) ? savedPlan.id : null;
       if (!resolvedPlanId) {
         const { plans } = await fetchCropPlans(true);
-        const wantedCrop = (crop || '').toLowerCase();
-        const wantedDistrict = (region || '').toLowerCase();
-        const wantedVariety = (variety || '').toLowerCase();
-        const wantedSeason = (season || '').toLowerCase();
-        const matching = plans.filter(
-          (p) =>
-            p.crop.toLowerCase() === wantedCrop &&
-            p.district.toLowerCase() === wantedDistrict &&
-            (!wantedSeason || (p.season || '').toLowerCase() === wantedSeason),
-        );
-        const exact =
-          matching.find((p) => p.variety_code.toLowerCase() === wantedVariety) ||
-          matching[0];
-        resolvedPlanId = exact?.id ?? null;
+        if (signal?.aborted) return;
+        resolvedPlanId = plans.find(matches)?.id ?? null;
       }
 
       if (!resolvedPlanId) {
@@ -56,17 +52,19 @@ export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
       }
       setNoPlan(false);
       const res = await fetchDailyActions(resolvedPlanId);
-      setData(res);
+      if (!signal?.aborted) setData(res);
     } catch (err) {
-      setError(getApiErrorMessage(err, t('পরামর্শ লোড করা যায়নি', 'Failed to load actions')));
+      if (!signal?.aborted) setError(getApiErrorMessage(err, t('পরামর্শ লোড করা যায়নি', 'Failed to load actions')));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }, [planId, crop, region, variety, season]);
+  }, [savedPlan, crop, region, variety, season, t]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load, attempt]);
 
   const focusSowingDate = () => {
     const el = document.getElementById('sowing-date-input');
@@ -148,7 +146,7 @@ export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
           <p className="text-[11px] text-rose-600 mb-2">{error}</p>
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={() => setAttempt(n => n + 1)}
             className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
           >
             {t('আবার চেষ্টা করুন', 'Try again')}
@@ -157,7 +155,7 @@ export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
       ) : noPlan ? (
         <div className="text-center py-3">
           <p className="text-xs text-black leading-relaxed">
-            {t('পরামর্শ পেতে বপনের তারিখ যোগ করুন', 'Add your sowing date to get advice')}
+            {t('এই ফসল, জেলা, মৌসুম ও জাতের জন্য সক্রিয় পরিকল্পনা পাওয়া যায়নি। বপনের তারিখ দিয়ে ফসল পরিকল্পনা সংরক্ষণ করুন।', 'No active plan matches this crop, district, season and variety. Enter the sowing date and select Save Crop Plan.')}
           </p>
           <button
             type="button"
@@ -165,7 +163,7 @@ export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
             className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer"
           >
             <CalendarPlus className="w-3.5 h-3.5" />
-            {t('বপনের তারিখ দিন', 'Add sowing date')}
+            {t('ফসল পরিকল্পনায় যান', 'Go to crop plan')}
           </button>
         </div>
       ) : data ? (

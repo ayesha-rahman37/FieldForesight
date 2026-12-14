@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useCallback, useEffect, useState } from 'react';
 
 export type Language = 'bn' | 'en';
 
@@ -47,9 +47,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   useEffect(() => { document.documentElement.lang = language; }, [language]);
 
-  const t = (bnText: string, enText: string) => {
-    return language === 'bn' ? bnText : enText;
-  };
+  const t = useCallback((bnText: string, enText: string) => language === 'bn' ? bnText : enText, [language]);
 
   return (
     <LanguageContext.Provider value={{ language, toggleLanguage, setLanguage, t }}>

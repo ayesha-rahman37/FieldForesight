@@ -16,6 +16,10 @@ from typing import Any, Dict, List, Optional, Union
 
 
 from app.services.rag_service import retrieve
+from app.services.guardrails import check_input_guardrail
+from app.services.agriculture_scope import (
+    farmer_query_hints, farmer_retrieval_query, is_clearly_outside_agriculture, looks_like_banglish,
+)
 from app.schemas.chat import ChatRequest, ChatResponse, ChatContextPayload, ChatHistoryItem
 from app.services.token_optimizer import (
     get_current_mode,
@@ -56,7 +60,10 @@ def _is_greeting(text: str) -> bool:
 
 def _is_agri_scope(text: str) -> bool:
     t = text.lower()
-    return any(kw in t for kw in AGRI_KEYWORDS)
+    return bool(farmer_query_hints(text)) or any(
+        (re.search(rf"\b{re.escape(kw)}(?:s|es)?\b", t) if kw.isascii() else kw in t)
+        for kw in AGRI_KEYWORDS
+    )
 
 
 def _get_groq_api_key() -> str:
@@ -94,11 +101,13 @@ def prepare_context(
     conv_id = conversation_id or str(uuid.uuid4())
     user_msg = message.strip()
 
+    is_safe, refusal = check_input_guardrail(user_msg)
+
     # 1. Greeting Check
     has_bengali = any('\u0980' <= ch <= '\u09FF' for ch in user_msg)
-    is_en = not has_bengali and any('a' <= ch.lower() <= 'z' for ch in user_msg)
+    is_en = not has_bengali and not looks_like_banglish(user_msg) and any('a' <= ch.lower() <= 'z' for ch in user_msg)
 
-    if _is_greeting(user_msg):
+    if is_safe and _is_greeting(user_msg):
         early = (
             "Hello! I am your FieldForesight Agricultural Assistant. "
             "Feel free to ask any question regarding crop care, irrigation, fertilizer management, "
@@ -125,7 +134,8 @@ def prepare_context(
         })
 
     # 2. Scope Check
-    if not _is_agri_scope(user_msg):
+    outside_scope = is_clearly_outside_agriculture(user_msg)
+    if not is_safe or outside_scope or not _is_agri_scope(user_msg):
         return PreparedContext({
             "conversation_id": conv_id,
             "user": user,
@@ -134,10 +144,12 @@ def prepare_context(
             "tool_results": [],
             "sources": [],
             "messages": [],
-            "early_reply": (
-                "দুঃখিত, আমি শুধুমাত্র কৃষি, ফসল ব্যবস্থাপনা, সার ও রোগবালাই এবং "
-                "FieldForesight প্ল্যাটফর্ম সম্পর্কিত তথ্যে সহায়তা করতে পারি। "
-                "অন্যান্য বিষয়ে তথ্য দেওয়ার সুযোগ আমার নেই।"
+            "early_reply": refusal if not is_safe else (
+                ("I can help with agriculture and FieldForesight." if is_en else
+                 "আমি কৃষি ও FieldForesight নিয়ে সাহায্য করি।")
+                if outside_scope else
+                ("Which crop is this about, and what problem are you seeing?"
+                 if is_en else "কোন ফসলের কথা বলছেন, আর কী সমস্যা দেখছেন?")
             ),
             "target_model": DEFAULT_MODEL,
             "prompt_tokens": 0,
@@ -159,7 +171,7 @@ def prepare_context(
             region = getattr(context, "region", None)
             predicted_yield = getattr(context, "predicted_yield", None)
 
-    retrieved_chunks = retrieve(query=user_msg, crop=crop, k=3)
+    retrieved_chunks = retrieve(query=farmer_retrieval_query(user_msg), crop=crop, k=3)
     tool_results: List[Dict[str, Any]] = []
 
     sources: List[str] = []
@@ -404,7 +416,7 @@ def generate(
     else:
         return (
             "এ বিষয়ে আমার কাছে সুনির্দিষ্ট নির্ভরযোগ্য তথ্য পাওয়া যায়নি। "
-            "আপনার ফসলের সঠিক রোগবালাই বা সার ব্যবস্থাপনার জন্য স্থানীয় উপ-সহকারী কৃষি কর্মকর্তা (SAAO) "
+            "ফসলের নাম আর কী লক্ষণ দেখছেন বললে আবার খুঁজে দেখতে পারি। প্রয়োজনে স্থানীয় উপ-সহকারী কৃষি কর্মকর্তা (SAAO) "
             "অথবা কৃষি কল সেন্টারে (১৬১২৩) যোগাযোগ করুন।"
         )
 

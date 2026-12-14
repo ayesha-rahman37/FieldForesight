@@ -42,59 +42,44 @@ const SEVERITY_RANK: Record<RiskAlertItem['level'], number> = {
 export const sortAlertsBySeverity = (items: RiskAlertItem[]): RiskAlertItem[] =>
   [...items].sort((a, b) => SEVERITY_RANK[a.level] - SEVERITY_RANK[b.level]);
 
-interface WarningCardsProps {
-  crop: string;
-  region: string;
-  season?: string;
-  variety?: string;
-  yieldVal?: number;
-  initialAlerts?: RiskAlertItem[];
+export function useFieldWarnings(params: {
+  crop: string; region: string; season?: string; variety?: string; yieldVal: number;
+}, enabled: boolean) {
+  const { crop, region, season, variety, yieldVal } = params;
+  const key = JSON.stringify([crop, region, season, variety, yieldVal]);
+  const [attempt, setAttempt] = useState(0);
+  const requestKey = JSON.stringify([key, attempt]);
+  const [result, setResult] = useState<{ key: string; alerts: RiskAlertItem[] | null } | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    api.get<RiskAlertItem[]>('/api/risk/alerts', {
+      params: { crop, region, season, variety, yield: yieldVal },
+      signal: controller.signal,
+    }).then(({ data }) => {
+      if (!controller.signal.aborted) setResult({ key: requestKey, alerts: sortAlertsBySeverity(data) });
+    }).catch(() => {
+      if (!controller.signal.aborted) setResult({ key: requestKey, alerts: null });
+    });
+    return () => controller.abort();
+  }, [enabled, requestKey, crop, region, season, variety, yieldVal]);
+  const current = enabled && result?.key === requestKey ? result : null;
+  return {
+    enabled,
+    alerts: current?.alerts ?? [],
+    loading: enabled && !current,
+    error: current?.alerts === null,
+    warningCount: current?.alerts?.length,
+    retry: () => setAttempt(n => n + 1),
+  };
 }
 
-export const WarningCards: React.FC<WarningCardsProps> = ({
-  crop,
-  region,
-  season,
-  variety = 'HYV',
-  yieldVal,
-  initialAlerts,
+export const WarningCards: React.FC<ReturnType<typeof useFieldWarnings>> = ({
+  enabled, alerts, loading, error, retry,
 }) => {
   const { t } = useLanguage();
-  const [alerts, setAlerts] = useState<RiskAlertItem[]>(initialAlerts || []);
-  const [loading, setLoading] = useState<boolean>(!initialAlerts);
-  const [error, setError] = useState<boolean>(false);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-
-  const loadAlerts = async () => {
-    setLoading(true);
-    setError(false);
-    try {
-      const res = await api.get<RiskAlertItem[]>('/api/risk/alerts', {
-        params: { crop, region, season, variety, yield: yieldVal },
-      });
-      const sorted = sortAlertsBySeverity(res.data);
-      setAlerts(sorted);
-      if (sorted.length > 0) {
-        setExpandedId(sorted[0].id);
-      }
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (initialAlerts && initialAlerts.length > 0) {
-      const sorted = sortAlertsBySeverity(initialAlerts);
-      setAlerts(sorted);
-      setLoading(false);
-      setExpandedId(sorted[0].id);
-    } else {
-      loadAlerts();
-    }
-  }, [crop, region, season, variety, yieldVal, initialAlerts]);
-
+  const [toggled, setToggled] = useState<{ alerts: RiskAlertItem[]; id: string | null } | null>(null);
+  const expandedId = toggled?.alerts === alerts ? toggled.id : alerts[0]?.id;
   const getCategoryIcon = (category: string) => {
     switch (category) {
       case 'pest':
@@ -139,6 +124,9 @@ export const WarningCards: React.FC<WarningCardsProps> = ({
     }
   };
 
+  if (!enabled) {
+    return <p className="text-xs text-slate-600">{t("সতর্কতা দেখতে বর্তমান নির্বাচনের পূর্বাভাস চালান।", "Run a forecast for the current selection to check field warnings.")}</p>;
+  }
   if (loading) {
     return (
       <div className="space-y-2.5">
@@ -153,7 +141,7 @@ export const WarningCards: React.FC<WarningCardsProps> = ({
       <ErrorState
         compact={true}
         featureName={t('ঝুঁকি সতর্কতা', 'Risk Alert')}
-        onRetry={() => void loadAlerts()}
+        onRetry={retry}
       />
     );
   }
@@ -162,7 +150,7 @@ export const WarningCards: React.FC<WarningCardsProps> = ({
     return (
       <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
         <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-        <span>{t('কোনো গুরুতর ঝুঁকি সতর্কতা নেই। ফসল বৃদ্ধির অবস্থা অনুকূল।', 'No critical risk alerts found. Crop conditions are optimal.')}</span>
+        <span>{t('বর্তমান নির্বাচনের জন্য কোনো মাঠ সতর্কতা পাওয়া যায়নি।', 'No field warnings were returned for this selection.')}</span>
       </div>
     );
   }
@@ -183,7 +171,7 @@ export const WarningCards: React.FC<WarningCardsProps> = ({
           >
             <div
               className="flex items-start justify-between gap-2 cursor-pointer select-none"
-              onClick={() => setExpandedId(isExpanded ? null : alert.id)}
+              onClick={() => setToggled({ alerts, id: isExpanded ? null : alert.id })}
             >
               <div className="flex items-start gap-2.5 flex-1 min-w-0">
                 <div className="mt-0.5 p-1 rounded-lg bg-white/80 shadow-xs border border-black/5 flex-shrink-0">

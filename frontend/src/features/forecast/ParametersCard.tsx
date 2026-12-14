@@ -161,6 +161,12 @@ export const ParametersCard: React.FC<ParametersCardProps> = ({
     };
   }, [selectedCrop]);
 
+  // Do not show a saved plan for a different dashboard selection.
+  useEffect(() => {
+    setSavedPlan(null);
+    setSowingDateError('');
+  }, [selectedCrop, selectedRegion, selectedSeason, selectedVariety]);
+
   const activeVarietyInfo = varieties.find(
     (v) => v.variety_code === selectedVariety || v.name_en === selectedVariety
   );
@@ -199,6 +205,7 @@ export const ParametersCard: React.FC<ParametersCardProps> = ({
     setSowingDateError(error);
     if (!error && savedPlan) {
       setSavedPlan(null); // Clear saved plan when date changes
+      onPlanSaved?.(null);
     }
   };
 
@@ -225,6 +232,7 @@ export const ParametersCard: React.FC<ParametersCardProps> = ({
         district: selectedRegion,
         variety_code: selectedVariety,
         sowing_date: sowingDate,
+        season: selectedSeason || undefined,
         is_active: true,
       });
       setSavedPlan(plan);
@@ -477,7 +485,7 @@ export const ParametersCard: React.FC<ParametersCardProps> = ({
           )}
 
           {/* Save Crop Plan Button */}
-          {(selectedCrop && selectedRegion && selectedVariety && sowingDate && !sowingDateError) && (
+          {(selectedCrop && selectedRegion && selectedVariety && sowingDate && !savedPlan) && (
             <div className="mt-2 flex items-center gap-2">
               <button
                 type="button"
@@ -629,29 +637,7 @@ export const ParametersCard: React.FC<ParametersCardProps> = ({
               )}
             </div>
 
-            {/* Season Override */}
-            <div className="pt-1 border-t border-emerald-200/60">
-              <label className="block text-[10px] font-medium text-emerald-800 mb-1">
-                {t('মৌসুম (পরিবর্তন করতে পারেন):', 'Season (editable):')}
-              </label>
-              <select
-                className="w-full h-8 pl-2 pr-8 rounded-lg border border-emerald-200 bg-white text-slate-900 text-xs font-semibold focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600 cursor-pointer appearance-none"
-                value={savedPlan.season}
-                onChange={(e) => setSavedPlan(savedPlan ? { ...savedPlan, season: e.target.value } : null)}
-              >
-                {activeVarietyInfo?.season && activeVarietyInfo.season !== 'All' ? (
-                  <option value={activeVarietyInfo.season}>{activeVarietyInfo.season}</option>
-                ) : (
-                  <>
-                    <option value="Boro">Boro (বোরো)</option>
-                    <option value="Aman">Aman (আমান)</option>
-                    <option value="Aus">Aus (আউশ)</option>
-                    <option value="Rabi">Rabi (রবি)</option>
-                    <option value="Kharif">Kharif (খরিফ)</option>
-                  </>
-                )}
-              </select>
-            </div>
+
           </div>
         )}
       </div>
