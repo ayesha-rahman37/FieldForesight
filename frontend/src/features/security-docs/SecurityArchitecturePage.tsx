@@ -23,6 +23,28 @@ export const SecurityArchitecturePage: React.FC = () => {
         </p>
       </section>
 
+      <article id="privacy-policy" className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-7 space-y-3">
+        <h2 className="text-base font-bold text-slate-900">
+          {t('গোপনীয়তা নীতি: Google দিয়ে লগইন', 'Privacy Policy: Sign in with Google')}
+        </h2>
+        <div className="space-y-2 text-sm text-slate-600 leading-relaxed">
+          <p>{t(
+            'Google দিয়ে অ্যাকাউন্ট খুললে বা যুক্ত করলে FieldForesight আপনার যাচাইকৃত ইমেইল ও Google অ্যাকাউন্টের একটি স্থায়ী শনাক্তকারী রাখে। এগুলো শুধু আপনার FieldForesight অ্যাকাউন্ট তৈরি, যুক্ত বা শনাক্ত করে লগইন করাতে ব্যবহৃত হয়।',
+            'When you create or link an account with Google, FieldForesight stores your verified email and a stable Google account identifier. We use them to create, link, or recognize your FieldForesight account and sign you in.',
+          )}</p>
+          <p>{t(
+            'Google-এর পরিচয় টোকেন সার্ভারে যাচাই করা হয়, কিন্তু অ্যাকাউন্টের সঙ্গে সংরক্ষণ করা হয় না। Google লগইন থেকে প্রোফাইলের নাম বা ছবি রাখা হয় না। আমরা আপনার Google পাসওয়ার্ড পাই না এবং Gmail, Drive বা পরিচিতির অ্যাক্সেস চাই না। Google পরিচয়-তথ্য বিজ্ঞাপন বা এআই মডেল প্রশিক্ষণে ব্যবহার করা হয় না।',
+            'Our server verifies the Google ID token but does not store it with your account. We do not retain a profile name or photo from Google sign-in, receive your Google password, or request access to Gmail, Drive, or contacts. These Google identity details are not used for advertising or AI model training.',
+          )}</p>
+          <p>{t(
+            'অ্যাকাউন্ট চালু থাকা পর্যন্ত লগইনের জন্য এই তথ্য রাখা হয়। সাইন ইন করে My Data থেকে FieldForesight অ্যাকাউন্ট মুছতে পারবেন। Google অ্যাকাউন্টের সেটিংস থেকে ভবিষ্যতের Google লগইন অ্যাক্সেস প্রত্যাহার করা যায়, তবে এতে FieldForesight অ্যাকাউন্ট মুছে যায় না।',
+            'We keep these sign-in details while your account is active. To delete your FieldForesight account, sign in and open My Data. You can revoke future Google sign-in access from your Google Account settings; that does not delete your FieldForesight account.',
+          )}</p>
+          <Link to="/dashboard?tab=my-data" className="font-semibold text-emerald-700 hover:underline">
+            {t('My Data খুলুন', 'Open My Data')}
+          </Link>
+        </div>
+      </article>
       {/* SECTION 1: How it Works & System Workflow */}
       <article className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-7 space-y-6">
         <div className="space-y-2">
@@ -226,7 +248,7 @@ export const SecurityArchitecturePage: React.FC = () => {
         </div>
         <div className="space-y-2 text-sm text-slate-600 leading-relaxed">
           <p>
-            {t('আপনার খামার ও ফসলের তথ্যের একমাত্র মালিক আপনি। ফিল্ডফোরসাইট আপনার কোনো ব্যক্তিগত তথ্য তৃতীয় পক্ষের কাছে বিক্রি বা হস্তান্তর করে না।', 'You maintain complete ownership of your farm data. FieldForesight never sells or shares your personal details with third parties.')}
+            {t('আপনার খামারের তথ্য আপনার FieldForesight অ্যাকাউন্টের সঙ্গে যুক্ত থাকে। লগইনের জন্য কোন পরিচয়-তথ্য ব্যবহার করা হয়, তা উপরের Google লগইন নীতিতে বলা হয়েছে।', 'Your farm records are associated with your FieldForesight account. The Google sign-in notice above describes the identity information used for authentication.')}
           </p>
           <p>
             {t('আপনি যেকোনো সময় আপনার তথ্য দেখতে বা মুছে ফেলার অনুরোধ করতে পারবেন।', 'You can modify your preferences or request data removal at any time.')}
