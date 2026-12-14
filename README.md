@@ -446,3 +446,11 @@ GET /api/predictions/history
 - Use /docs/admin with an existing application administrator account to edit and reorder sections, save a private draft or publish it. Access can be turned off or limited to an optional start/end time. The browser displays local time; the backend stores timezone-aware values and enforces the window.
 - The docs initially stay public unless an admin changes access. Public contributor details must be approved for publication; account contact details are never imported.
 - The docs publishing table is additive. It does not use the legacy database reset or replace historical records.
+
+## Finalist verification for judges
+
+[Reproducible QA scripts and recorded results](specs/001-finalist-evidence/README.md):
+check cited agronomy retrieval, reconcile the public aggregate training report in
+DuckDB and versioned Delta snapshots, and verify the read-only training coverage
+MCP tool. These are local verification tools, not part of the live service.
+The raw training dataset and credentials are not included.
