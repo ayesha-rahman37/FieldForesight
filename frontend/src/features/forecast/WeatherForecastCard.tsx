@@ -11,52 +11,68 @@ interface WeatherForecastCardProps {
 }
 
 const DAYS_TO_SHOW = 7;
+const DHAKA_ZONE = 'Asia/Dhaka';
+const dhakaDateParts = new Intl.DateTimeFormat('en-GB', {
+  timeZone: DHAKA_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+const dhakaToday = () => {
+  const parts = Object.fromEntries(dhakaDateParts.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  return [parts.year, parts.month, parts.day].join('-');
+};
 
 export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
   region,
   days = 7,
 }) => {
   const { t } = useLanguage();
+  const forecastDays = Math.min(Math.max(days, 1), DAYS_TO_SHOW);
   const [forecast, setForecast] = useState<WeatherForecastResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [errorDetail, setErrorDetail] = useState<string | null>(null);
-
-  const loadData = async () => {
-    if (!region) return;
-    setLoading(true);
-    setError(false);
-    setErrorDetail(null);
-    try {
-      const data = await fetchWeatherForecast(region, Math.min(days, 14));
-      setForecast(data);
-    } catch (err) {
-      setError(true);
-      setErrorDetail(getApiErrorMessage(err, t('আবহাওয়া লোড করা যায়নি', 'Failed to load weather')));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [loadedKey, setLoadedKey] = useState('');
+  const requestKey = JSON.stringify([region, forecastDays, attempt]);
 
   useEffect(() => {
-    loadData();
-  }, [region, days]);
+    if (!region) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    fetchWeatherForecast(region, forecastDays, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setForecast(data);
+      })
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) setError(err);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoadedKey(requestKey);
+          setLoading(false);
+        }
+      });
+    return () => controller.abort();
+  }, [region, forecastDays, requestKey]);
 
-  const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr);
-    return date.toLocaleDateString('bn-BD', { weekday: 'short', day: 'numeric', month: 'short' });
+  const loadData = () => setAttempt((current) => current + 1);
+  const today = dhakaToday();
+  const getDisplayDate = (dateStr: string) => new Date(dateStr + 'T00:00:00Z')
+    .toLocaleDateString(t('bn-BD', 'en-US'), {
+      timeZone: DHAKA_ZONE, weekday: 'short', day: 'numeric', month: 'short',
+    });
+  const getUpdatedTime = (timestamp: string) => {
+    // Compatibility with old API responses that omitted the UTC offset.
+    const instant = new Date(/(?:Z|[+-]\d{2}:\d{2})$/i.test(timestamp) ? timestamp : timestamp + 'Z');
+    return Number.isNaN(instant.getTime()) ? '—' : instant.toLocaleString(t('bn-BD', 'en-US'), {
+      timeZone: DHAKA_ZONE, month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+    });
   };
+  const displayDays = forecast?.daily.filter((day) => day.date >= today).slice(0, forecastDays) ?? [];
 
-  const formatDateEn = (dateStr: string) => {
-    const date = new Date(dateStr);
-    return date.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' });
-  };
+  if (!region) return null;
 
-  const getDisplayDate = (dateStr: string) => {
-    return t(formatDate(dateStr), formatDateEn(dateStr));
-  };
-
-  if (loading) {
+  if (loading || loadedKey !== requestKey) {
     return (
       <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
         <div className="flex items-center gap-2 mb-4">
@@ -75,6 +91,7 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
   }
 
   if (error || !forecast) {
+    const errorDetail = error ? getApiErrorMessage(error, t('আবহাওয়া লোড করা যায়নি', 'Failed to load weather')) : null;
     return (
       <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
         <div className="flex items-center gap-2 mb-4">
@@ -94,7 +111,7 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
     );
   }
 
-  if (!forecast.available) {
+  if (!forecast.available || displayDays.length === 0) {
     return (
       <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
         <div className="flex items-center gap-2 mb-4">
@@ -126,8 +143,13 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
     );
   }
 
-  const displayDays = forecast.daily.slice(0, DAYS_TO_SHOW);
   const backupOnly = forecast.source === "7timer";
+  const sourceLabel = backupOnly ? '7Timer!' : forecast.source === 'open-meteo' ? 'Open-Meteo' : forecast.source;
+  const hasHorizonGap = displayDays.length < forecastDays;
+  const missingFields = !backupOnly && displayDays.some((day) => (
+    day.temperature_min == null || day.temperature_max == null || day.precipitation_probability == null
+    || day.precipitation_mm == null || day.humidity_mean == null || day.wind_speed_max == null
+  ));
 
   return (
     <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
@@ -141,10 +163,7 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
         <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
           <Clock className="w-3.5 h-3.5" />
           <span>
-            {t(
-              `আপডেট: ${new Date(forecast.fetched_at).toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })}`,
-              `Updated: ${new Date(forecast.fetched_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`
-            )}
+            {t('সংগ্রহের সময়:', 'Fetched:')} {getUpdatedTime(forecast.fetched_at)} {t('(ঢাকা)', '(Dhaka)')}
           </span>
           {forecast.is_stale && (
             <span className="px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-800 text-[9px] font-bold">
@@ -160,28 +179,41 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
              '7Timer! backup: daily high and low only. Rain, humidity and wind are unavailable.')}
         </p>
       )}
+      {hasHorizonGap && (
+        <p className="mb-3 text-xs text-amber-800">
+          {t(
+            "অনুরোধ করা সব দিনের তথ্য পাওয়া যায়নি। শুধু পাওয়া দিনগুলো দেখানো হচ্ছে।",
+            "The provider did not return every requested day. Only available dates are shown.",
+          )}
+        </p>
+      )}
+      {missingFields && (
+        <p className="mb-3 text-xs text-slate-600">
+          {t('ড্যাশ (—) মানে তথ্য পাওয়া যায়নি, শূন্য নয়।', 'A dash (—) means unavailable, not zero.')}
+        </p>
+      )}
       <div className="space-y-2.5">
-        {displayDays.map((day: WeatherDailyForecast, idx: number) => (
+        {displayDays.map((day: WeatherDailyForecast) => (
           <div
             key={day.date}
             className={`px-4 py-3.5 rounded-xl border flex items-center gap-4 transition ${
-              idx === 0
+              day.date === today
                 ? 'bg-sky-50/50 border-sky-200'
                 : 'bg-white hover:border-slate-300 border-slate-200'
             }`}
           >
             <div className="w-28 sm:w-36 shrink-0 text-center">
               <div className="text-sm font-bold text-slate-800">{getDisplayDate(day.date)}</div>
-              <div className="text-[11px] text-slate-500">{idx === 0 ? t('আজ', 'Today') : ''}</div>
+              <div className="text-[11px] text-slate-500">{day.date === today ? t('আজ', 'Today') : ''}</div>
             </div>
 
             <div className="flex-1 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 text-sm">
               <div className="flex items-center gap-1.5 text-slate-700">
                 <Sun className="w-4 h-4 text-amber-500" />
                 <span>
-                  {day.temperature_max !== null ? `${day.temperature_max}°` : '—'}{' '}
+                  {day.temperature_max !== null ? `${day.temperature_max}°C` : '—'}{' '}
                   {t('/', '/')}{' '}
-                  {day.temperature_min !== null ? `${day.temperature_min}°` : '—'}
+                  {day.temperature_min !== null ? `${day.temperature_min}°C` : '—'}
                 </span>
               </div>
 
@@ -189,9 +221,9 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
                 <Droplets className="w-4 h-4 text-sky-500" />
                 <span>
                   {day.precipitation_probability !== null ? `${day.precipitation_probability}%` : '—'}{' '}
-                  {t('বর্ষা', 'Rain')}
+                  {t('বৃষ্টির সম্ভাবনা', 'Chance of rain')}
                 </span>
-                {day.precipitation_mm !== null && day.precipitation_mm > 0 && (
+                {day.precipitation_mm !== null && (
                   <span className="text-[11px] text-sky-600">({day.precipitation_mm}mm)</span>
                 )}
               </div>
@@ -223,16 +255,16 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
             {t('দ্রষ্টব্য:', 'Note:')}
           </strong>{' '}
           {t(
-            'পূর্বাভাস নিশ্চিত নয়। স্থানীয় আবহাওয়া অফিসের তথ্য অনুসরণ করুন।',
-            'Forecast is not certain. Please follow local weather office updates.'
+            'এটি জেলার পূর্বাভাস, আপনার জমির মাপ নয়। মাঠের কাজের আগে স্থানীয় আবহাওয়া অফিসের তথ্য দেখুন।',
+            'District-level forecast, not a field measurement. Check local weather office updates before field work.'
           )}
         </span>
       </div>
 
       <div className="mt-2 text-[10px] text-slate-400 text-right">
         {t(
-          `উৎস: ${forecast.source} | আঞ্চলিক: ${forecast.region}`,
-          `Source: ${forecast.source} | Region: ${forecast.region}`
+          `উৎস: ${sourceLabel} | জেলা: ${forecast.region}`,
+          `Source: ${sourceLabel} | Region: ${forecast.region}`
         )}
       </div>
     </div>

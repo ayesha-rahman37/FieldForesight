@@ -2,8 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { ErrorState } from '../../components/common/ErrorState';
 import { useLanguage } from '../../context/LanguageContext';
 import {
-  Volume2,
-  VolumeX,
   Copy,
   Check,
   Sparkles,
@@ -13,6 +11,7 @@ import {
 } from 'lucide-react';
 import api from '../../api/client';
 import { RiskLevelBadge, type RiskLevel } from './RiskLevelBadge';
+import { AdvisoryListenButton } from './AdvisoryListenButton';
 
 interface AdvisoryResponse {
   id?: number;
@@ -65,7 +64,6 @@ export const BanglaAdvisorySection: React.FC<BanglaAdvisorySectionProps> = ({
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
-  const [speaking, setSpeaking] = useState<boolean>(false);
   const [completedItems, setCompletedItems] = useState<{ [index: number]: boolean }>({});
 
   const loadAdvisory = async () => {
@@ -104,12 +102,7 @@ export const BanglaAdvisorySection: React.FC<BanglaAdvisorySectionProps> = ({
 
   useEffect(() => {
     loadAdvisory();
-    // Stop speech if params change
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      setSpeaking(false);
-    }
-  }, [crop, region, yieldVal, variety, predictionId]);
+  }, [crop, region, season, yieldVal, variety, predictionId]);
 
   const toggleActionItem = (index: number) => {
     setCompletedItems((prev) => ({
@@ -125,34 +118,6 @@ export const BanglaAdvisorySection: React.FC<BanglaAdvisorySectionProps> = ({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
-  };
-
-  const handleSpeak = () => {
-    if (!('speechSynthesis' in window) || !data) return;
-
-    if (speaking) {
-      window.speechSynthesis.cancel();
-      setSpeaking(false);
-      return;
-    }
-
-    const textToRead = `${data.advisory_text}. করণীয় পদক্ষেপসমূহ: ${data.action_items.join('. ')}`;
-    const utterance = new SpeechSynthesisUtterance(textToRead);
-    utterance.lang = 'bn-BD';
-    utterance.rate = 0.95;
-
-    // Pick a Bengali voice if browser has one installed
-    const voices = window.speechSynthesis.getVoices();
-    const bnVoice = voices.find((v) => v.lang.includes('bn') || v.lang.includes('BD'));
-    if (bnVoice) {
-      utterance.voice = bnVoice;
-    }
-
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => setSpeaking(false);
-
-    setSpeaking(true);
-    window.speechSynthesis.speak(utterance);
   };
 
   const advisorySource =
@@ -233,20 +198,7 @@ export const BanglaAdvisorySection: React.FC<BanglaAdvisorySectionProps> = ({
         <div className="flex items-center gap-2">
           <RiskLevelBadge level={data.risk_level} score={data.risk_score} size="sm" />
 
-          {/* Voice Speak Button */}
-          <button
-            type="button"
-            onClick={handleSpeak}
-            title={speaking ? t('পড়া থামান', 'Stop Reading') : t('বাংলায় শুনুন', 'Listen in Bengali')}
-            className={`p-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all ${
-              speaking
-                ? 'bg-rose-50 text-rose-700 border-rose-200 ring-2 ring-rose-400'
-                : 'bg-white hover:bg-slate-50 text-[#004741] border-[#E5E1D6] shadow-xs'
-            }`}
-          >
-            {speaking ? <VolumeX className="w-4 h-4 text-rose-600 animate-pulse" /> : <Volume2 className="w-4 h-4 text-[#0B5D45]" />}
-            <span className="hidden md:inline">{speaking ? t('থামান', 'Stop') : t('শুনুন', 'Listen')}</span>
-          </button>
+          <AdvisoryListenButton advisoryText={data.advisory_text} actionItems={data.action_items} />
 
           {/* Copy Button */}
           <button

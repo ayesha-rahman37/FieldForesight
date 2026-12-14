@@ -1,4 +1,5 @@
 import api from './client';
+import type { GeneralCropGuidance } from '../features/forecast/GeneralCropGuidanceCard';
 
 export interface DailyActionEvidence {
   date: string | null;
@@ -28,6 +29,7 @@ export interface DailyAction {
 
 export interface DailyActionsResponse {
   actions: DailyAction[];
+  general_guidance?: GeneralCropGuidance | null;
   forecast_available: boolean;
   fetched_at: string | null;
   rules_enabled_count: number;

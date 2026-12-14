@@ -3,7 +3,8 @@ import json
 import logging
 from email.utils import parsedate_to_datetime
 from time import monotonic
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
+from math import isfinite
 from typing import Optional, Dict, Any, List
 from sqlalchemy.orm import Session
 
@@ -11,6 +12,7 @@ import httpx
 
 from app.data.district_coordinates import CANONICAL_DISTRICT_COORDINATES, normalize_region_name
 from app.models.weather_forecast_cache import WeatherForecastCache
+from app.services.dhaka_time import dhaka_today
 
 logger = logging.getLogger(__name__)
 
@@ -79,20 +81,99 @@ def _deserialize_forecast(data: str) -> List[Dict[str, Any]]:
     return json.loads(data)
 
 
-def _aggregate_hourly_humidity(hourly_data: Dict[str, Any]) -> List[float]:
-    """Aggregate hourly relative humidity to daily mean values."""
-    humidity_values = hourly_data.get("relative_humidity_2m", [])
-    timestamps = hourly_data.get("time", [])
-    if not humidity_values or not timestamps:
+def _bounded(value, low: float, high: float) -> float | None:
+    if type(value) not in (int, float) or not isfinite(value) or not low <= value <= high:
+        return None
+    return float(value)
+
+
+def _aggregate_hourly_humidity(hourly_data: Dict[str, Any]) -> Dict[str, float]:
+    """Group hours by the provider's requested Asia/Dhaka calendar date."""
+    groups: Dict[str, Dict[str, float]] = {}
+    for ts, value in zip(hourly_data.get("time") or [], hourly_data.get("relative_humidity_2m") or []):
+        humidity = _bounded(value, 0, 100)
+        if isinstance(ts, str) and "T" in ts and humidity is not None:
+            groups.setdefault(ts.split("T")[0], {})[ts] = humidity
+    return {day: sum(hours.values()) / len(hours) for day, hours in groups.items()}
+
+
+def _forecast_window(rows, today: date, days: int) -> List[Dict[str, Any]]:
+    """Exclude past/out-of-range dates even when a forecast was cached before midnight."""
+    by_date = {}
+    if not isinstance(rows, list):
         return []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        try:
+            candidate = date.fromisoformat(row["date"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        if not today <= candidate < today + timedelta(days=days):
+            continue
+        if not any(row.get(key) is not None for key in (
+            "temperature_max", "temperature_min", "temperature_mean",
+            "precipitation_mm", "precipitation_probability", "humidity_mean", "wind_speed_max",
+        )):
+            continue
+        by_date[candidate] = {**row, "date": candidate.isoformat()}
+    return [by_date[day] for day in sorted(by_date)]
 
-    daily_humidity: Dict[str, List[float]] = {}
-    for ts, hum in zip(timestamps, humidity_values):
-        date_str = ts.split("T")[0]
-        daily_humidity.setdefault(date_str, []).append(hum)
 
-    sorted_dates = sorted(daily_humidity.keys())
-    return [sum(daily_humidity[d]) / len(daily_humidity[d]) for d in sorted_dates]
+def _open_meteo_forecast(payload, today: date, days: int) -> List[Dict[str, Any]]:
+    if not isinstance(payload, dict) or not isinstance(payload.get("daily"), dict):
+        return []
+    daily = payload["daily"]
+    hourly = payload.get("hourly")
+    humidity_by_date = _aggregate_hourly_humidity(hourly) if isinstance(hourly, dict) else {}
+
+    def read(key, i, low, high, digits=1):
+        values = daily.get(key)
+        value = _bounded(values[i], low, high) if isinstance(values, list) and i < len(values) else None
+        return round(value, digits) if value is not None else None
+
+    rows = []
+    dates = daily.get("time")
+    if not isinstance(dates, list):
+        return []
+    for i, day in enumerate(dates):
+        if not isinstance(day, str):
+            continue
+        maximum = read("temperature_2m_max", i, -80, 65)
+        minimum = read("temperature_2m_min", i, -80, 65)
+        mean = read("temperature_2m_mean", i, -80, 65)
+        if maximum is not None and minimum is not None and minimum > maximum:
+            maximum = minimum = mean = None
+        humidity = read("relative_humidity_2m_mean", i, 0, 100)
+        if humidity is None and day in humidity_by_date:
+            humidity = round(humidity_by_date[day], 1)
+        probability = read("precipitation_probability_max", i, 0, 100, 0)
+        rows.append({
+            "date": day,
+            "temperature_max": maximum,
+            "temperature_min": minimum,
+            "temperature_mean": mean,
+            "precipitation_mm": read("precipitation_sum", i, 0, 2000),
+            "precipitation_probability": int(probability) if probability is not None else None,
+            "humidity_mean": humidity,
+            "wind_speed_max": read("wind_speed_10m_max", i, 0, 500),
+        })
+    return _forecast_window(rows, today, days)
+
+
+def _timestamp(value: datetime) -> str:
+    # Database timestamps are stored as naive UTC. Include the offset on the wire.
+    return value.replace(tzinfo=timezone.utc).isoformat()
+
+
+def _response(region, daily, source, fetched, *, stale=False, error=None):
+    response = {
+        "region": region, "available": bool(daily), "daily": daily,
+        "source": source, "fetched_at": _timestamp(fetched), "is_stale": stale,
+    }
+    if error is not None:
+        response["error"] = error
+    return response
 
 
 def _backoff_seconds(response) -> float:
@@ -109,7 +190,7 @@ def _backoff_seconds(response) -> float:
     return 900.0
 
 
-async def _temperature_fallback(region, latitude, longitude):
+async def _temperature_fallback(region, latitude, longitude, today):
     # CIVILLIGHT publishes daily min/max; it does not provide reliable rain
     # amounts, humidity, wind speed, or a daily mean for this response.
     if monotonic() < _fallback_retry_at.get(region, 0.0):
@@ -136,8 +217,6 @@ async def _temperature_fallback(region, latitude, longitude):
                 response = await client.send(redirect, follow_redirects=False)
             response.raise_for_status()
             payload = response.json()
-        from app.services.dhaka_time import dhaka_today
-        today = dhaka_today()
         days = {}
         for row in payload.get("dataseries", []):
             if not isinstance(row, dict):
@@ -148,7 +227,7 @@ async def _temperature_fallback(region, latitude, longitude):
                 low = float(row["temp2m"]["min"])
             except (KeyError, TypeError, ValueError):
                 continue
-            if 0 <= (day - today).days <= 7 and -80 <= low <= high <= 65:
+            if 0 <= (day - today).days < 7 and -80 <= low <= high <= 65:
                 days[day.isoformat()] = {
                     "date": day.isoformat(), "temperature_max": high,
                     "temperature_min": low, "temperature_mean": None,
@@ -195,54 +274,38 @@ async def fetch_weather_forecast(
     coords = CANONICAL_DISTRICT_COORDINATES.get(canonical_region)
 
     if not coords:
-        return {
-            "region": canonical_region,
-            "available": False,
-            "error": f"Unknown region: {region}",
-            "daily": [],
-            "fetched_at": _utcnow().isoformat(),
-            "source": "open-meteo",
-            "is_stale": False,
-        }
+        return _response(canonical_region, [], "open-meteo", _utcnow(),
+                         error=f"Unknown region: {region}")
 
     lat, lon = coords
-    forecast_days = days or _get_forecast_days()
+    today = dhaka_today(_utcnow())
+    forecast_days = max(1, min(days or _get_forecast_days(), 14))
     cache_ttl_hours = _get_cache_ttl_hours()
 
-    # Try to get cached data first
     cached = None
-    if db:
+    cached_daily = []
+    age_hours = float("inf")
+    if db is not None:
         cached = (
             db.query(WeatherForecastCache)
             .filter(WeatherForecastCache.region == canonical_region)
             .first()
         )
-        if cached:
+        if cached and (cached.latitude, cached.longitude) == (lat, lon):
             age_hours = (_utcnow() - cached.fetched_at).total_seconds() / 3600
+            try:
+                cached_daily = _forecast_window(_deserialize_forecast(cached.forecast_data), today, forecast_days)
+            except (ValueError, TypeError):
+                logger.warning("Ignoring invalid cached forecast for %s", canonical_region)
             is_backup = cached.source == FALLBACK_SOURCE
-            cache_ok = cached.days >= forecast_days or (is_backup and cached.days > 0)
+            # Refresh a primary cache after local midnight if the requested
+            # horizon became partial; the remaining dates can still serve on error.
             max_age = FALLBACK_CACHE_HOURS if is_backup else cache_ttl_hours
-            if age_hours <= max_age and cache_ok:
-                # Fresh cache hit
-                return {
-                    "region": canonical_region,
-                    "available": True,
-                    "daily": _deserialize_forecast(cached.forecast_data)[:forecast_days],
-                    "fetched_at": cached.fetched_at.isoformat(),
-                    "source": cached.source,
-                    "is_stale": False,
-                }
-            elif age_hours <= MAX_STALE_HOURS and cached.days >= forecast_days:
-                # Stale but usable - return it but mark as stale
-                logger.info(f"Returning stale weather cache for {canonical_region} (age: {age_hours:.1f}h)")
-                return {
-                    "region": canonical_region,
-                    "available": True,
-                    "daily": _deserialize_forecast(cached.forecast_data)[:forecast_days],
-                    "fetched_at": cached.fetched_at.isoformat(),
-                    "source": cached.source,
-                    "is_stale": True,
-                }
+            primary_window_current = dhaka_today(cached.fetched_at) == today
+            if cached_daily and 0 <= age_hours <= max_age and (
+                is_backup or (cached.days >= forecast_days and primary_window_current)
+            ):
+                return _response(canonical_region, cached_daily, cached.source, cached.fetched_at)
 
     # Fetch fresh data from Open-Meteo
     base_url = _get_base_url()
@@ -253,6 +316,9 @@ async def fetch_weather_forecast(
         "hourly": HOURLY_HUMIDITY_VARIABLE,
         "forecast_days": forecast_days,
         "timezone": "Asia/Dhaka",
+        "temperature_unit": "celsius",
+        "precipitation_unit": "mm",
+        "wind_speed_unit": "kmh",
     }
 
     api_key = _get_env("OPEN_METEO_API_KEY")
@@ -271,7 +337,7 @@ async def fetch_weather_forecast(
             break
         except httpx.TimeoutException as e:
             last_error = f"Timeout after {REQUEST_TIMEOUT}s"
-            logger.warning(f"Open-Meteo timeout for {canonical_region} (attempt {attempt + 1}): {e}")
+            logger.warning("Open-Meteo timeout for %s (attempt %s)", canonical_region, attempt + 1)
         except httpx.HTTPStatusError as e:
             status = e.response.status_code
             last_error = f"HTTP {status}"
@@ -280,90 +346,32 @@ async def fetch_weather_forecast(
                 _open_meteo_retry_at = monotonic() + _backoff_seconds(e.response)
                 rate_limited = True
                 break
-        except Exception as e:
-            last_error = str(e)
-            logger.warning(f"Open-Meteo error for {canonical_region} (attempt {attempt + 1}): {e}")
-    if data is None:
-        if rate_limited:
-            fallback = await _temperature_fallback(canonical_region, lat, lon)
-            if fallback:
-                fetched = _utcnow()
-                _save_forecast(db, cached, canonical_region, lat, lon, fallback,
-                               FALLBACK_SOURCE, len(fallback), fetched)
-                return {
-                    "region": canonical_region, "available": True,
-                    "daily": fallback[:forecast_days], "fetched_at": fetched.isoformat(),
-                    "source": FALLBACK_SOURCE, "is_stale": False,
-                }
-        # All retries failed - try to return stale cache if available
-        if db:
-            cached = (
-                db.query(WeatherForecastCache)
-                .filter(WeatherForecastCache.region == canonical_region)
-                .first()
-            )
-            if cached:
-                age_hours = (_utcnow() - cached.fetched_at).total_seconds() / 3600
-                if age_hours <= MAX_STALE_HOURS:
-                    return {
-                        "region": canonical_region,
-                        "available": True,
-                        "daily": _deserialize_forecast(cached.forecast_data)[:forecast_days],
-                        "fetched_at": cached.fetched_at.isoformat(),
-                        "source": cached.source,
-                        "is_stale": True,
-                    }
+        except (httpx.HTTPError, ValueError) as e:
+            # Exception text can include a commercial API key in the URL.
+            last_error = "Provider response could not be read"
+            logger.warning("Open-Meteo error for %s (attempt %s): %s",
+                           canonical_region, attempt + 1, type(e).__name__)
+    daily_forecast = _open_meteo_forecast(data, today, forecast_days)
+    if daily_forecast:
+        fetched = _utcnow()
+        _save_forecast(db, cached, canonical_region, lat, lon, daily_forecast,
+                       "open-meteo", forecast_days, fetched)
+        return _response(canonical_region, daily_forecast, "open-meteo", fetched)
 
-        return {
-            "region": canonical_region,
-            "available": False,
-            "error": f"Weather forecast unavailable: {last_error}",
-            "daily": [],
-            "fetched_at": _utcnow().isoformat(),
-            "source": "open-meteo",
-            "is_stale": False,
-        }
+    # Keep the richer, still-usable primary forecast instead of overwriting
+    # it with temperature-only fallback data during a brief provider outage.
+    cache_usable = cached_daily and 0 <= age_hours <= MAX_STALE_HOURS
+    if cache_usable and cached.source != FALLBACK_SOURCE:
+        return _response(canonical_region, cached_daily, cached.source, cached.fetched_at, stale=True)
 
-    # Process the response
-    daily = data.get("daily", {})
-    hourly = data.get("hourly", {})
+    fallback = await _temperature_fallback(canonical_region, lat, lon, today)
+    if fallback:
+        fetched = _utcnow()
+        _save_forecast(db, cached, canonical_region, lat, lon, fallback,
+                       FALLBACK_SOURCE, len(fallback), fetched)
+        return _response(canonical_region, fallback[:forecast_days], FALLBACK_SOURCE, fetched)
+    if cache_usable:
+        return _response(canonical_region, cached_daily, cached.source, cached.fetched_at, stale=True)
 
-    # Aggregate humidity from hourly if daily not available
-    daily_humidity = daily.get("relative_humidity_2m_mean", [])
-    if not daily_humidity or all(v is None for v in daily_humidity):
-        daily_humidity = _aggregate_hourly_humidity(hourly)
-
-    # Build daily forecast objects
-    dates = daily.get("time", [])
-    tmax = daily.get("temperature_2m_max", [])
-    tmin = daily.get("temperature_2m_min", [])
-    tmean = daily.get("temperature_2m_mean", [])
-    precip = daily.get("precipitation_sum", [])
-    precip_prob = daily.get("precipitation_probability_max", [])
-    wind = daily.get("wind_speed_10m_max", [])
-
-    daily_forecast = []
-    for i, date_str in enumerate(dates):
-        day_data = {
-            "date": date_str,
-            "temperature_max": round(tmax[i], 1) if i < len(tmax) and tmax[i] is not None else None,
-            "temperature_min": round(tmin[i], 1) if i < len(tmin) and tmin[i] is not None else None,
-            "temperature_mean": round(tmean[i], 1) if i < len(tmean) and tmean[i] is not None else None,
-            "precipitation_mm": round(precip[i], 1) if i < len(precip) and precip[i] is not None else None,
-            "precipitation_probability": round(precip_prob[i]) if i < len(precip_prob) and precip_prob[i] is not None else None,
-            "humidity_mean": round(daily_humidity[i], 1) if i < len(daily_humidity) and daily_humidity[i] is not None else None,
-            "wind_speed_max": round(wind[i], 1) if i < len(wind) and wind[i] is not None else None,
-        }
-        daily_forecast.append(day_data)
-
-    fetched = _utcnow()
-    _save_forecast(db, cached, canonical_region, lat, lon, daily_forecast,
-                   "open-meteo", forecast_days, fetched)
-    return {
-        "region": canonical_region,
-        "available": True,
-        "daily": daily_forecast,
-        "fetched_at": _utcnow().isoformat(),
-        "source": "open-meteo",
-        "is_stale": False,
-    }
+    return _response(canonical_region, [], "open-meteo", _utcnow(),
+                     error=f"Weather forecast unavailable: {last_error or 'No current dates from provider'}")

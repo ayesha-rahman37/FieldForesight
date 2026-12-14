@@ -3,6 +3,7 @@ import { ListChecks, AlertCircle, CalendarPlus } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { fetchDailyActions, type DailyActionsResponse } from '../../api/dailyActions';
 import { getApiErrorMessage } from '../../api/apiError';
+import { GeneralCropGuidanceCard } from './GeneralCropGuidanceCard';
 import { fetchCropPlans, type CropPlanResponse } from '../../api/dataOwnership';
 
 interface TodaysActionsCardProps {
@@ -193,9 +194,10 @@ export const TodaysActionsCard: React.FC<TodaysActionsCardProps> = ({
               </div>
             </details>
           )}
-          {inputActions.length === 0 && postHarvestActions.length === 0 && goodToKnowActions.length === 0 && !data.message_bn && (
+          {data.general_guidance && <GeneralCropGuidanceCard guidance={data.general_guidance} />}
+          {inputActions.length === 0 && postHarvestActions.length === 0 && goodToKnowActions.length === 0 && !data.message_bn && !data.general_guidance && (
             <p className="text-xs text-black text-center py-2">
-              {t('এই মুহূর্তে কোনো বিশেষ পরামর্শ নেই', 'No specific advice at the moment')}
+              {t('আজকের জন্য কোনো নিয়ম মেলেনি', 'No action matched for today')}
             </p>
           )}
         </div>

@@ -314,7 +314,7 @@ def test_rulebook_yaml_fallback_meta():
 
 # --- API ownership ---
 
-def _make_client(monkeypatch):
+def _make_client(monkeypatch, owned_crop=None):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
@@ -356,8 +356,17 @@ def _make_client(monkeypatch):
     db.add(plan_b)
     db.commit()
     plan_b_id = plan_b.id
+    if owned_crop:
+        db.add(CropPlan(
+            user_id=user_a.id, crop=owned_crop, district="Rangpur",
+            variety_code="HYV", season="Rabi", sowing_date=date(2026, 11, 1),
+            expected_harvest_date=date(2027, 3, 1), is_active=True,
+        ))
+        db.commit()
 
     async def fake_forecast(region, days=None, db=None):
+        if owned_crop:
+            return {"available": False, "daily": [], "fetched_at": None}
         return {"available": True, "daily": [_day(0)], "fetched_at": "2026-12-10T08:00:00", "region": region}
 
     import app.routes.daily_actions as route_mod
@@ -375,7 +384,7 @@ def _make_client(monkeypatch):
             session.close()
 
     app.dependency_overrides[get_db] = override_db
-    app.dependency_overrides[get_current_user] = lambda: user_a
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(id=1)
     return TestClient(app), plan_b_id
 
 
@@ -458,3 +467,30 @@ def test_owner_can_read_daily_actions(monkeypatch):
     assert body["actions"] == []
     assert body["message_bn"]
     assert body["rules_enabled_count"] > 0
+
+
+def test_owned_plan_gets_bilingual_general_guidance_even_without_forecast(monkeypatch):
+    client, _ = _make_client(monkeypatch, owned_crop="Potato")
+    response = client.get("/api/daily-actions")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["forecast_available"] is False
+    assert body["actions"] == []
+    assert body["message_en"] == "Forecast is currently unavailable"
+    guidance = body["general_guidance"]
+    assert "কন্দ" in guidance["text_bn"] and "tubers" in guidance["text_en"]
+    assert guidance["source_url"] == "https://www.bamis.gov.bd/en/thresholds/1/all/52/"
+
+
+def test_general_guidance_does_not_replace_timed_actions():
+    today = date(2027, 3, 25)
+    plan = _plan(district="Sunamganj", expected_harvest_date=date(2027, 3, 30))
+    day = _day(0, date=today.isoformat())
+    hit = build_daily_actions(plan, _forecast([day]), today=today, meta=_meta(), meta_source="test")
+    assert "haor_flash_flood_window" in _ids(hit)
+    assert hit["general_guidance"] is None
+
+
+@pytest.mark.parametrize("plan", [None, _plan(crop="Unknown"), _plan(harvested_at=TODAY)])
+def test_general_guidance_not_shown_without_applicable_plan(plan):
+    assert _build(plan, None).get("general_guidance") is None
