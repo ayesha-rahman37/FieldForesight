@@ -37,3 +37,27 @@ production credentials or access to private farm or training data.
 - [Delta snapshot results](delta-results.json)
 - [MCP contract results](coverage-mcp-results.txt)
 - [Optional offline Qwen smoke result](qwen-result.json)
+
+## Additional offline fallback comparison
+
+This three-case check compares two candidate models on the same public
+FieldForesight rice guide: extract the irrigation acronym, expand it, and abstain
+when the requested market price is absent. It uses CPU-only inference with the
+same prompt, seed, temperature and answer-normalization rule for each model. It
+uses no accounts, API keys, farm records, or hosted inference.
+
+Use Python 3.11+ and the official CPU build of [llama.cpp b13269](https://github.com/ggml-org/llama.cpp/releases/tag/b13269) (the `llama-server` binary).
+Download the following Q4_K_M GGUF files from their linked repositories (keep
+them outside the checkout), then run from the project root:
+
+- [IBM Granite 4.0 H 350M](https://huggingface.co/ibm-granite/granite-4.0-h-350m-GGUF), saved as `granite.gguf`.
+- [Llama 3.2 1B Instruct](https://huggingface.co/bartowski/Llama-3.2-1B-Instruct-GGUF), saved as `llama.gguf`.
+
+```sh
+python specs/001-finalist-evidence/offline_model_comparison.py --server /path/to/llama-server /path/to/granite.gguf /path/to/llama.gguf
+```
+
+[Recorded results](offline-model-comparison-results.json) include file hashes,
+raw answers, exact-match status and CPU timing. These are deliberately narrow
+QA cases, not general accuracy, production latency or evidence of a live
+fallback. Neither candidate is shipped or deployed.
