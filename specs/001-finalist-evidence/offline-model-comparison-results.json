@@ -1,0 +1,61 @@
+{
+  "scope": "CPU-only, three source-grounded rice QA checks; not production or an accuracy benchmark",
+  "source": "docs/knowledge/brri_rice_guidelines.md",
+  "runtime": "version: 1.1.1-dev (build 13269, commit 467be7e23)\nbuilt with GNU 11.4.0 for Linux x86_64",
+  "models": [
+    {
+      "file": "granite.gguf",
+      "model_sha256": "0a8d6a7373602fadfba274a640ba784b86cc6847f1c67f1b0a90fa2ec266b7fb",
+      "cases": [
+        {
+          "case": "acronym",
+          "expected": "awd",
+          "answer": "AWD",
+          "exact_after_normalization": true,
+          "seconds": 1.988
+        },
+        {
+          "case": "expansion",
+          "expected": "alternate wetting and drying",
+          "answer": "AWD",
+          "exact_after_normalization": false,
+          "seconds": 1.657
+        },
+        {
+          "case": "missing_price",
+          "expected": "not in source",
+          "answer": "NOT IN SOURCE",
+          "exact_after_normalization": true,
+          "seconds": 1.712
+        }
+      ]
+    },
+    {
+      "file": "llama.gguf",
+      "model_sha256": "6f85a640a97cf2bf5b8e764087b1e83da0fdb51d7c9fab7d0fece9385611df83",
+      "cases": [
+        {
+          "case": "acronym",
+          "expected": "awd",
+          "answer": "AWD",
+          "exact_after_normalization": true,
+          "seconds": 5.085
+        },
+        {
+          "case": "expansion",
+          "expected": "alternate wetting and drying",
+          "answer": "Alternate Wetting and Drying",
+          "exact_after_normalization": true,
+          "seconds": 0.429
+        },
+        {
+          "case": "missing_price",
+          "expected": "not in source",
+          "answer": "NOT IN SOURCE",
+          "exact_after_normalization": true,
+          "seconds": 0.438
+        }
+      ]
+    }
+  ]
+}
