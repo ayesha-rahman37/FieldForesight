@@ -25,9 +25,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const u = await getMe();
       setUser(u);
       setToken('cookie-session');
+      return true;
     } catch (err) {
       setToken(null);
       setUser(null);
+      return false;
     } finally {
       setLoading(false);
     }
@@ -45,7 +47,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const loginWithGoogle = async (credential: string) => {
     await googleOAuthLogin(credential);
-    await loadCurrentUser();
+    if (!(await loadCurrentUser())) throw new Error("Google authentication failed.");
   };
 
   const logout = async () => {

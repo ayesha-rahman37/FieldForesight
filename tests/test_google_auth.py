@@ -27,6 +27,7 @@ from app.models.user import User  # noqa: E402
 from app.models.user_preference import UserPreference  # noqa: E402
 from app.routes.auth import router as auth_router  # noqa: E402
 from app.services import auth_service  # noqa: E402
+from app.services.security import hash_password  # noqa: E402
 
 CLIENT_ID = "test-client-id.apps.googleusercontent.com"
 
@@ -65,7 +66,10 @@ def _claims(**over):
         "exp": int(time.time()) + 3600,
         "sub": "google-sub-123",
         "email": "farmer@example.com",
+        "email_verified": True,
+        "hd": "example.com",
         "name": "Test Farmer",
+        "picture": "https://example.com/private-picture",
     }
     claims.update(over)
     return claims
@@ -119,12 +123,12 @@ def test_wrong_issuer_rejected(env, monkeypatch):
     assert res.status_code == 401
 
 
-def test_missing_client_id_returns_500(env, monkeypatch):
+def test_missing_client_id_returns_503(env, monkeypatch):
     monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
     _mock_verify(monkeypatch, claims=_claims())
     res = env["client"].post("/api/auth/oauth/google", json={"credential": "x.y.z"})
-    assert res.status_code == 500
-    assert res.json()["detail"] == "Google auth not configured"
+    assert res.status_code == 503
+    assert "FieldForesight password" in res.json()["detail"]
 
 
 def test_valid_google_token_creates_hashed_cookie_session(env, monkeypatch):
@@ -143,6 +147,9 @@ def test_valid_google_token_creates_hashed_cookie_session(env, monkeypatch):
     assert session.session_token != cookie
     user = db.query(User).one()
     assert user.google_sub == "google-sub-123"
+    assert user.username.startswith("farmer_") and "@" not in user.username
+    assert "Test Farmer" not in user.username
+    assert "private-picture" not in res.text
     db.close()
 
     # Cookie authenticates /me (hash compared server-side).
@@ -150,13 +157,14 @@ def test_valid_google_token_creates_hashed_cookie_session(env, monkeypatch):
     assert me.status_code == 200 and me.json()["email"] == "farmer@example.com"
 
 
-def test_second_login_reuses_sub_and_links_email_account(env, monkeypatch):
+def test_second_login_reuses_sub_without_updates(env, monkeypatch):
     _mock_verify(monkeypatch, claims=_claims())
     c = env["client"]
     assert c.post("/api/auth/oauth/google", json={"credential": "t"}).status_code == 200
+    _mock_verify(monkeypatch, claims=_claims(email="other@gmail.com"))
     assert c.post("/api/auth/oauth/google", json={"credential": "t"}).status_code == 200
     db = env["Session"]()
-    assert db.query(User).count() == 1
+    assert db.query(User).one().email == "farmer@example.com"
     db.close()
 
 
@@ -170,17 +178,126 @@ def test_email_match_with_different_sub_conflict_409(env, monkeypatch):
     assert res.status_code == 409
 
 
-def test_email_match_with_empty_sub_gets_linked(env, monkeypatch):
-    db = env["Session"]()
-    db.add(User(username="pre", email="farmer@example.com", google_sub=None,
-                password_hash="x", role_id=1, is_active=True))
-    db.commit(); db.close()
+def _local_user(env, email="farmer@example.com", active=True, google_sub=None):
+    with env["Session"]() as db:
+        db.add(User(username="local", email=email, google_sub=google_sub,
+                    password_hash=hash_password("fixture-password"), role_id=1, is_active=active))
+        db.commit()
+
+
+def _sign_in_local(client):
+    return client.post("/api/auth/login", json={"username": "local", "password": "fixture-password"})
+
+
+def test_existing_password_account_is_not_automatically_linked(env, monkeypatch):
+    _local_user(env, email="Farmer@Example.com")
     _mock_verify(monkeypatch, claims=_claims())
-    res = env["client"].post("/api/auth/oauth/google", json={"credential": "t"})
-    assert res.status_code == 200
-    db = env["Session"]()
-    assert db.query(User).one().google_sub == "google-sub-123"
-    db.close()
+    res = env["client"].post("/api/auth/oauth/google", json={"credential": "fixture"})
+    assert res.status_code == 409 and "Edit profile" in res.json()["detail"]
+    assert "set-cookie" not in res.headers
+    with env["Session"]() as db:
+        assert db.query(User).one().google_sub is None
+        assert db.query(UserSession).count() == 0
+    assert _sign_in_local(env["client"]).status_code == 200
+
+
+@pytest.mark.parametrize("verified", [False, None, "true"])
+def test_new_google_login_requires_verified_email(env, monkeypatch, verified):
+    _mock_verify(monkeypatch, claims=_claims(email_verified=verified))
+    res = env["client"].post("/api/auth/oauth/google", json={"credential": "fixture"})
+    assert res.status_code == 400 and "set-cookie" not in res.headers
+    with env["Session"]() as db:
+        assert db.query(User).count() == db.query(UserSession).count() == 0
+
+
+def test_unmanaged_mailbox_cannot_be_used_for_automatic_signup(env, monkeypatch):
+    _mock_verify(monkeypatch, claims=_claims(hd=None))
+    res = env["client"].post("/api/auth/oauth/google", json={"credential": "fixture"})
+    assert res.status_code == 400 and "Google Workspace" in res.json()["detail"]
+    with env["Session"]() as db:
+        assert db.query(User).count() == 0
+
+
+def test_inactive_google_user_cannot_sign_in(env, monkeypatch):
+    _local_user(env, active=False, google_sub="google-sub-123")
+    _mock_verify(monkeypatch, claims=_claims())
+    res = env["client"].post("/api/auth/oauth/google", json={"credential": "fixture"})
+    assert res.status_code == 403 and "set-cookie" not in res.headers
+    with env["Session"]() as db:
+        assert db.query(UserSession).count() == 0
+
+
+def test_google_link_requires_authenticated_session(env, monkeypatch):
+    _local_user(env)
+    _mock_verify(monkeypatch, claims=_claims())
+    res = env["client"].post("/api/auth/oauth/google/link",
+                             json={"credential": "fixture", "password": "fixture-password"})
+    assert res.status_code == 401
+    with env["Session"]() as db:
+        assert db.query(User).one().google_sub is None
+
+
+@pytest.mark.parametrize(("password", "claims"), [
+    ("wrong-password", {}),
+    ("fixture-password", {"email": "different@example.com"}),
+    ("fixture-password", {"email_verified": False}),
+])
+def test_google_link_leaves_account_unchanged_when_confirmation_fails(env, monkeypatch, password, claims):
+    _local_user(env)
+    assert _sign_in_local(env["client"]).status_code == 200
+    _mock_verify(monkeypatch, claims=_claims(**claims))
+    res = env["client"].post("/api/auth/oauth/google/link",
+                             json={"credential": "fixture", "password": password})
+    assert res.status_code == 400 and "set-cookie" not in res.headers
+    with env["Session"]() as db:
+        assert db.query(User).one().google_sub is None
+        assert db.query(UserSession).count() == 1
+
+
+def test_google_link_provider_error_keeps_current_session(env, monkeypatch):
+    _local_user(env)
+    client = env["client"]
+    assert _sign_in_local(client).status_code == 200
+    _mock_verify(monkeypatch, exc=ValueError("Google credential not available"))
+    response = client.post(
+        "/api/auth/oauth/google/link",
+        json={"credential": "fixture", "password": "fixture-password"},
+    )
+    assert response.status_code == 400
+    assert "set-cookie" not in response.headers
+    assert client.get("/api/auth/me").status_code == 200
+    with env["Session"]() as db:
+        assert db.query(User).one().google_sub is None
+
+
+def test_explicit_profile_link_preserves_password_and_enables_google_sign_in(env, monkeypatch):
+    _local_user(env)
+    c = env["client"]
+    assert _sign_in_local(c).status_code == 200
+    assert c.get("/api/auth/me").json()["google_linked"] is False
+    _mock_verify(monkeypatch, claims=_claims())
+    res = c.post("/api/auth/oauth/google/link",
+                 json={"credential": "fixture", "password": "fixture-password"})
+    assert res.status_code == 200 and res.json() == {"google_linked": True}
+    assert "set-cookie" not in res.headers
+    assert c.get("/api/auth/me").json()["google_linked"] is True
+    assert "google_sub" not in c.get("/api/auth/me").json()
+    assert c.post("/api/auth/logout").status_code == 200
+    assert c.post("/api/auth/oauth/google", json={"credential": "fixture"}).status_code == 200
+    assert _sign_in_local(c).status_code == 200
+    with env["Session"]() as db:
+        assert db.query(User).one().google_sub == "google-sub-123"
+
+
+def test_profile_link_cannot_replace_existing_google_subject(env, monkeypatch):
+    _local_user(env, google_sub="already-linked")
+    assert _sign_in_local(env["client"]).status_code == 200
+    _mock_verify(monkeypatch, claims=_claims())
+    res = env["client"].post("/api/auth/oauth/google/link",
+                             json={"credential": "fixture", "password": "fixture-password"})
+    assert res.status_code == 409
+    with env["Session"]() as db:
+        assert db.query(User).one().google_sub == "already-linked"
 
 
 def test_cookie_secure_by_default(monkeypatch):

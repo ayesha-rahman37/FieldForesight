@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
-import { useLanguage } from '../../context/LanguageContext';
+import { type Language, useLanguage } from '../../context/LanguageContext';
 
 type Status = 'idle' | 'loading' | 'playing' | 'unsupported' | 'no-voice' | 'audio-error';
 type SpeechRun = {
@@ -14,13 +14,16 @@ const VOICE_WAIT_MS = 1800;
 const START_WAIT_MS = 6000;
 const CHUNK_LIMIT = 180;
 
-function getBanglaVoice(voices: SpeechSynthesisVoice[], online = false) {
-  const language = (voice: SpeechSynthesisVoice) => voice.lang.replace(/_/g, '-').toLowerCase();
+function getVoice(voices: SpeechSynthesisVoice[], language: Language, online = false) {
+  const locale = (voice: SpeechSynthesisVoice) => voice.lang.replace(/_/g, '-').toLowerCase();
   // The separate online button is the only route to a browser-provided remote voice.
-  const bangla = voices.filter((voice) => voice.localService === !online && /^bn(?:-|$)/.test(language(voice)));
-  return bangla.find((voice) => language(voice) === 'bn-bd')
-    ?? bangla.find((voice) => language(voice) === 'bn-in')
-    ?? bangla[0];
+  const choices = voices.filter((voice) =>
+    voice.localService === !online && locale(voice).split('-')[0] === language
+  );
+  const preferred = language === 'bn' ? ['bn-bd', 'bn-in'] : ['en-us', 'en-gb'];
+  return (language === 'en' ? choices.find((voice) => voice.default) : undefined)
+    ?? preferred.map((tag) => choices.find((voice) => locale(voice) === tag)).find(Boolean)
+    ?? choices[0];
 }
 
 function splitForSpeech(text: string) {
@@ -50,21 +53,29 @@ function splitForSpeech(text: string) {
 interface AdvisoryListenButtonProps {
   advisoryText: string;
   actionItems?: string[];
+  englishAdvice?: readonly string[] | null;
+  englishFromRulebook?: boolean;
   compact?: boolean;
 }
 
-export function AdvisoryListenButton({ advisoryText, actionItems, compact = false }: AdvisoryListenButtonProps) {
-  const { t } = useLanguage();
+export function AdvisoryListenButton({
+  advisoryText, actionItems, englishAdvice, englishFromRulebook = false, compact = false,
+}: AdvisoryListenButtonProps) {
+  const { language, t } = useLanguage();
   const [status, setStatus] = useState<Status>('idle');
   const [onlineAvailable, setOnlineAvailable] = useState(false);
   const runRef = useRef<SpeechRun | undefined>(undefined);
   const actions = actionItems?.map((item) => item.trim()).filter(Boolean) ?? [];
-  const sentences = [
+  const bangla = [
     advisoryText.trim(),
     ...(actions.length ? ['করণীয় পদক্ষেপসমূহ:', ...actions] : []),
   ];
+  // Never fall back to speaking Bangla with an English voice.
+  const english = (englishAdvice ?? []).map((item) => item.trim())
+    .filter((item) => item && !/[\u0980-\u09ff]/u.test(item));
+  const sentences = language === 'bn' ? bangla : english;
   const text = sentences.filter(Boolean).map((sentence) =>
-    /[।.!?:]$/.test(sentence) ? sentence : `${sentence}।`
+    /[।.!?:]$/.test(sentence) ? sentence : (sentence + (language === 'bn' ? '।' : '.'))
   ).join(' ');
 
   useEffect(() => {
@@ -75,7 +86,7 @@ export function AdvisoryListenButton({ advisoryText, actionItems, compact = fals
     setStatus('idle');
     setOnlineAvailable(false);
     return () => runRef.current?.stop();
-  }, [text]);
+  }, [text, language]);
 
   const toggle = (online = false) => {
     if (runRef.current) {
@@ -104,7 +115,7 @@ export function AdvisoryListenButton({ advisoryText, actionItems, compact = fals
         current = undefined;
         if (startedSpeech) synth.cancel();
         if (!online && (next === 'no-voice' || next === 'audio-error')) {
-          setOnlineAvailable(Boolean(getBanglaVoice(synth.getVoices(), true)));
+          setOnlineAvailable(Boolean(getVoice(synth.getVoices(), language, true)));
         }
         setStatus(next);
       },
@@ -159,7 +170,7 @@ export function AdvisoryListenButton({ advisoryText, actionItems, compact = fals
 
     function tryVoice() {
       if (activeRun !== run) return false;
-      const voice = getBanglaVoice(synth.getVoices(), online);
+      const voice = getVoice(synth.getVoices(), language, online);
       if (!voice) return false;
       clearTimeout(timer);
       removeVoiceListener?.();
@@ -184,12 +195,18 @@ export function AdvisoryListenButton({ advisoryText, actionItems, compact = fals
     : status === 'unsupported'
       ? t('এই ব্রাউজারে লেখা শুনতে পারবেন না। নিচে পরামর্শটি পড়ুন।', 'This browser cannot read the advice aloud. You can still read it on this page.')
       : status === 'no-voice'
-        ? t('এই ডিভাইসে বাংলা ভয়েস পাওয়া যায়নি। বাংলা ভয়েস আছে এমন ডিভাইসে চেষ্টা করুন, অথবা পরামর্শটি পড়ুন।', 'No on-device Bengali voice is available. Try a device with a Bengali voice, or read the advice on this page.')
+        ? t('এই ডিভাইসে বাংলা ভয়েস পাওয়া যায়নি। বাংলা ভয়েস আছে এমন ডিভাইসে চেষ্টা করুন, অথবা পরামর্শটি পড়ুন।', 'No on-device English voice is available. Try a device with an English voice, or read the advice on this page.')
         : status === 'audio-error'
           ? t('অডিও চালু করা যায়নি। আবার শুনুন চাপুন, অথবা পরামর্শটি পড়ুন।', 'Audio could not play. Tap Listen to retry, or read the advice on this page.')
           : '';
 
-  if (!text) return null;
+  if (!text) {
+    return language === 'en' && bangla.some(Boolean) ? (
+      <p className="text-[11px] text-slate-700">
+        English audio is not available for this advice. Switch to বাংলা to listen in Bengali.
+      </p>
+    ) : null;
+  }
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -197,7 +214,7 @@ export function AdvisoryListenButton({ advisoryText, actionItems, compact = fals
         type="button"
         onClick={() => toggle()}
         aria-label={label}
-        title={active ? label : t('বাংলায় শুনুন', 'Listen in Bengali')}
+        title={active ? label : t('বাংলায় শুনুন', 'Listen in English')}
         className={`inline-flex items-center gap-1.5 border font-semibold transition ${
           compact ? 'rounded-full px-3 py-1 text-[11px]' : 'rounded-xl p-2 text-xs'
         } ${
@@ -208,6 +225,9 @@ export function AdvisoryListenButton({ advisoryText, actionItems, compact = fals
         <span>{label}</span>
       </button>
       <span className="text-[11px] text-slate-700" role="status">{feedback}</span>
+      {language === 'en' && englishFromRulebook && (
+        <span className="text-[11px] text-slate-700">English audio reads the matched rulebook guidance.</span>
+      )}
       {onlineAvailable && !active && (
         <div className="w-full space-y-1 text-[11px] text-slate-700">
           <p>
@@ -221,7 +241,7 @@ export function AdvisoryListenButton({ advisoryText, actionItems, compact = fals
             onClick={() => toggle(true)}
             className="rounded-full border border-emerald-300 bg-white px-3 py-1 font-semibold text-emerald-800 hover:bg-emerald-50"
           >
-            {t('ব্রাউজারের অনলাইন বাংলা ভয়েস ব্যবহার করুন', 'Use browser online Bengali voice')}
+            {t('ব্রাউজারের অনলাইন বাংলা ভয়েস ব্যবহার করুন', 'Use browser online English voice')}
           </button>
         </div>
       )}

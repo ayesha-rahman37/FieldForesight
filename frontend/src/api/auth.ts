@@ -38,6 +38,10 @@ export const googleOAuthLogin = async (credential: string): Promise<LoginRespons
   return response.data;
 };
 
+export const linkGoogleAccount = async (credential: string, password: string): Promise<void> => {
+  await api.post('/api/auth/oauth/google/link', { credential, password });
+};
+
 export const getMe = async (): Promise<User> => {
   const response = await api.get<User>('/api/auth/me');
   return response.data;

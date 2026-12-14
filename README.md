@@ -19,7 +19,7 @@ FieldForesight is an academic agricultural decision-support platform that combin
 - **Scenario comparison:** When a compatible Dashboard forecast is available, compare the baseline yield with estimates under adjusted rainfall or temperature. Missing model results are shown as unavailable.
 - **Farmer-friendly chat:** The assistant uses colloquial Bangla and Banglish search hints and asks for clarification when a crop question is ambiguous.
 - **Crop guidance:** When no specific rule matches, the dashboard can show general, sourced crop guidance separately from field warnings and weather-triggered actions.
-- **Listen in Bangla:** The advisory reads aloud with a supported Bengali browser voice. A local voice is preferred; an available online browser voice is used only after the farmer explicitly chooses it.
+- **Listen in Bangla or English:** The advisory reads aloud in the selected interface language when matching advice and a browser voice are available. A local voice is preferred; a browser online voice is used only after the user explicitly chooses it.
 - **Seven-day weather:** Forecast dates and update times use Asia/Dhaka. Partial or stale results are labelled. The 7Timer! fallback shows only the temperature highs and lows it provides; missing rain, humidity and wind are not treated as zero.
 - **REST API:** FastAPI endpoints with interactive API documentation.
 
@@ -125,6 +125,24 @@ Copy-Item .env.example .env
 Open `.env` and add your own credentials. At minimum, set a valid `GROQ_API_KEY` and `GROQ_MODEL=openai/gpt-oss-120b` for the chatbot. Never commit `.env` or real API credentials to GitHub.
 
 The example file documents Groq, database, frontend-origin, optional Sentinel Hub, Neo4j, and MCP configuration. Only configure optional integrations that you actually use.
+
+#### Optional Google Sign-In
+
+Keep password sign-in available. To enable Google authentication, configure the
+same Google Web client ID as `VITE_GOOGLE_CLIENT_ID` when building the frontend
+and as `GOOGLE_CLIENT_ID` in the backend environment. Add only the intended
+frontend origins to the Google Web application's authorized JavaScript origins.
+For a staging check, use a separate test account and verify that the flow
+returns to the dashboard. See the [Google Identity Services setup guide](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
+
+FieldForesight uses Google's verified ID token for authentication, not access to
+Gmail, Drive or contacts. It retains the Google account identifier used for
+sign-in and the email address needed by the account system, not the raw token,
+profile photo or Google password. A matching email no longer automatically links
+an existing password account. To link one, sign in with the FieldForesight
+password, open **Edit profile**, and confirm the current password and the
+matching verified Google email. New Google-created accounts use a random local
+username and require a verified Gmail or Google Workspace address.
 
 ### 5. Start the backend
 
