@@ -55,3 +55,18 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
   }
   return fallback;
 }
+
+/** Auth-specific handling for a sleeping or unreachable API, without changing
+ * validation errors or treating a timed-out registration as a definite failure. */
+export function getAuthErrorMessage(error: unknown, fallback: string, language: string): string {
+  const shaped = error as { code?: string; response?: { status?: number; data?: { detail?: unknown } } } | null | undefined;
+  const status = shaped?.response?.status;
+  if (shaped?.code === 'ECONNABORTED' || shaped?.code === 'ETIMEDOUT' ||
+      shaped?.code === 'ERR_NETWORK' || status === 502 || status === 504 ||
+      (status === 503 && !formatApiDetail(shaped?.response?.data?.detail))) {
+    return language === 'bn'
+      ? 'সার্ভার থেকে সময়মতো উত্তর পাওয়া যায়নি। কিছুক্ষণ পর আবার সাইন ইন করুন। নতুন অ্যাকাউন্ট তৈরি করে থাকলে পুনরায় নিবন্ধনের আগে সাইন ইন করে দেখুন।'
+      : 'The server did not respond in time. Please try signing in again shortly. If you just registered, try signing in before creating another account.';
+  }
+  return getApiErrorMessage(error, fallback);
+}

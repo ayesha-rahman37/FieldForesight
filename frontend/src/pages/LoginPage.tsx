@@ -7,7 +7,7 @@ import { useComingSoon } from '../context/ComingSoonContext';
 import { loginUser } from '../api/auth';
 import { RealGoogleSignInButton, googleSignInAvailable } from '../components/auth/RealGoogleSignInButton';
 import { translateAuthError } from '../utils/emailValidator';
-import { getApiErrorMessage } from '../api/apiError';
+import { getAuthErrorMessage } from '../api/apiError';
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -54,9 +54,10 @@ export const LoginPage: React.FC = () => {
       }
       navigate(afterLogin, { replace: true });
     } catch (err: unknown) {
-      const detail = getApiErrorMessage(
+      const detail = getAuthErrorMessage(
         err,
         t('লগইন ব্যর্থ হয়েছে। ইউজারনেম এবং পাসওয়ার্ড পরীক্ষা করুন।', 'Login failed. Please check your username and password.'),
+        language,
       );
       setError(detail);
     } finally {

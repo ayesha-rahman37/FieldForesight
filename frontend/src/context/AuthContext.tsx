@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import type { User } from '../features/personalization/types';
 import { getMe, logoutUser, googleOAuthLogin } from '../api/auth';
 
@@ -20,18 +20,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  const loadCurrentUser = async () => {
+  const latestLoad = useRef(0);
+  const loadCurrentUser = async (requireSession = false) => {
+    const requestId = ++latestLoad.current;
     try {
       const u = await getMe();
-      setUser(u);
-      setToken('cookie-session');
+      if (requestId === latestLoad.current) {
+        setUser(u);
+        setToken('cookie-session');
+      }
       return true;
     } catch (err) {
-      setToken(null);
-      setUser(null);
+      if (requestId === latestLoad.current) {
+        setToken(null);
+        setUser(null);
+      }
+      // A successful authentication POST is not enough: the session cookie
+      // must also be accepted by /me. Surface that failure to the form.
+      if (requireSession) throw err;
       return false;
     } finally {
-      setLoading(false);
+      if (requestId === latestLoad.current) setLoading(false);
     }
   };
 
@@ -42,16 +51,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (_token?: string) => {
     // The session cookie is set by the login response; just load /me.
     void _token;
-    await loadCurrentUser();
+    await loadCurrentUser(true);
   };
 
   const loginWithGoogle = async (credential: string) => {
     await googleOAuthLogin(credential);
-    if (!(await loadCurrentUser())) throw new Error("Google authentication failed.");
+    await loadCurrentUser(true);
   };
 
   const logout = async () => {
+    ++latestLoad.current;
     await logoutUser();
+    setLoading(false);
     localStorage.removeItem('fieldforesight_active_forecast');
     setToken(null);
     setUser(null);

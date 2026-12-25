@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { translateAuthError } from '../../utils/emailValidator';
-import { formatApiDetail } from '../../api/apiError';
+import { getAuthErrorMessage } from '../../api/apiError';
 
 interface GoogleCredential { credential?: string; state?: string }
 interface GoogleIdentity {
@@ -87,10 +87,9 @@ export function RealGoogleSignInButton({ onError, onLink }: RealGoogleSignInButt
         target.startsWith('/') && !target.startsWith('//') && !target.includes('\\') ? target : '/dashboard'
       );
     } catch (error: unknown) {
-      const response = error as { response?: { data?: { detail?: unknown } }; message?: string };
-      const detail = formatApiDetail(response?.response?.data?.detail) || response?.message || '';
-      options.onError?.(translateAuthError(detail, options.language)
-        || (isBangla ? 'গুগল সাইন-ইন সম্পন্ন হয়নি।' : 'Google authentication failed.'));
+      const detail = getAuthErrorMessage(error,
+        isBangla ? 'গুগল সাইন-ইন সম্পন্ন হয়নি।' : 'Google authentication failed.', options.language);
+      options.onError?.(translateAuthError(detail, options.language));
     } finally {
       inFlight.current = false;
       setVerifying(false);
