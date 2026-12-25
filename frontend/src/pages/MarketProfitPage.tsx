@@ -2,10 +2,11 @@ import { PlanningPageHeader } from '../components/layout/PlanningPageHeader';
 import { MarketReferenceCard } from '../features/MarketReferenceCard';
 import { CurrentMarketFeed } from './AgriUpdatesPage'
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import api from '../api/client';
 import { useLanguage } from '../context/LanguageContext';
-import { calculateProfit, localDate, type ProfitInputs } from '../features/marketProfit';
+import { calculateProfit, localDate, minimumBreakEvenQuote, type ProfitInputs } from '../features/marketProfit';
+import { ProfitLossGuidance, useProfitPresentation } from '../features/ProfitOutcome';
 
 const inputClass = 'mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900';
 const box = 'rounded-2xl border border-emerald-100 bg-white p-5 sm:p-7';
@@ -13,10 +14,11 @@ const format = (value: number) => value.toLocaleString('en-BD', {maximumFraction
 export function MarketProfitPage() {
   const {t} = useLanguage();
   const [query] = useSearchParams();
+  const revision: ProfitInputs | undefined = useLocation().state?.revise;
   const [fields, setFields] = useState({
-    crop: query.get('crop') ?? '', district: query.get('district') ?? '', season: query.get('season') ?? '',
-    yieldValue: query.get('yield') ?? '', hectares: '', price: '', production: '', selling: '',
-    quoteDate: '', source: '',
+    crop: revision?.crop ?? query.get('crop') ?? '', district: revision?.district ?? query.get('district') ?? '', season: revision?.season ?? query.get('season') ?? '',
+    yieldValue: String(revision?.yield_t_ha ?? query.get('yield') ?? ''), hectares: String(revision?.hectares ?? ''), price: String(revision?.price_bdt_kg ?? ''), production: String(revision?.production_bdt ?? ''), selling: String(revision?.selling_bdt ?? ''),
+    quoteDate: revision?.quote_date ?? '', source: revision?.source ?? '',
   });
   const [estimate, setEstimate] = useState<ProfitInputs>();
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -34,6 +36,7 @@ export function MarketProfitPage() {
     setFields(prev => ({...prev, [key]: value})); setEstimate(undefined); setSaveState('idle');
   };
   const amounts = estimate && calculateProfit(estimate);
+  const outcome = useProfitPresentation(amounts?.profit_bdt ?? 0);
   return <main className="min-h-screen bg-slate-50/70 p-4 sm:p-8">
     <div className="mx-auto max-w-6xl space-y-5">
       <PlanningPageHeader title={t('বাজারদর ও লাভ', 'Market & Profit')} description={t('বিক্রির কোট, সম্ভাব্য ফলন ও খরচ দিয়ে লাভের আনুমানিক হিসাব করুন।', 'Estimate profit from your own selling quote, expected yield, and costs.')} />
@@ -48,6 +51,7 @@ export function MarketProfitPage() {
           quote_date: fields.quoteDate, source: fields.source.trim()});
       }}>
         <h2 className="text-xl font-bold text-emerald-950">{t("নিজের বিক্রয়দরে লাভের হিসাব", "Estimate profit from your own selling price")}</h2>
+        {revision && <p className="text-sm text-slate-700">{t('এটি আগের পরিকল্পনার কপি। নতুন দর ও খরচ যাচাই করুন; আগের পরিকল্পনা বদলাবে না।', 'This is a copy of your saved plan. Verify the new quote and costs; your previous plan will stay unchanged.')}</p>}
         <fieldset disabled={saveState === "saving"} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
           <label>{t('ফসল','Crop')}<input className={inputClass} required maxLength={100} value={fields.crop} onChange={e => set('crop',e.target.value)} /></label>
@@ -81,9 +85,10 @@ export function MarketProfitPage() {
         <dl className="grid gap-3 sm:grid-cols-2">
           <div><dt>{t('মোট ফসল','Total harvest')}</dt><dd className="font-bold">{format(amounts.harvest_kg)} kg</dd></div>
           <div><dt>{t('মোট আয়','Gross revenue')}</dt><dd className="font-bold">৳{format(amounts.revenue_bdt)}</dd></div>
-          <div><dt>{t('খরচ বাদে লাভ/লোকসান','Net profit / loss')}</dt><dd className={'font-bold ' + (amounts.profit_bdt < 0 ? 'text-red-700' : 'text-emerald-800')}>৳{format(amounts.profit_bdt)}</dd></div>
-          <div><dt>{t('খরচ ওঠাতে ন্যূনতম দর','Break-even price')}</dt><dd className="font-bold">{amounts.break_even_bdt_kg === null ? t('ফলন শূন্য','No harvest') : '৳' + format(amounts.break_even_bdt_kg) + '/kg'}</dd></div>
+          <div className={outcome.className}><dt className="font-semibold">{outcome.label}</dt><dd className="text-xl font-bold">{outcome.amount}</dd></div>
+          <div><dt>{t('খরচ ওঠাতে ন্যূনতম দর','Break-even price')}</dt><dd className="font-bold">{amounts.break_even_bdt_kg === null ? t('ফলন শূন্য','No harvest') : '৳' + format(minimumBreakEvenQuote(amounts.break_even_bdt_kg)!) + '/kg'}</dd></div>
         </dl>
+        <ProfitLossGuidance inputs={estimate} />
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" onClick={() => void save()} disabled={saveState === 'saving' || saveState === 'saved'}
             className="rounded-lg bg-emerald-800 px-4 py-2 font-semibold text-white disabled:opacity-60">
