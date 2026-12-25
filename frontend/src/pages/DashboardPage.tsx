@@ -25,7 +25,7 @@ import { SimulationScenariosCard } from '../features/forecast/SimulationScenario
 import { RegionalContextCard } from '../features/forecast/RegionalContextCard';
 import { AdvisoryRisksCard } from '../features/forecast/AdvisoryRisksCard';
 import { WeatherForecastCard } from '../features/forecast/WeatherForecastCard';
-import { SeasonalYieldCard } from '../features/forecast/SeasonalYieldCard';
+import { ProjectedYieldCard } from '../features/forecast/ProjectedYieldCard';
 import { TodaysActionsCard } from '../features/forecast/TodaysActionsCard';
 import { WarningCards, useFieldWarnings } from '../features/advisory/WarningCards';
 import { LiveAgriNewsTicker } from '../features/forecast/LiveAgriNewsTicker';
@@ -240,7 +240,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               '/yield-insights?' + new URLSearchParams({ crop: selectedCrop, region: selectedRegion, season: selectedSeason }).toString()
             }>{t('মৌসুমি ফলন দেখুন', 'View Seasonal Yield')}</Link>
           </div>
-            {selectedRegion && <SeasonalYieldCard crop={selectedCrop} district={selectedRegion} lockedSeason={selectedSeason || undefined} />}
+
             {renderParameters()}
             {renderTodaysActions()}
           {selectedRegion && (
@@ -421,7 +421,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-4">
           <div className="order-3 lg:order-none">
           <ErrorBoundary featureName={t('ফলন পূর্বাভাস', 'Projected Yield')}>
-            <SeasonalYieldCard crop={selectedCrop} district={selectedRegion} lockedSeason={selectedSeason} suppliedReport={report!} compact />
+            <ProjectedYieldCard predictedYield={displayedYield} region={selectedRegion} method={report!.selected_model} />
           </ErrorBoundary>
           </div>
 
