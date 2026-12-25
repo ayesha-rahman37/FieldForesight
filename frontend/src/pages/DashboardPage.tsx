@@ -1,13 +1,14 @@
 import { apiDocsUrl } from '../api/docs';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Phone, Sprout, BarChart3, Satellite, ShieldAlert, Sparkles, RotateCcw } from 'lucide-react';
 import { Loader } from '../components/common/Loader';
 import { ErrorState } from '../components/common/ErrorState';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { useLanguage } from '../context/LanguageContext';
 import type { DashboardSection } from '../components/layout/DashboardNav';
-import api from '../api/client';
+import { fetchSeasonalReport, findSeasonalForecast, planningPath, readPlanningSelection, selectionFromSearch, storePlanningSelection, type SeasonalForecast, type SeasonalReport } from '../api/seasonalYield';
+import type { WeatherForecastResponse } from '../api/weather';
 import type { CropPlanResponse } from '../api/dataOwnership';
 import { fetchCrops, fetchRegions } from '../api/auth';
 import { MyDataPanel } from '../features/personalization/MyDataPanel';
@@ -16,11 +17,9 @@ import { AdminPanel } from '../features/admin/AdminPanel';
 import { ProtectedRoute } from '../components/common/ProtectedRoute';
 import { useAuth } from '../context/AuthContext';
 import { useChat } from '../context/ChatContext';
-import type { ScenarioResponse } from '../features/scenario-planner/types';
 
 // Dashboard Cards
 import { ParametersCard } from '../features/forecast/ParametersCard';
-import { ProjectedYieldCard } from '../features/forecast/ProjectedYieldCard';
 import { VegetationDriverCard } from '../features/forecast/VegetationDriverCard';
 import { SimulationScenariosCard } from '../features/forecast/SimulationScenariosCard';
 import { RegionalContextCard } from '../features/forecast/RegionalContextCard';
@@ -36,20 +35,6 @@ interface DashboardPageProps {
   initialRegion?: string;
 }
 
-interface PredictionData {
-  prediction_id: number;
-  predicted_yield: number;
-  lower_bound: number;
-  upper_bound: number;
-  season: string;
-  message: string;
-  model_version?: string;
-  dataset_version?: string;
-  training_records?: number;
-}
-
-const STORAGE_KEY = 'fieldforesight_active_forecast';
-
 const SEASONS_BY_CROP: Record<string, string[]> = {
   Rice: ['Aus', 'Aman', 'Boro'],
   Maize: ['Rabi', 'Kharif'],
@@ -62,47 +47,7 @@ const SEASONS_BY_CROP: Record<string, string[]> = {
 
 const defaultSeasonFor = (crop: string): string => SEASONS_BY_CROP[crop]?.[0] ?? '';
 
-interface StoredForecast {
-  crop: string;
-  region: string;
-  season: string;
-  variety: string;
-  prediction: PredictionData;
-  predictionId: number | null;
-  croppingType?: string;
-  simRainfallAdj?: number;
-  simTempAdj?: number;
-  scenarioResult?: ScenarioResponse | null;
-}
-
-const forecastKey = (crop: string, region: string, season: string, variety: string, croppingType: string) =>
-  JSON.stringify([crop, region, season, variety, croppingType]);
-
-const getStoredForecast = (): StoredForecast | null => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as StoredForecast;
-  } catch {
-    return null;
-  }
-};
-
-const saveForecastToStorage = (data: StoredForecast) => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  } catch {
-    // Ignore storage quota / access issues
-  }
-};
-
-const clearForecastFromStorage = () => {
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Ignore storage issues
-  }
-};
+const forecastKey = (crop: string, region: string, season: string) => JSON.stringify([crop,region,season]);
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({
   initialCrop = '',
@@ -111,6 +56,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const { user, loading: authLoading } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
+  const navigate = useNavigate();
   const { setPageContext } = useChat();
 
   const getTabFromURL = (): DashboardSection => {
@@ -120,176 +66,97 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     return 'overview';
   };
 
-  const savedForecast = getStoredForecast();
+  const querySelection = selectionFromSearch(location.search);
+  const storedSelection = readPlanningSelection(user?.id);
+  const initialSelection = { ...storedSelection, ...Object.fromEntries(Object.entries(querySelection).filter(([,v]) => v)) };
 
   const [activeSection, setActiveSection] = useState<DashboardSection>(getTabFromURL());
   const [crops, setCrops] = useState<string[]>([]);
   const [regions, setRegions] = useState<string[]>([]);
 
-  const [selectedCrop, setSelectedCrop] = useState(initialCrop || savedForecast?.crop || '');
-  const [selectedRegion, setSelectedRegion] = useState(initialRegion || savedForecast?.region || '');
-  const [selectedSeason, setSelectedSeason] = useState(
-    savedForecast?.season || defaultSeasonFor(initialCrop || savedForecast?.crop || '')
-  );
-  const [selectedVariety, setSelectedVariety] = useState<string>(savedForecast?.variety || 'HYV');
-  const [selectedCroppingType, setSelectedCroppingType] = useState<string>(savedForecast?.croppingType || 'single');
-
-  const [baselineKey, setBaselineKey] = useState(() => savedForecast
-    ? forecastKey(savedForecast.crop, savedForecast.region, savedForecast.season, savedForecast.variety, savedForecast.croppingType || 'single')
-    : '');
-  const [prediction, setPrediction] = useState<PredictionData | null>(savedForecast?.prediction || null);
-  const [scenarioResult, setScenarioResult] = useState<ScenarioResponse | null>(null);
-  const [simRainfallAdj, setSimRainfallAdj] = useState<number>(0);
-  const [simTempAdj, setSimTempAdj] = useState<number>(0);
-  const [predictionId, setPredictionId] = useState<number | null>(savedForecast?.predictionId ?? savedForecast?.prediction?.prediction_id ?? null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(false);
-  const [forecastStarted, setForecastStarted] = useState(Boolean(savedForecast?.prediction));
-  const [savedPlan, setSavedPlan] = useState<CropPlanResponse | null>(null);
+  const [selectedCrop, setSelectedCrop] = useState(initialCrop || initialSelection.crop || '');
+  const [selectedRegion, setSelectedRegion] = useState(initialRegion || initialSelection.region || '');
+  const [selectedSeason, setSelectedSeason] = useState(initialSelection.season || defaultSeasonFor(initialCrop || initialSelection.crop || ''));
+  const [selectedVariety, setSelectedVariety] = useState('HYV');
+  const [selectedCroppingType, setSelectedCroppingType] = useState('single');
+  const [baselineKey,setBaselineKey] = useState('');
+  const [prediction,setPrediction] = useState<SeasonalForecast | null>(null);
+  const [report,setReport] = useState<SeasonalReport | null>(null);
+  const [weather,setWeather] = useState<WeatherForecastResponse | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
+  const [loading,setLoading] = useState(false);
+  const [error,setError] = useState(false);
+  const [forecastStarted,setForecastStarted] = useState(false);
+  const [savedPlan,setSavedPlan] = useState<CropPlanResponse | null>(null);
 
   useEffect(() => {
     setActiveSection(getTabFromURL());
   }, [location.search]);
 
-  useEffect(() => {
-    setPageContext({
-      crop: selectedCrop || undefined,
-      region: selectedRegion || undefined,
-      predicted_yield: prediction?.predicted_yield ?? null,
-    });
-  }, [selectedCrop, selectedRegion, prediction, setPageContext]);
-
-  const mountRef = useRef(false);
-
-  const runForecast = useCallback(
-    async (
-      crop = selectedCrop,
-      region = selectedRegion,
-      variety = selectedVariety,
-      season = selectedSeason
-    ) => {
-      if (!crop || !region || !season) return;
-      setForecastStarted(true);
-      setLoading(true);
-      setError(false);
-      setScenarioResult(null);
-      setSimRainfallAdj(0);
-      setSimTempAdj(0);
-      try {
-        const res = await api.post<PredictionData>('/api/predict', {
-          crop,
-          region,
-          season,
-          variety,
-          cropping_type: selectedCroppingType,
-        });
-        setBaselineKey(forecastKey(crop, region, res.data.season || season, variety, selectedCroppingType));
-        setPrediction(res.data);
-        setPredictionId(res.data.prediction_id ?? null);
-        saveForecastToStorage({
-          crop,
-          region,
-          season: res.data.season || season,
-          variety,
-          croppingType: selectedCroppingType,
-          prediction: res.data,
-          predictionId: res.data.prediction_id ?? null,
-          simRainfallAdj: 0,
-          simTempAdj: 0,
-          scenarioResult: null,
-        });
-      } catch {
-        setError(true);
-        setPrediction(null);
-        setPredictionId(null);
-        clearForecastFromStorage();
-      } finally {
-        setLoading(false);
-      }
-    },
-    [selectedCrop, selectedRegion, selectedSeason, selectedCroppingType, selectedVariety]
-  );
-
-  useEffect(() => {
-    if (mountRef.current) return;
-    mountRef.current = true;
-
-    Promise.all([fetchCrops(), fetchRegions()])
-      .then(([cList, rList]) => {
-        setCrops(cList);
-        setRegions(rList);
-        if (initialCrop) setSelectedCrop(initialCrop);
-        if (initialRegion) setSelectedRegion(initialRegion);
-      })
-      .catch((err) => {
-        console.warn('Failed to fetch crops/regions list:', err);
-      });
-
-    // If no active prediction in localStorage, check if user has a saved prediction in account history
-    if (!savedForecast && user) {
-      api
-        .get<any[]>('/api/predictions/history')
-        .then((res) => {
-          if (res.data && res.data.length > 0 && !getStoredForecast()) {
-            const latest = res.data[0];
-            const restoredPred: PredictionData = {
-              prediction_id: latest.id,
-              predicted_yield: latest.predicted_yield,
-              lower_bound: latest.lower_bound,
-              upper_bound: latest.upper_bound,
-              season: latest.season || defaultSeasonFor(latest.crop),
-              message: `Restored from your account history (${latest.crop} in ${latest.region})`,
-              model_version: 'persisted-history-v1',
-            };
-            setSelectedCrop(latest.crop);
-            setSelectedRegion(latest.region);
-            setSelectedSeason(latest.season || defaultSeasonFor(latest.crop));
-            if (latest.variety) setSelectedVariety(latest.variety);
-            setSelectedCroppingType(latest.cropping_type || "single");
-            setBaselineKey(forecastKey(latest.crop, latest.region, latest.season || defaultSeasonFor(latest.crop), latest.variety || 'HYV', latest.cropping_type || 'single'));
-            setPrediction(restoredPred);
-            setPredictionId(latest.id);
-            setForecastStarted(true);
-            saveForecastToStorage({
-              crop: latest.crop,
-              region: latest.region,
-              season: latest.season || defaultSeasonFor(latest.crop),
-              variety: latest.variety || 'HYV',
-              croppingType: latest.cropping_type || 'single',
-              prediction: restoredPred,
-              predictionId: latest.id,
-              simRainfallAdj: 0,
-              simTempAdj: 0,
-            });
-          }
-        })
-        .catch(() => {
-          // If unauthorized or network error, ignore
-        });
-    }
-  }, [initialCrop, initialRegion]);
-
-  useEffect(() => {
-    if (initialCrop) setSelectedCrop(initialCrop);
-    if (initialRegion) setSelectedRegion(initialRegion);
-  }, [initialCrop, initialRegion]);
-
-  const currentForecastKey = forecastKey(selectedCrop, selectedRegion, selectedSeason, selectedVariety, selectedCroppingType);
-  const baselineReady = !!prediction && !loading && !error && baselineKey === currentForecastKey;
-  const activeScenario = baselineReady ? scenarioResult : null;
-  const baseYield = prediction?.predicted_yield ?? 0;
-  const displayedYield = activeScenario ? activeScenario.adjusted_yield : baseYield;
-  const displayedLower = activeScenario
-    ? activeScenario.lower_bound
-    : prediction?.lower_bound ?? 0;
-  const displayedUpper = activeScenario
-    ? activeScenario.upper_bound
-    : prediction?.upper_bound ?? 0;
-  const baselineDelta = activeScenario ? activeScenario.adjusted_yield - activeScenario.original_yield : 0;
+  const currentForecastKey = forecastKey(selectedCrop,selectedRegion,selectedSeason);
+  const baselineReady = !!prediction && !!report && !loading && !error && baselineKey===currentForecastKey;
+  const displayedYield = baselineReady ? prediction.yield_t_ha : 0;
   const fieldWarnings = useFieldWarnings({
     crop: selectedCrop, region: selectedRegion, season: selectedSeason,
     variety: selectedVariety, yieldVal: displayedYield,
   }, !!user && baselineReady && activeSection === 'overview');
+
+  useEffect(() => {
+    setPageContext({
+      crop: selectedCrop || undefined, region: selectedRegion || undefined,
+      predicted_yield: baselineReady ? displayedYield : null,
+    });
+  },[selectedCrop,selectedRegion,baselineReady,displayedYield,setPageContext]);
+
+  useEffect(() => {
+    if (activeSection !== 'overview' || !selectedCrop || !selectedRegion || !selectedSeason) return;
+    const selection = {crop:selectedCrop,region:selectedRegion,season:selectedSeason};
+    storePlanningSelection(user?.id,selection);
+    const params = new URLSearchParams(location.search);
+    params.set('crop',selection.crop); params.set('region',selection.region); params.set('season',selection.season);
+    const search = '?' + params.toString();
+    if (search !== location.search) navigate({pathname:location.pathname,search},{replace:true});
+  }, [selectedCrop,selectedRegion,selectedSeason,activeSection,location.pathname,location.search,navigate,user?.id]);
+
+  const runForecast = useCallback(async () => {
+    if (!selectedCrop || !selectedRegion || !selectedSeason) return;
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current=controller;
+    setForecastStarted(true); setLoading(true); setError(false);
+    setPrediction(null); setReport(null); setWeather(null); setBaselineKey('');
+    try {
+      const data = await fetchSeasonalReport(controller.signal);
+      if (controller.signal.aborted) return;
+      const result = findSeasonalForecast(data,{crop:selectedCrop,region:selectedRegion,season:selectedSeason});
+      if (!result) { setError(true); return; }
+      setBaselineKey(forecastKey(selectedCrop,selectedRegion,selectedSeason));
+      setReport(data); setPrediction(result);
+    } catch {
+      if (!controller.signal.aborted) setError(true);
+    } finally {
+      if (!controller.signal.aborted) setLoading(false);
+    }
+  },[selectedCrop,selectedRegion,selectedSeason]);
+
+  useEffect(() => {
+    requestRef.current?.abort(); setLoading(false); setError(false);
+    setPrediction(null); setReport(null); setWeather(null); setBaselineKey(''); setForecastStarted(false);
+    return () => requestRef.current?.abort();
+  },[currentForecastKey]);
+
+  useEffect(() => {
+    let alive=true;
+    Promise.all([fetchCrops(),fetchRegions()]).then(([cList,rList]) => {
+      if (!alive) return;
+      setCrops(cList); setRegions(rList);
+    }).catch(console.warn);
+    return () => {alive=false};
+  },[]);
+  useEffect(() => {
+    if (initialCrop) setSelectedCrop(initialCrop);
+    if (initialRegion) setSelectedRegion(initialRegion);
+  },[initialCrop,initialRegion]);
 
   const handlePresetSelect = (presetCrop: string, presetRegion: string, presetSeason?: string) => {
     setSelectedCrop(presetCrop);
@@ -306,13 +173,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   };
 
   const handleClearForecast = () => {
-    clearForecastFromStorage();
-    setPrediction(null);
-    setPredictionId(null);
-    setScenarioResult(null);
-    setSimRainfallAdj(0);
-    setSimTempAdj(0);
-    setForecastStarted(false);
+    requestRef.current?.abort();
+    setPrediction(null); setReport(null); setWeather(null); setBaselineKey('');
+    setLoading(false); setError(false); setForecastStarted(false);
   };
 
   const renderParameters = () => (
@@ -358,20 +221,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       );
     }
 
-    if ((error || !prediction) && forecastStarted && !loading) {
+    if ((error || !baselineReady) && forecastStarted && !loading) {
       return (
         <section className="bg-white rounded-2xl p-8 shadow-xs border border-slate-200">
           <ErrorState
             message={t(
               'পূর্বাভাস গণনা করতে সমস্যা হয়েছে। অনুগ্রহ করে পুনরায় চেষ্টা করুন।',
-              'Failed to calculate prediction. Please try again.'
+              'No validated seasonal estimate is available for these selections. Try again or choose another crop, district and season.'
             )}
             onRetry={() => void runForecast()}
           />
           <div className="mt-5 space-y-4">
             <p className="text-sm text-slate-600">
               {t('লাইভ ব্যক্তিগত পূর্বাভাস এখন পাওয়া যাচ্ছে না। নিচের মৌসুমি অনুমানে আজকের আবহাওয়া বা তোমার জমির তথ্য ধরা হয়নি।',
-                'The live personalized forecast is unavailable. The seasonal estimate below does not include current weather or farm inputs.')}
+                'Seasonal yield depends on available historical crop, district and season data. Current weather and farm inputs are advisory context, not forecast inputs.')}
             </p>
             <Link className="font-semibold text-emerald-700 underline" to={
               '/yield-insights?' + new URLSearchParams({ crop: selectedCrop, region: selectedRegion, season: selectedSeason }).toString()
@@ -391,7 +254,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       );
     }
 
-    if (!prediction) {
+    if (!baselineReady) {
       return (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* LEFT COLUMN (lg:col-span-4): Parameters Card */}
@@ -510,17 +373,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             <span className="text-xs font-bold text-slate-800">
               {t('সক্রিয় পূর্বাভাস:', 'Active Forecast:')}{' '}
-              <span className="text-emerald-850 font-extrabold">{selectedCrop}</span> ({selectedVariety}) —{' '}
+              <span className="text-emerald-850 font-extrabold">{selectedCrop}</span> ({selectedSeason}) —{' '}
               <span className="text-emerald-850 font-extrabold">{selectedRegion}</span>
             </span>
             <span className="text-[10px] bg-emerald-100 text-emerald-900 font-bold px-2 py-0.5 rounded-full border border-emerald-200">
               {displayedYield.toFixed(2)} t/ha
             </span>
-            {scenarioResult && (
-              <span className="text-[10px] bg-amber-50 text-amber-900 font-semibold px-2 py-0.5 rounded-full border border-amber-200">
-                {t('সিমুলেশন প্রয়োগকৃত', 'Simulation Applied')} ({simRainfallAdj > 0 ? `+${simRainfallAdj}% Rain` : simRainfallAdj < 0 ? `${simRainfallAdj}% Rain` : ''} {simTempAdj !== 0 ? `${simTempAdj > 0 ? `+${simTempAdj}` : simTempAdj}°C` : ''})
-              </span>
-            )}
           </div>
 
           <button
@@ -545,15 +403,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               crop={selectedCrop}
               region={selectedRegion}
               season={selectedSeason}
-              cropping_type={selectedCroppingType}
-              variety={selectedVariety}
-              baselineReady={baselineReady}
-              key={currentForecastKey + String(predictionId)}
-              onScenarioChange={(res, rf, temp) => {
-                setScenarioResult(res);
-                setSimRainfallAdj(rf);
-                setSimTempAdj(temp);
-              }}
+              baselineYield={displayedYield}
+              weather={weather?.region.toLowerCase() === selectedRegion.toLowerCase() ? weather : null}
+              key={currentForecastKey}
             />
           </ErrorBoundary>
           </div>
@@ -569,14 +421,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-4">
           <div className="order-3 lg:order-none">
           <ErrorBoundary featureName={t('ফলন পূর্বাভাস', 'Projected Yield')}>
-            <ProjectedYieldCard
-              predictedYield={displayedYield}
-              lowerBound={displayedLower}
-              upperBound={displayedUpper}
-              region={selectedRegion}
-              baselineDelta={baselineDelta}
-              modelVersion={prediction?.model_version ?? null}
-            />
+            <SeasonalYieldCard crop={selectedCrop} district={selectedRegion} lockedSeason={selectedSeason} suppliedReport={report!} compact />
           </ErrorBoundary>
           </div>
 
@@ -592,11 +437,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               season={selectedSeason}
               yieldVal={displayedYield}
               variety={selectedVariety}
-              predictionId={predictionId}
-              lowerBound={displayedLower}
-              upperBound={displayedUpper}
-              rainfallAdj={simRainfallAdj}
-              tempAdj={simTempAdj}
               warningCount={fieldWarnings.warningCount}
             />
           </ErrorBoundary>
@@ -625,9 +465,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <VegetationDriverCard
                 region={selectedRegion}
                 crop={selectedCrop}
-                predictionId={predictionId}
-                rainfallAdj={simRainfallAdj}
-                tempAdj={simTempAdj}
+                predictionId={null}
               />
             </ErrorBoundary>
           </div>
@@ -644,7 +482,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               </span>
             </div>
             <Link
-              to={`/yield-insights?crop=${encodeURIComponent(selectedCrop)}&region=${encodeURIComponent(selectedRegion)}`}
+              to={planningPath('/yield-insights',{crop:selectedCrop,region:selectedRegion,season:selectedSeason})}
               className="text-[#004741] hover:text-emerald-800 font-bold shrink-0 flex items-center gap-1 hover:underline"
             >
               <span>{t('ফলন ইনসাইট', 'Yield Insights')}</span>
@@ -654,10 +492,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
 
         {/* Next 7 Days Weather — full width below the columns so rows stay clear */}
-        {selectedRegion && forecastStarted && prediction && (
+        {selectedRegion && baselineReady && (
           <div className="order-4 lg:order-none lg:col-span-12">
             <ErrorBoundary featureName={t('আগামী ৭ দিনের আবহাওয়া', 'Next 7 Days Weather')}>
-              <WeatherForecastCard region={selectedRegion} days={7} />
+              <WeatherForecastCard region={selectedRegion} days={7} onForecast={setWeather} />
             </ErrorBoundary>
           </div>
         )}
@@ -684,7 +522,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <p className="mt-2 text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
                   {t(
                     'বাংলাদেশের ৬৪টি জেলার মেটা প্রফেট ইয়েল্ড মডেল, স্যাটেলাইট এনডিভিআই এবং এআই এগ্রোনমিক পরামর্শ নিরাপদে ব্যবহারের জন্য লগইন করুন।',
-                    'Access district-level Meta Prophet yield projections, satellite vegetation indices, and localized agricultural advisories securely.'
+                    'Access validated district-level seasonal planning estimates, vegetation context, and localized agricultural advisories securely.'
                   )}
                 </p>
                 <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -751,10 +589,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               FieldForesight Platform © {new Date().getFullYear()}.
             </span>
             <span>
-              All agricultural models calibrated for Bangladesh agro-ecological zones.
+              Seasonal estimates are compared with held-out historical observations. Not a field-specific guarantee.
             </span>
             <span className="inline-flex items-center text-[10px] font-bold tracking-wider px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
-              AI YIELD V2.4
+              SEASONAL PLANNING
             </span>
           </div>
           <div className="flex items-center gap-5 text-slate-500 font-medium">

@@ -60,39 +60,20 @@ export const RegionalContextCard: React.FC<RegionalContextCardProps> = ({ region
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           <h4 className="text-xs font-bold text-slate-900">
-            {t('আঞ্চলিক যাচাইকরণ নোট', 'Regional Validation Note')}
+            {t('আঞ্চলিক যাচাইকরণ নোট', 'Regional context')}
           </h4>
           <span className="px-1.5 py-0.5 rounded bg-emerald-200/80 text-emerald-900 text-[9px] font-extrabold uppercase tracking-wider">
-            CALIBRATED
+            CONTEXT
           </span>
         </div>
 
         {language === 'bn' ? (
-          <p key="context-bn" className="text-[11px] text-emerald-950/85 leading-relaxed mt-1 font-medium">
-            {years != null
-              ? <span>{formattedRegion} অঞ্চলের পূর্বাভাস মডেলগুলো বিগত {years} বছরের ঐতিহাসিক তথ্যের সাথে যাচাইকৃত।</span>
-              : <span>{formattedRegion} অঞ্চলের ঐতিহাসিক তথ্য লোড করা যায়নি।</span>}
-            {' '}
-            {ndviVal != null ? (
-              <>
-                <span>বর্তমান উপগ্রহ সূচক </span>
-                <strong className="font-bold text-slate-900">(NDVI {ndviVal}{ndviStatus ? `, status: ${ndviStatus}` : ''})</strong>
-                <span> জেলার মৌসুমি গড়ের কাছাকাছি রয়েছে।</span>
-              </>
-            ) : (
-              <span>উপগ্রহ NDVI এই মুহূর্তে পাওয়া যায়নি।</span>
-            )}
+          <p className="text-[11px] text-emerald-950/85 leading-relaxed mt-1 font-medium">
+            {formattedRegion}: {years != null ? `${years} বছরের ঐতিহাসিক রেকর্ডের প্রেক্ষাপট।` : 'ঐতিহাসিক তথ্য পাওয়া যায়নি।'} {ndviVal != null && `আঞ্চলিক NDVI ${ndviVal} (ক্যাশ); এটি মাঠের সরাসরি মাপ নয়।`}
           </p>
         ) : (
-          <p key="context-en" className="text-[11px] text-emerald-950/85 leading-relaxed mt-1 font-medium">
-            {years != null
-              ? <span>Prediction models for {formattedRegion} are calibrated against {years} years of historical data. </span>
-              : <span>Historical data for {formattedRegion} could not be loaded. </span>}
-            {ndviVal != null ? (
-              <span>Current satellite indicators <strong className="font-bold text-slate-900">(NDVI {ndviVal}{ndviStatus ? `, status: ${ndviStatus}` : ''})</strong> track near district seasonal average.</span>
-            ) : (
-              <span>Satellite NDVI is not available right now.</span>
-            )}
+          <p className="text-[11px] text-emerald-950/85 leading-relaxed mt-1 font-medium">
+            {years!=null ? `Historical context: ${years} years of records for ${formattedRegion}.` : `Historical data for ${formattedRegion} could not be loaded.`} {ndviVal!=null ? `Regional NDVI ${ndviVal}${ndviStatus ? ' ('+ndviStatus+')' : ''} (cached), not a field measurement.` : ''}
           </p>
         )}
       </div>
