@@ -1663,13 +1663,13 @@ rules:
       op: '>'
       value: 25
       unit: °C
-  condition_text: 'BAMIS: sustained temperature > 25 C reduces tuber formation; 29 C can inhibit it. Daily maximum > 25 C is a screening signal only; frost limit = null'
-  advice_en: Sustained temperatures above 25°C during potato tuber formation may reduce tuber formation; at 29°C it may stop. One daily maximum is not proof of damage. If heat persists, consult a local agricultural officer.
-  advice_bn: আলুর কন্দ গঠনের সময় একটানা ২৫°C-এর বেশি তাপমাত্রায় কন্দ গঠন কমতে পারে; ২৯°C-তে বন্ধও হতে পারে। এক দিনের সর্বোচ্চ তাপমাত্রা ক্ষতির প্রমাণ নয়। গরম অব্যাহত থাকলে স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন।
+  condition_text: 'temperature > 25 C: tuber formation decreases; 29 C: complete inhibition; frost limit = null'
+  advice_en: Warn of reduced or stopped tuber formation above those temperatures; no frost rule is set.
+  advice_bn: ওই তাপমাত্রার বেশি হলে আলু গঠন কমা বা বন্ধের সতর্কতা দিন; হিমের নিয়ম ঠিক করা নেই।
   source:
     name: BAMIS potato guidance
     page_or_section: ''
-    url: https://www.bamis.gov.bd/en/thresholds/1/all/52/
+    url: null
     edition: null
   enabled: true
   enabled_note: heat only
