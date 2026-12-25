@@ -127,7 +127,23 @@ def parse_national(html):
     published = read_date(heading[1][:50]) if heading else None
     if not published:
         raise ValueError("No publication date after the national heading")
-    return [item("জাতীয় কৃষি আবহাওয়া পরামর্শ বুলেটিন", published, NATIONAL, "national", 8)]
+    notice = item("জাতীয় কৃষি আবহাওয়া পরামর্শ বুলেটিন", published, NATIONAL, "national", 8)
+    # The validity window is distinct from the publication or fetch date.
+    # Include it only when BAMIS provides an explicit, well-formed period.
+    date_part = r"(\d{1,2})[./-](\d{1,2})[./-](20\d{2})"
+    period = re.search(
+        r"(?:সময়কাল|সময়কাল)\s*[:ঃ]?\s*" + date_part + r"\s*[-–—]\s*" + date_part,
+        text.translate(DIGITS),
+    )
+    if period:
+        try:
+            d1, m1, y1, d2, m2, y2 = map(int, period.groups())
+            start, end = date(y1, m1, d1), date(y2, m2, d2)
+            if start == published and start <= end and (end - start).days <= 31:
+                notice.update(valid_from=start.isoformat(), valid_until=end.isoformat())
+        except ValueError:
+            pass
+    return [notice]
 
 
 def parse_special(html):
