@@ -11,6 +11,20 @@ export const series = [
     "type": "Retail",
     "prices": [
       {
+        "date": "2026-12-24",
+        "low": 22.0,
+        "high": 30.0,
+        "source": "DAM daily bulletin",
+        "url": "https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-dam/2026/11/edb55c8c-c0f5-4960-b614-1949f8e38ca5.pdf#page=1"
+      },
+      {
+        "date": "2026-12-17",
+        "low": 25.0,
+        "high": 30.0,
+        "source": "DAM daily bulletin",
+        "url": "https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-dam/2026/11/edb55c8c-c0f5-4960-b614-1949f8e38ca5.pdf#page=1"
+      },
+      {
         "date": "2026-12-07",
         "low": 22.0,
         "high": 30.0,
@@ -37,6 +51,13 @@ export const series = [
     "type": "Wholesale",
     "prices": [
       {
+        "date": "2026-12-24",
+        "low": 39.0,
+        "high": 44.0,
+        "source": "Ministry of Food / DAM",
+        "url": "https://mofood.gov.bd/pages/static-pages/বাজারদর-694a53144b6f274a1ca54653"
+      },
+      {
         "date": "2026-12-08",
         "low": 40.0,
         "high": 45.0,
@@ -56,6 +77,13 @@ export const series = [
     "type": "Retail",
     "prices": [
       {
+        "date": "2026-12-24",
+        "low": 45.0,
+        "high": 52.0,
+        "source": "Ministry of Food / DAM",
+        "url": "https://mofood.gov.bd/pages/static-pages/বাজারদর-694a53144b6f274a1ca54653"
+      },
+      {
         "date": "2026-12-08",
         "low": 45.0,
         "high": 52.0,
@@ -74,6 +102,13 @@ export const series = [
     "marketBn": "ঢাকা",
     "type": "Wholesale",
     "prices": [
+      {
+        "date": "2026-12-24",
+        "low": 39.0,
+        "high": 44.0,
+        "source": "Ministry of Food / DAM",
+        "url": "https://mofood.gov.bd/pages/static-pages/বাজারদর-694a53144b6f274a1ca54653"
+      },
       {
         "date": "2026-12-08",
         "low": 41.0,
@@ -322,6 +357,20 @@ export const series = [
     "type": "Retail",
     "prices": [
       {
+        "date": "2026-12-24",
+        "low": 85.0,
+        "high": 100.0,
+        "source": "DAM daily bulletin",
+        "url": "https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-dam/2026/11/edb55c8c-c0f5-4960-b614-1949f8e38ca5.pdf#page=1"
+      },
+      {
+        "date": "2026-12-17",
+        "low": 90.0,
+        "high": 100.0,
+        "source": "DAM daily bulletin",
+        "url": "https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-dam/2026/11/edb55c8c-c0f5-4960-b614-1949f8e38ca5.pdf#page=1"
+      },
+      {
         "date": "2026-12-07",
         "low": 90.0,
         "high": 100.0,
@@ -348,6 +397,20 @@ export const series = [
     "type": "Retail",
     "prices": [
       {
+        "date": "2026-12-24",
+        "low": 30.0,
+        "high": 50.0,
+        "source": "DAM daily bulletin",
+        "url": "https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-dam/2026/11/edb55c8c-c0f5-4960-b614-1949f8e38ca5.pdf#page=1"
+      },
+      {
+        "date": "2026-12-17",
+        "low": 40.0,
+        "high": 60.0,
+        "source": "DAM daily bulletin",
+        "url": "https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-dam/2026/11/edb55c8c-c0f5-4960-b614-1949f8e38ca5.pdf#page=1"
+      },
+      {
         "date": "2026-12-07",
         "low": 60.0,
         "high": 100.0,
@@ -372,6 +435,25 @@ export const series = [
         "high": 20.0,
         "source": "DAM Dhaka Division",
         "url": "https://dam.dhakadiv.gov.bd/"
+      }
+    ]
+  },
+  {
+    "id": "[\"wheat\", \"loose wheat flour (atta)\", \"dhaka\", \"dhaka\", \"retail\"]",
+    "crop": "Wheat",
+    "product": "Loose wheat flour (atta)",
+    "bn": "খোলা আটা",
+    "district": "Dhaka",
+    "market": "Dhaka",
+    "marketBn": "ঢাকা",
+    "type": "Retail",
+    "prices": [
+      {
+        "date": "2026-12-24",
+        "low": 45.0,
+        "high": 50.0,
+        "source": "Ministry of Food / DAM",
+        "url": "https://mofood.gov.bd/pages/static-pages/বাজারদর-694a53144b6f274a1ca54653"
       }
     ]
   }

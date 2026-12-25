@@ -12,9 +12,9 @@ const checkedFormat = (language: string) => new Intl.DateTimeFormat(language ===
 const moneyFormat = (language: string) => new Intl.NumberFormat(language === 'bn' ? 'bn-BD' : 'en-GB', { maximumFractionDigits: 2 })
 type Feed<T> = { items: T[]; checked_ok: boolean; last_success: string | null; source: string }
 type Notice = { title: string; date: string; url: string; kind: 'national' | 'special' | 'news'; recent_days: number; valid_from?: string; valid_until?: string }
-type Quote = { crop: string; product: string; product_bn: string; tier: 'wholesale' | 'retail'; district: 'Dhaka'; date: string; min: number; max: number; unit: string; url: string }
+type Quote = { crop: string; product: string; product_bn: string; tier: 'wholesale' | 'retail'; district: string; market?: string; market_bn?: string; source?: string; date: string; min: number; max: number; unit: string; url: string }
 type News = { national: Feed<Notice>; special: Feed<Notice>; dae_news: Feed<Notice>; district_url: string }
-type Prices = Feed<Quote> & { market_directory: string }
+type Prices = Feed<Quote> & { market_directory: string; sources?: Array<Omit<Feed<Quote>, 'items'> & {name: string}> }
 const panel = 'rounded-3xl border border-emerald-200 p-5 text-slate-900 shadow-sm sm:p-6'
 const subtle = 'text-sm text-slate-600'
 const link = 'font-semibold text-emerald-800 underline underline-offset-4 hover:text-emerald-950'
@@ -111,21 +111,31 @@ export default function AgriUpdatesPage() {
   </main></div>
 }
 
-export function CurrentMarketFeed({ crop }: { crop: string }) {
+export function CurrentMarketFeed({ crop, district = '' }: { crop: string; district?: string }) {
   const { t, language } = useLanguage()
   const money = moneyFormat(language)
   const { data, state, refresh } = useSource<Prices>('prices')
-  const quotes = data?.items.filter(row => row.crop.toLowerCase() === crop.toLowerCase()) ?? []
+  const cropKey = crop.trim().toLowerCase()
+  const districtKey = district.trim().toLowerCase()
+  const matched = data?.items.filter(row => !cropKey || row.crop.toLowerCase() === cropKey || (cropKey === 'paddy' && row.crop === 'Rice')) ?? []
+  const local = matched.filter(row => row.district.toLowerCase() === districtKey && age(row.date) <= 7)
+  const quotes = districtKey && local.length ? matched.filter(row => row.district.toLowerCase() === districtKey) : matched
+  const sources = data?.sources ?? []
   return <section className={panel + " bg-white"} lang={language}>
     <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="text-xl font-semibold">{t('সরকারি বাজারদর আপডেট', 'Government Market Price Updates')}</h2><Retry run={refresh} loading={state === 'loading'} /></div>
     <p className="my-2 text-sm text-slate-600">{t('প্রকাশিত তারিখ ও বাজারের ধরন দেখুন। চাল/আটার দাম ধান/গমের খামারদর নয়। এখানে দেখানো দর লাভের হিসাবে বসানো হয় না।', 'Check the report date and market tier. Milled rice and atta prices are not farm-gate paddy or wheat prices. These quotes do not fill the profit calculator.')}</p>
-    {data && <UpdateNote feed={data} />}
+    {data && !sources.length && <UpdateNote feed={data} />}
+    {sources.map(source => <div className={subtle} key={source.name}>
+      <a className={link} href={source.source} target="_blank" rel="noreferrer">{source.name}</a>: {source.checked_ok ? t('উৎস যাচাই হয়েছে', 'Source checked') : t('এখন উৎস যাচাই করা যায়নি; তারিখসহ শেষ যাচাই করা তথ্য থাকলে দেখানো হচ্ছে', 'Source unavailable; dated last verified data shown when available')}.
+      {source.last_success && <>{t(' সর্বশেষ সফল যাচাই: ', ' Last successful check: ')}<time dateTime={source.last_success}>{checkedFormat(language).format(new Date(source.last_success))}</time>.</>}
+    </div>)}
+    {!!districtKey && state === 'ready' && !local.length && <p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t('নির্বাচিত জেলার সাম্প্রতিক যাচাই করা দর নেই। অন্য এলাকার দর কেবল তুলনার জন্য।', 'No recent verified quote for the selected district. Other markets are for context only.')}</p>}
     {state === 'failed' && <p role="status" className={subtle}>{t('স্বয়ংক্রিয় উৎস এখন যাচাই করা যাচ্ছে না। নিচে সরকারি পোর্টাল খুলুন।', 'The automatic source is unavailable. Open the official portal below.')}</p>}
     {state === 'ready' && !quotes.length && <p className="mt-3 text-slate-600">{t('এই ফসলের জন্য স্বয়ংক্রিয় উৎসে যাচাই করা দর পাওয়া যায়নি। নিচের রেফারেন্স বা সরকারি পোর্টাল দেখুন।', 'No verified automatic quote is available for this crop. See the dated references or the official portal below.')}</p>}
-    <ul className="my-3 grid gap-2 sm:grid-cols-2">{quotes.map(row => <li key={row.product + row.tier} className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3">
-      <p className="font-semibold">{language === 'bn' ? row.product_bn : row.product} · {t('ঢাকা', 'Dhaka')} · {row.tier === 'wholesale' ? t('পাইকারি', 'Wholesale') : t('খুচরা', 'Retail')}</p>
+    <ul className="my-3 grid gap-2 sm:grid-cols-2">{quotes.map(row => <li key={row.product + row.tier + row.district + row.source} className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3">
+      <p className="font-semibold">{language === 'bn' ? row.product_bn : row.product} · {language === 'bn' ? (row.market_bn || row.district) : (row.market || row.district)} · {row.tier === 'wholesale' ? t('পাইকারি', 'Wholesale') : t('খুচরা', 'Retail')}</p>
       <p className="text-lg font-semibold text-emerald-900">৳{money.format(row.min)}{row.min === row.max ? '' : '–' + money.format(row.max)} / {t('কেজি', 'kg')}</p>
-      <p className={subtle}><DateText value={row.date} /> · {age(row.date) > 1 ? t('পুরোনো প্রকাশিত দর', 'Older published quote') : t('সাম্প্রতিক প্রকাশিত দর', 'Recently published quote')} · <a className={link} href={row.url} target="_blank" rel="noreferrer">{t('খাদ্য মন্ত্রণালয়', 'Ministry of Food')}</a></p>
+      <p className={subtle}><DateText value={row.date} /> · {age(row.date) > 7 ? t('৭ দিনের বেশি পুরোনো; বর্তমান দর নয়', 'Over 7 days old; not a current price') : t('সাম্প্রতিক প্রকাশিত দর', 'Recently published quote')} · <a className={link} href={row.url} target="_blank" rel="noreferrer">{row.source || t('খাদ্য মন্ত্রণালয়', 'Ministry of Food')}</a></p>
     </li>)}</ul>
     <a className={link} href={data?.market_directory || dam} target="_blank" rel="noreferrer">{t('কৃষি বিপণন অধিদপ্তরের দৈনিক বাজারদর খুলুন', 'Open the Department of Agricultural Marketing daily prices')}</a>
   </section>

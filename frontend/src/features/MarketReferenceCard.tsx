@@ -19,8 +19,8 @@ export function MarketReferenceCard({crop, district}: {crop: string; district: s
   const today = localDate();
   return <section className="space-y-4 rounded-2xl border border-emerald-100 bg-white p-5 sm:p-7" aria-labelledby="market-ref-heading">
     <header>
-      <h2 id="market-ref-heading" className="text-xl font-bold text-emerald-950">{t('সরকারি বাজারদর ও তুলনা', 'Official Market Prices & Trends')}</h2>
-      <p className="mt-1 text-sm text-slate-700">{t('যাচাই করা বুলেটিনের দাম। এগুলো খামারদরের বিকল্প বা লাইভ ফিড নয়।', 'Prices are from verified bulletins. These are market references, not farmgate quotes or a live feed.')}</p>
+      <h2 id="market-ref-heading" className="text-xl font-bold text-emerald-950">{t('তারিখসহ সরকারি বাজারদরের ইতিহাস', 'Dated Official Market Prices & Trends')}</h2>
+      <p className="mt-1 text-sm text-slate-700">{t('যাচাই করা বুলেটিনের সংরক্ষিত দাম ও তুলনা। সাম্প্রতিক স্বয়ংক্রিয় আপডেট উপরে দেখুন। এগুলো খামারদর নয়।', 'Saved verified bulletin observations and comparisons. See the automated updates above for newer reports. These are not farmgate quotes.')}</p>
     </header>
     {districtFilter && !local.length && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t('নির্বাচিত জেলার যাচাই করা দর নেই। অন্য এলাকার দর শুধু তুলনার জন্য।', 'No verified quote for the selected district. Other markets are shown for context only.')}</p>}
     {filter && !related.length && <p className="text-sm text-slate-700">{t('এই ফসলের যাচাই করা দর পাওয়া যায়নি।', 'No verified observation for this crop.')}</p>}

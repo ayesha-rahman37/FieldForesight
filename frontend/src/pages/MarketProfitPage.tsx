@@ -40,7 +40,7 @@ export function MarketProfitPage() {
   return <main className="min-h-screen bg-slate-50/70 p-4 sm:p-8">
     <div className="mx-auto max-w-6xl space-y-5">
       <PlanningPageHeader title={t('বাজারদর ও লাভ', 'Market & Profit')} description={t('বিক্রির কোট, সম্ভাব্য ফলন ও খরচ দিয়ে লাভের আনুমানিক হিসাব করুন।', 'Estimate profit from your own selling quote, expected yield, and costs.')} />
-        <CurrentMarketFeed crop={fields.crop} />
+        <CurrentMarketFeed crop={fields.crop} district={fields.district} />
       <MarketReferenceCard crop={fields.crop} district={fields.district} />
       <form className={box + ' space-y-4'} onSubmit={event => {
         event.preventDefault();
