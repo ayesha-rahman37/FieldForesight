@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import {
   AlertTriangle,
@@ -11,6 +11,7 @@ import { type RiskAlertItem } from '../advisory/WarningCards';
 import { ErrorState } from '../../components/common/ErrorState';
 import { GeneralCropGuidanceCard, type GeneralCropGuidance } from './GeneralCropGuidanceCard';
 import { AdvisoryListenButton } from '../advisory/AdvisoryListenButton';
+import { prepareAdvisoryDisplay, type AdvisoryRuleDisplay } from './advisoryDisplay';
 
 interface AdvisoryRisksCardProps {
   crop: string;
@@ -47,13 +48,7 @@ interface AdvisoryResponse {
   model?: string;
   is_fallback?: boolean;
   verified?: boolean;
-  advisory_rule_items?: Array<{
-    kind: string;
-    text: string;
-    rule_ids: string[];
-    sources?: Array<{ name: string; url?: string | null }>;
-    verified?: boolean;
-  }>;
+  advisory_rule_items?: AdvisoryRuleDisplay[];
 }
 
 export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
@@ -70,6 +65,7 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
   warningCount,
 }) => {
   const { t } = useLanguage();
+  const actionListId = useId();
   const [advisory, setAdvisory] = useState<AdvisoryResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<boolean>(false);
@@ -126,8 +122,14 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
   };
 
   const riskLevel = advisory?.risk_level ?? null;
-  const actionItems = advisory?.action_items ?? [];
-  const doneCount = Object.values(completedItems).filter(Boolean).length;
+  const display = prepareAdvisoryDisplay(
+    advisory?.advisory_text ?? '',
+    advisory?.action_items ?? [],
+    advisory?.advisory_rule_items ?? [],
+    advisory?.precaution_alert || advisory?.warning_alerts?.[0]?.action_bn,
+  );
+  const { actionItems, summaryLines, ruleOnlyItems, precautionText } = display;
+  const doneCount = actionItems.filter((_, index) => completedItems[index]).length;
 
   // Real provenance of the advisory text (falls back to legacy fields for old
   // cached responses).
@@ -157,9 +159,31 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
       ? 'bg-emerald-500'
       : 'bg-amber-500';
 
-  const precautionText =
-    advisory?.precaution_alert ||
-    advisory?.warning_alerts?.[0]?.action_bn;
+  const renderProvenance = (item: AdvisoryRuleDisplay) => (
+    <>
+      {item.rule_ids.map((rid) => (
+        <span key={rid} className="inline-block px-1.5 py-0.5 mx-0.5 rounded bg-emerald-100 border border-emerald-300 text-emerald-900 text-[10px] font-bold align-middle">
+          {rid}
+        </span>
+      ))}
+      {item.sources && item.sources.length > 0 && (
+        <span className="text-slate-500">
+          {' — '}
+          {item.sources.map((src, si) => (
+            <span key={si}>
+              {si > 0 ? '; ' : ''}
+              {src.url ? (
+                <a href={src.url} target="_blank" rel="noreferrer" className="underline">{src.name}</a>
+              ) : src.name}
+            </span>
+          ))}
+        </span>
+      )}{' '}
+      <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold align-middle ${item.verified ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'}`}>
+        {item.verified ? t('যাচাইকৃত', 'Verified') : t('বিশেষজ্ঞ যাচাই হয়নি', 'Not expert-verified')}
+      </span>
+    </>
+  );
 
   return (
     <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-xs">
@@ -237,40 +261,24 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
                   <div className="mt-2">
                     <GeneralCropGuidanceCard guidance={advisory.general_guidance} />
                   </div>
-                ) : (
-                  <p className="text-xs text-slate-700 leading-relaxed mt-1.5 font-medium">
-                    {advisory.advisory_text}
+                ) : summaryLines.length > 0 ? (
+                  <div className="text-xs text-slate-700 leading-relaxed mt-1.5 font-medium space-y-1">
+                    {summaryLines.map((line) => <p key={line}>{line}</p>)}
+                  </div>
+                ) : actionItems.length > 0 ? (
+                  <p className="text-xs text-slate-700 leading-relaxed mt-1.5">
+                    {t('নিচের করণীয় তালিকায় পরামর্শ ও উৎস দেখুন।', 'Review the guidance and sources in the checklist below.')}
                   </p>
-                )}
-                {advisory.advisory_rule_items && advisory.advisory_rule_items.length > 0 && (
+                ) : null}
+                {ruleOnlyItems.length > 0 && (
                   <div className="mt-2 space-y-1.5">
-                    {advisory.advisory_rule_items.map((item, idx) => (
+                    {ruleOnlyItems.map((item, idx) => (
                       <div key={idx} className="text-[11px] leading-relaxed">
                         <span className={item.kind === 'dont' ? 'text-red-700 font-bold' : 'text-emerald-800 font-bold'}>
                           {item.kind === 'dont' ? '✗ ' : '✓ '}
                         </span>
                         <span className="text-slate-800">{item.text}</span>{' '}
-                        {item.rule_ids.map((rid) => (
-                          <span key={rid} className="inline-block px-1.5 py-0.5 mx-0.5 rounded bg-emerald-100 border border-emerald-300 text-emerald-900 text-[10px] font-bold align-middle">
-                            {rid}
-                          </span>
-                        ))}
-                        {item.sources && item.sources.length > 0 && (
-                          <span className="text-slate-500">
-                            {' — '}
-                            {item.sources.map((src, si) => (
-                              <span key={si}>
-                                {si > 0 ? '; ' : ''}
-                                {src.url ? (
-                                  <a href={src.url} target="_blank" rel="noreferrer" className="underline">{src.name}</a>
-                                ) : src.name}
-                              </span>
-                            ))}
-                          </span>
-                        )}{' '}
-                        <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold align-middle ${item.verified ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'}`}>
-                          {item.verified ? t('যাচাইকৃত', 'Verified') : t('যাচাই হয়নি', 'Not verified')}
-                        </span>
+                        {renderProvenance(item)}
                       </div>
                     ))}
                   </div>
@@ -280,7 +288,7 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
 
             <div className="mt-3.5 pt-2.5 border-t border-emerald-200/60 flex items-center justify-between gap-2 flex-wrap">
               <AdvisoryListenButton
-                advisoryText={advisory.general_guidance?.text_bn ?? advisory.advisory_text}
+                advisoryText={advisory.general_guidance?.text_bn ?? [...summaryLines, ...ruleOnlyItems.map((item) => item.text), precautionText].filter(Boolean).join('\n')}
                 actionItems={actionItems}
                 englishAdvice={advisory.general_guidance ? [advisory.general_guidance.text_en] : advisory.rulebook_advice_en}
                 englishFromRulebook={!advisory.general_guidance}
@@ -307,8 +315,7 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
                   return (
                     <div
                       key={idx}
-                      onClick={() => toggleActionItem(idx)}
-                      className={`p-3 rounded-xl border flex items-start gap-2.5 cursor-pointer select-none transition ${
+                      className={`p-3 rounded-xl border flex items-start gap-2.5 transition ${
                         isChecked
                           ? 'bg-emerald-50/50 border-emerald-200 text-emerald-900'
                           : 'bg-white hover:border-slate-300 border-slate-200 text-slate-800'
@@ -316,17 +323,26 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
                     >
                       <input
                         type="checkbox"
+                        id={`${actionListId}-${idx}`}
                         checked={isChecked}
-                        onChange={() => {}}
+                        onChange={() => toggleActionItem(idx)}
                         className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
                       />
-                      <span
-                        className={`text-xs leading-relaxed flex-1 ${
-                          isChecked ? 'line-through text-slate-400' : 'text-slate-700 font-medium'
-                        }`}
-                      >
-                        {item}
-                      </span>
+                      <div className="flex-1 min-w-0">
+                        <label
+                          htmlFor={`${actionListId}-${idx}`}
+                          className={`block cursor-pointer text-xs leading-relaxed ${
+                            isChecked ? 'line-through text-slate-400' : 'text-slate-700 font-medium'
+                          }`}
+                        >
+                          {item}
+                        </label>
+                        {display.rulesForAction(item).map((rule, ruleIndex) => (
+                          <div key={ruleIndex} className="mt-1 text-[11px] leading-relaxed">
+                            {renderProvenance(rule)}
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   );
                 })}
@@ -338,8 +354,8 @@ export const AdvisoryRisksCard: React.FC<AdvisoryRisksCardProps> = ({
           {precautionText && <div className="mt-4 p-3 rounded-xl bg-amber-50/90 border border-amber-300/90 flex items-center gap-2 text-xs text-amber-950">
             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
             <span className="leading-snug">
-              <strong className="font-bold">পরামর্শ: </strong>
-              <span>{precautionText.replace(/^পরামর্শ:\s*/, '')}</span>
+              <strong className="font-bold">{t('পরামর্শ:', 'Advice:')} </strong>
+              <span>{precautionText}</span>
             </span>
           </div>}
         </>
