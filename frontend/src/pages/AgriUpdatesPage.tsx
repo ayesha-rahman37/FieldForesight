@@ -2,6 +2,9 @@ import { apiBaseUrl } from '../api/baseUrl';
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLanguage } from '../context/LanguageContext'
+import { series } from '../features/marketReferenceData'
+import { mergeMarketPrices, selectMarketPrices, type LiveMarketQuote, type MarketPrice } from '../features/marketPriceMerge'
+import { localDate } from '../features/marketProfit'
 
 const base = apiBaseUrl;
 const bam = 'https://www.bamis.gov.bd'
@@ -12,9 +15,8 @@ const checkedFormat = (language: string) => new Intl.DateTimeFormat(language ===
 const moneyFormat = (language: string) => new Intl.NumberFormat(language === 'bn' ? 'bn-BD' : 'en-GB', { maximumFractionDigits: 2 })
 type Feed<T> = { items: T[]; checked_ok: boolean; last_success: string | null; source: string }
 type Notice = { title: string; date: string; url: string; kind: 'national' | 'special' | 'news'; recent_days: number; valid_from?: string; valid_until?: string }
-type Quote = { crop: string; product: string; product_bn: string; tier: 'wholesale' | 'retail'; district: string; market?: string; market_bn?: string; source?: string; date: string; min: number; max: number; unit: string; url: string }
 type News = { national: Feed<Notice>; special: Feed<Notice>; dae_news: Feed<Notice>; district_url: string }
-type Prices = Feed<Quote> & { market_directory: string; sources?: Array<Omit<Feed<Quote>, 'items'> & {name: string}> }
+type Prices = Feed<LiveMarketQuote> & { market_directory: string; sources?: Array<Omit<Feed<LiveMarketQuote>, 'items'> & {name: string}> }
 const panel = 'rounded-3xl border border-emerald-200 p-5 text-slate-900 shadow-sm sm:p-6'
 const subtle = 'text-sm text-slate-600'
 const link = 'font-semibold text-emerald-800 underline underline-offset-4 hover:text-emerald-950'
@@ -111,32 +113,64 @@ export default function AgriUpdatesPage() {
   </main></div>
 }
 
+function MarketQuoteRow({price}: {price: MarketPrice}) {
+  const {t, language} = useLanguage()
+  const money = moneyFormat(language)
+  const row = price.latest
+  const range = (low: number, high: number) => '৳' + money.format(low) + (high === low ? '' : '–' + money.format(high))
+  const tier = row.tier === 'retail' ? t('খুচরা', 'Retail') : row.tier === 'wholesale' ? t('পাইকারি', 'Wholesale')
+    : row.tier === 'farmgate' ? t('খামারদর', 'Farmgate') : t('ঐতিহাসিক ফসল কাটার সময়ের দর', 'Historical harvest-time price')
+  const previous = price.previous
+  const delta = previous ? ((row.low + row.high) / (previous.low + previous.high) - 1) * 100 : null
+  return <li className="space-y-1.5 rounded-xl border border-slate-200 bg-white px-4 py-3">
+    <p className="font-semibold">{language === 'bn' ? row.productBn : row.product}</p>
+    <p className={subtle}>{language === 'bn' ? row.marketBn : row.market}{row.market.toLowerCase() !== row.district.toLowerCase() && <> · {t('জেলা: ', 'District: ')}{row.district}</>} · {tier} · {row.tier === 'harvest-time' ? t('অর্থবছর শেষ: ', 'FY ended: ') : ''}<DateText value={row.date} /></p>
+    <p className="text-lg font-semibold text-emerald-900">{range(row.low, row.high)} / {t('কেজি', 'kg')}</p>
+    <p className="text-xs">
+      <span className={price.recent ? 'font-semibold text-emerald-800' : 'font-semibold text-amber-800'}>
+        {row.tier === 'harvest-time' ? t('ঐতিহাসিক তুলনামূলক দর, বর্তমান নয়', 'Historical benchmark, not current')
+          : price.recent ? t('সাম্প্রতিক প্রকাশিত দর', 'Recent published quote') : t('৭ দিনের বেশি পুরোনো; বর্তমান দর নয়', 'Over 7 days old; not a current price')}
+      </span>
+      {' · '}{row.origin === 'automatic' ? t('স্বয়ংক্রিয়ভাবে পাওয়া প্রতিবেদন', 'Automatic report') : t('সংরক্ষিত যাচাই করা প্রতিবেদন', 'Saved verified report')}
+      {' · '}<a className={link} href={row.url} target="_blank" rel="noreferrer">{row.source}</a>
+    </p>
+    {price.conflict && <p className="text-xs font-semibold text-amber-900">{t('একই তারিখের আরেকটি উৎসে ভিন্ন দর আছে; নিশ্চিত হয়ে নিন।', 'Another source differs for this date; confirm the quote.')} {' '}
+      <a className={link} href={price.conflict.url} target="_blank" rel="noreferrer">{price.conflict.source}</a></p>}
+    {previous && row.tier !== 'harvest-time' && <details className="text-xs text-slate-600">
+      <summary className="cursor-pointer font-semibold text-emerald-800">{t('আগের প্রকাশিত দর', 'Previous report')}</summary>
+      <p className="mt-1">{range(previous.low, previous.high)} · <DateText value={previous.date} /> · {t('দর-সীমার মাঝামাঝি দামের পরিবর্তন', 'Range midpoint change')}: {delta! > 0 ? '+' : ''}{delta!.toFixed(1)}% · <a className={link} href={previous.url} target="_blank" rel="noreferrer">{previous.source}</a></p>
+    </details>}
+  </li>
+}
+
 export function CurrentMarketFeed({ crop, district = '' }: { crop: string; district?: string }) {
   const { t, language } = useLanguage()
-  const money = moneyFormat(language)
   const { data, state, refresh } = useSource<Prices>('prices')
-  const cropKey = crop.trim().toLowerCase()
-  const districtKey = district.trim().toLowerCase()
-  const matched = data?.items.filter(row => !cropKey || row.crop.toLowerCase() === cropKey || (cropKey === 'paddy' && row.crop === 'Rice')) ?? []
-  const local = matched.filter(row => row.district.toLowerCase() === districtKey && age(row.date) <= 7)
-  const quotes = districtKey && local.length ? matched.filter(row => row.district.toLowerCase() === districtKey) : matched
+  const [showAll, setShowAll] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const prices = mergeMarketPrices(data?.items || [], series, localDate())
+  const {visible, related, localRecent} = selectMarketPrices(prices, crop, district, showAll)
   const sources = data?.sources ?? []
-  return <section className={panel + " bg-white"} lang={language}>
-    <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="text-xl font-semibold">{t('সরকারি বাজারদর আপডেট', 'Government Market Price Updates')}</h2><Retry run={refresh} loading={state === 'loading'} /></div>
-    <p className="my-2 text-sm text-slate-600">{t('প্রকাশিত তারিখ ও বাজারের ধরন দেখুন। চাল/আটার দাম ধান/গমের খামারদর নয়। এখানে দেখানো দর লাভের হিসাবে বসানো হয় না।', 'Check the report date and market tier. Milled rice and atta prices are not farm-gate paddy or wheat prices. These quotes do not fill the profit calculator.')}</p>
-    {data && !sources.length && <UpdateNote feed={data} />}
-    {sources.map(source => <div className={subtle} key={source.name}>
-      <a className={link} href={source.source} target="_blank" rel="noreferrer">{source.name}</a>: {source.checked_ok ? t('উৎস যাচাই হয়েছে', 'Source checked') : t('এখন উৎস যাচাই করা যায়নি; তারিখসহ শেষ যাচাই করা তথ্য থাকলে দেখানো হচ্ছে', 'Source unavailable; dated last verified data shown when available')}.
-      {source.last_success && <>{t(' সর্বশেষ সফল যাচাই: ', ' Last successful check: ')}<time dateTime={source.last_success}>{checkedFormat(language).format(new Date(source.last_success))}</time>.</>}
-    </div>)}
-    {!!districtKey && state === 'ready' && !local.length && <p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t('নির্বাচিত জেলার সাম্প্রতিক যাচাই করা দর নেই। অন্য এলাকার দর কেবল তুলনার জন্য।', 'No recent verified quote for the selected district. Other markets are for context only.')}</p>}
-    {state === 'failed' && <p role="status" className={subtle}>{t('স্বয়ংক্রিয় উৎস এখন যাচাই করা যাচ্ছে না। নিচে সরকারি পোর্টাল খুলুন।', 'The automatic source is unavailable. Open the official portal below.')}</p>}
-    {state === 'ready' && !quotes.length && <p className="mt-3 text-slate-600">{t('এই ফসলের জন্য স্বয়ংক্রিয় উৎসে যাচাই করা দর পাওয়া যায়নি। নিচের রেফারেন্স বা সরকারি পোর্টাল দেখুন।', 'No verified automatic quote is available for this crop. See the dated references or the official portal below.')}</p>}
-    <ul className="my-3 grid gap-2 sm:grid-cols-2">{quotes.map(row => <li key={row.product + row.tier + row.district + row.source} className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3">
-      <p className="font-semibold">{language === 'bn' ? row.product_bn : row.product} · {language === 'bn' ? (row.market_bn || row.district) : (row.market || row.district)} · {row.tier === 'wholesale' ? t('পাইকারি', 'Wholesale') : t('খুচরা', 'Retail')}</p>
-      <p className="text-lg font-semibold text-emerald-900">৳{money.format(row.min)}{row.min === row.max ? '' : '–' + money.format(row.max)} / {t('কেজি', 'kg')}</p>
-      <p className={subtle}><DateText value={row.date} /> · {age(row.date) > 7 ? t('৭ দিনের বেশি পুরোনো; বর্তমান দর নয়', 'Over 7 days old; not a current price') : t('সাম্প্রতিক প্রকাশিত দর', 'Recently published quote')} · <a className={link} href={row.url} target="_blank" rel="noreferrer">{row.source || t('খাদ্য মন্ত্রণালয়', 'Ministry of Food')}</a></p>
-    </li>)}</ul>
+  const displayed = expanded ? visible : visible.slice(0, 8)
+  return <section className={panel + " bg-white"} lang={language} aria-labelledby="market-price-heading">
+    <div className="flex flex-wrap items-start justify-between gap-3"><h2 id="market-price-heading" className="text-xl font-semibold">{t('সরকারি বাজারদর', 'Government Market Prices')}</h2><Retry run={refresh} loading={state === 'loading'} /></div>
+    <p className="my-2 text-sm text-slate-600">{t('প্রতিটি পণ্য, বাজার ও দরের ধরন অনুযায়ী সর্বশেষ যাচাই করা প্রকাশিত দর। নতুন তথ্য না থাকলে তারিখসহ পুরোনো প্রতিবেদন দেখানো হয়। চাল/আটার দাম ধান/গমের খামারদর নয়; লাভের হিসাবের দর নিজে লিখুন।', 'Latest verified publication for each product, market and price tier. Dated saved reports are shown when newer data is unavailable. Milled rice and flour prices are not paddy or wheat farm-gate quotes; enter your own selling price below.')}</p>
+    {data && <UpdateNote feed={data} />}
+    {!!sources.length && <details className="my-2 text-xs text-slate-600">
+      <summary className="cursor-pointer font-semibold text-emerald-800">{t('সরকারি উৎস যাচাইয়ের অবস্থা', 'Official source check status')}</summary>
+      {sources.map(source => <p key={source.name} className="mt-1">
+        <a className={link} href={source.source} target="_blank" rel="noreferrer">{source.name}</a>: {source.checked_ok ? t('উৎস যাচাই হয়েছে', 'Source checked') : t('এখন উৎস যাচাই করা যায়নি', 'Source unavailable')}.
+        {source.last_success && <> {t('সর্বশেষ সফল যাচাই: ', 'Last successful check: ')}<time dateTime={source.last_success}>{checkedFormat(language).format(new Date(source.last_success))}</time>.</>}
+      </p>)}
+    </details>}
+    {state === 'failed' && <p role="status" className="text-sm font-semibold text-amber-900">{t('স্বয়ংক্রিয় তথ্য এখন আনা যাচ্ছে না। তারিখসহ সংরক্ষিত তথ্য দেখানো হচ্ছে।', 'Automatic updates are unavailable; dated verified reports are shown instead.')}</p>}
+    {state === 'loading' && !data && <p role="status" className={subtle}>{t('নতুন দর যাচাই হচ্ছে; সংরক্ষিত দর নিচে দেখুন।', 'Checking newer prices; saved reports are shown below.')}</p>}
+    {!!district.trim() && !localRecent && <p className="my-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t('নির্বাচিত জেলার সাম্প্রতিক যাচাই করা দর নেই; অন্য বাজারের দর শুধু তুলনার জন্য।', 'No recent verified quote for the selected district; prices from other markets are for context only.')}</p>}
+    {!!crop.trim() && !related.length && <p className={subtle}>{t('এই ফসলের যাচাই করা দর পাওয়া যায়নি।', 'No verified quote for the selected crop.')}</p>}
+    {!!crop.trim() && <button type="button" className="my-2 text-sm font-semibold text-emerald-800 underline" onClick={() => {setShowAll(value => !value); setExpanded(false)}}>{showAll ? t('নির্বাচিত ফসল দেখুন', 'Show selected crop') : t('অন্য ফসলের দর দেখুন', 'Show all crops')}</button>}
+    <ul className="my-3 grid gap-2 sm:grid-cols-2">{displayed.map(price => <MarketQuoteRow key={price.key} price={price} />)}</ul>
+    {!visible.length && <p className={subtle}>{t('এই নির্বাচনের জন্য যাচাই করা দর নেই।', 'No verified prices for this selection.')}</p>}
+    {visible.length > 8 && <button type="button" className="mb-3 block text-sm font-semibold text-emerald-800 underline" onClick={() => setExpanded(value => !value)}>{expanded ? t('কম দেখুন', 'Show fewer') : t('আরও যাচাই করা দর দেখুন', 'Show more verified prices') + ' (' + (visible.length - 8) + ')'}</button>}
     <a className={link} href={data?.market_directory || dam} target="_blank" rel="noreferrer">{t('কৃষি বিপণন অধিদপ্তরের দৈনিক বাজারদর খুলুন', 'Open the Department of Agricultural Marketing daily prices')}</a>
   </section>
 }
