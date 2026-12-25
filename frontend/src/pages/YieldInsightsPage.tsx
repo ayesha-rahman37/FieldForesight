@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { readPlanningSelection, storePlanningSelection } from '../api/seasonalYield';
 import { useLanguage } from '../context/LanguageContext';
 import { fetchCrops, fetchRegions } from '../api/auth';
 import { fetchPredictionHistory, type PredictionHistoryRaw } from '../api/dataOwnership';
@@ -35,10 +37,14 @@ interface HistoricalDataResponse {
 export const YieldInsightsPage: React.FC = () => {
   const { t } = useLanguage();
   const location = useLocation();
+  const navigate=useNavigate();
+  const {user}=useAuth();
+  const remembered=readPlanningSelection(user?.id);
 
   const queryParams = new URLSearchParams(location.search);
-  const initialCropQuery = queryParams.get('crop') || '';
-  const initialRegionQuery = queryParams.get('region') || '';
+  const initialCropQuery = queryParams.get('crop') || remembered.crop || '';
+  const initialRegionQuery = queryParams.get('region') || remembered.region || '';
+  const [selectedSeason,setSelectedSeason]=useState(queryParams.get('season') || remembered.season || '');
 
   // Dropdown lists
   const [crops, setCrops] = useState<string[]>([]);
@@ -47,6 +53,16 @@ export const YieldInsightsPage: React.FC = () => {
   // Selected crop & region for Historical Trends
   const [selectedCrop, setSelectedCrop] = useState<string>(initialCropQuery || 'Wheat');
   const [selectedRegion, setSelectedRegion] = useState<string>(initialRegionQuery || 'Dhaka');
+
+  useEffect(()=>{
+    if(!selectedCrop||!selectedRegion)return;
+    storePlanningSelection(user?.id,{crop:selectedCrop,region:selectedRegion,season:selectedSeason});
+    const params=new URLSearchParams(location.search);
+    params.set('crop',selectedCrop);params.set('region',selectedRegion);
+    if(selectedSeason)params.set('season',selectedSeason);else params.delete('season');
+    const search='?'+params.toString();
+    if(search!==location.search)navigate({pathname:location.pathname,search},{replace:true});
+  },[selectedCrop,selectedRegion,selectedSeason,user?.id,location.search,location.pathname,navigate]);
 
   // Section 1: Historical Data
   const [historicalData, setHistoricalData] = useState<HistoricalDataResponse | null>(null);
@@ -113,7 +129,7 @@ export const YieldInsightsPage: React.FC = () => {
         // Pre-select latest up to 3 predictions
         const top3 = list.slice(0, 3).map((p) => p.id);
         setSelectedPredIds(top3);
-        setActivePredYield(list[0].predicted_yield);
+
       }
     } catch {
       setUserPredictions([]);
@@ -161,7 +177,7 @@ export const YieldInsightsPage: React.FC = () => {
     >
       {/* Main Content */}
       <main className="max-w-[1400px] mx-auto px-4 sm:px-6 py-5 space-y-5">
-        <SeasonalYieldCard crop={selectedCrop} district={selectedRegion} />
+        <SeasonalYieldCard crop={selectedCrop} district={selectedRegion} preferredSeason={selectedSeason} onSeasonChange={setSelectedSeason} onEstimate={setActivePredYield} />
         {/* Compact Title Row */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2.5">
@@ -190,13 +206,13 @@ export const YieldInsightsPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#004741]" />
                 <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900">
-                  {t('ঐতিহাসিক ফলন ট্রেন্ড (১০ বছরের পরিসংখ্যান)', 'Historical Yield Trend (10-Year Series)')}
+                  {t('ঐতিহাসিক ফলন ট্রেন্ড (১০ বছরের পরিসংখ্যান)', 'Historical Observed Yield Trend (Annual)')}
                 </h2>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
                 {t(
                   `${selectedRegion} অঞ্চলে ${selectedCrop} ফসলের বাৎসরিক ফলন বৃদ্ধি/হ্রাস সূচক (টন/হেক্টর)`,
-                  `Annual yield dynamics for ${selectedCrop} in ${selectedRegion} District (ton/hectare)`
+                  `Observed annual district yield for ${selectedCrop} in ${selectedRegion} District (ton/hectare)`
                 )}
               </p>
             </div>
@@ -284,7 +300,7 @@ export const YieldInsightsPage: React.FC = () => {
                   </ResponsiveContainer>
                 </div>
                 <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
-                  <span>Source: district historical yield records (project database)</span>
+                  <span>Source: area-weighted actual reported seasons, not future predictions</span>
                   <span className="font-mono text-emerald-800 font-bold">
                     Latest: {chartData[chartData.length - 1]?.yield} t/ha ({chartData[chartData.length - 1]?.year})
                   </span>
@@ -305,11 +321,11 @@ export const YieldInsightsPage: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-600" />
                   <h2 className="text-sm font-bold uppercase tracking-wider text-slate-900">
-                    {t('অতীত পূর্বাভাস তুলনা (সর্বোচ্চ ৩টি নির্বাচন করুন)', 'Past Predictions Comparison (Select up to 3)')}
+                    {t('অতীত পূর্বাভাস তুলনা (সর্বোচ্চ ৩টি নির্বাচন করুন)', 'Archived Predictions Comparison (Select up to 3)')}
                   </h2>
                 </div>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  {t('আপনার একাউন্টের পূর্বাভাসগুলোর তুলনামূলক বিশ্লেষণ।', 'Compare side-by-side yields across crops, regions, and seed varieties.')}
+                  {t('আপনার একাউন্টের পূর্বাভাসগুলোর তুলনামূলক বিশ্লেষণ।', 'Archived older-method estimates, not actual harvests or the current validated seasonal forecast.')}
                 </p>
               </div>
               <span className="text-xs font-mono font-bold text-slate-400">
@@ -329,7 +345,7 @@ export const YieldInsightsPage: React.FC = () => {
                   {t('এখনো কোনো পূর্বাভাস সংরক্ষিত নেই।', 'No past predictions found in your account history.')}
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  {t('পূর্বাভাস তৈরি করতে ড্যাশবোর্ডে যান।', 'Go to the Dashboard to create your first harvest prediction.')}
+                  {t('পূর্বাভাস তৈরি করতে ড্যাশবোর্ডে যান।', 'New seasonal planning estimates are shown above; archived records are preserved here.')}
                 </p>
               </div>
             ) : (
@@ -393,11 +409,11 @@ export const YieldInsightsPage: React.FC = () => {
                             <span className="font-bold text-slate-800">{item.region}</span>
                           </div>
                           <div>
-                            <span className="text-[10px] text-slate-400 block">{t('পূর্বাভাসকৃত ফলন', 'Predicted Yield')}</span>
+                            <span className="text-[10px] text-slate-400 block">{t('পূর্বাভাসকৃত ফলন', 'Archived predicted yield')}</span>
                             <span className="font-black text-base text-[#004741]">{item.predicted_yield.toFixed(2)} t/ha</span>
                           </div>
                           <div>
-                            <span className="text-[10px] text-slate-400 block">{t('আস্থা পরিসীমা (Bounds)', 'Range')}</span>
+                            <span className="text-[10px] text-slate-400 block">{t('আস্থা পরিসীমা (Bounds)', 'Historical heuristic range')}</span>
                             <span className="text-[11px] font-mono text-slate-600 font-semibold">
                               {item.lower_bound?.toFixed(2) ?? '—'} - {item.upper_bound?.toFixed(2) ?? '—'}
                             </span>

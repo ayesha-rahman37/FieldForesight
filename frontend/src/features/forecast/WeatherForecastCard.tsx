@@ -8,6 +8,7 @@ import { ErrorState } from '../../components/common/ErrorState';
 interface WeatherForecastCardProps {
   region: string;
   days?: number;
+  onForecast?: (forecast: WeatherForecastResponse) => void;
 }
 
 const DAYS_TO_SHOW = 7;
@@ -24,6 +25,7 @@ const dhakaToday = () => {
 export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
   region,
   days = 7,
+  onForecast,
 }) => {
   const { t } = useLanguage();
   const forecastDays = Math.min(Math.max(days, 1), DAYS_TO_SHOW);
@@ -41,7 +43,7 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
     setError(null);
     fetchWeatherForecast(region, forecastDays, controller.signal)
       .then((data) => {
-        if (!controller.signal.aborted) setForecast(data);
+        if (!controller.signal.aborted) { setForecast(data); onForecast?.(data); }
       })
       .catch((err: unknown) => {
         if (!controller.signal.aborted) setError(err);
@@ -53,7 +55,7 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
         }
       });
     return () => controller.abort();
-  }, [region, forecastDays, requestKey]);
+  }, [region, forecastDays, requestKey, onForecast]);
 
   const loadData = () => setAttempt((current) => current + 1);
   const today = dhakaToday();

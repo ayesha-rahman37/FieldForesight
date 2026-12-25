@@ -2,6 +2,7 @@ import { apiDocsUrl } from '../../api/docs';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { planningPath, readPlanningSelection, selectionFromSearch } from '../../api/seasonalYield';
 import { useLanguage } from '../../context/LanguageContext';
 import {
   Sprout,
@@ -21,6 +22,8 @@ export const TopNavbar: React.FC = () => {
   const { toggleLanguage, t, language } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
+  const currentPlanningSelection = {...readPlanningSelection(user?.id),...Object.fromEntries(Object.entries(selectionFromSearch(location.search)).filter(([,v])=>v))};
+  const insightsPath=planningPath('/yield-insights',currentPlanningSelection);
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [helpDropdownOpen, setHelpDropdownOpen] = useState(false);
@@ -123,7 +126,7 @@ export const TopNavbar: React.FC = () => {
             </Link>
           )}
 
-          <Link to="/yield-insights" className={linkClass(isYieldInsightsActive)}>
+          <Link to={insightsPath} className={linkClass(isYieldInsightsActive)}>
             {t('ফলন ইনসাইট', 'Yield Insights')}
           </Link>
           {user && <Link to="/market-profit" className={linkClass(location.pathname === "/market-profit")}>{t("বাজার ও লাভ", "Market & Profit")}</Link>}
@@ -301,7 +304,7 @@ export const TopNavbar: React.FC = () => {
                 {t('আমার ডেটা', 'My Data')}
               </Link>
             )}
-            <Link to="/yield-insights" className="min-h-[44px] flex items-center px-4 rounded-xl text-base font-medium text-white/90 hover:bg-white/10">
+            <Link to={insightsPath} className="min-h-[44px] flex items-center px-4 rounded-xl text-base font-medium text-white/90 hover:bg-white/10">
               {t('ফলন ইনসাইট', 'Yield Insights')}
             </Link>
             {user && <Link to="/market-profit" className="min-h-[44px] flex items-center px-4 rounded-xl text-base font-medium text-white/90 hover:bg-white/10">{t("বাজার ও লাভ", "Market & Profit")}</Link>}
