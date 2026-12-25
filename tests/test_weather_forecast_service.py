@@ -310,6 +310,7 @@ async def test_fetch_weather_forecast_all_retries_fail_no_cache(mock_db):
 @pytest.mark.asyncio
 async def test_429_uses_truthful_temperature_backup(mock_db, monkeypatch):
     from app.services import weather_forecast_service as svc
+    monkeypatch.setattr(svc, "_civil_fallback", AsyncMock(return_value=[]))
     from app.services.dhaka_time import dhaka_today
     monkeypatch.setattr(svc, "_open_meteo_retry_at", 0.0)
     monkeypatch.setattr(svc, "_fallback_retry_at", {})
@@ -340,7 +341,7 @@ async def test_backup_cache_reused_for_another_horizon(mock_db):
     from app.services import weather_forecast_service as svc
     cached = _rangpur_cache()
     cached.source = "7timer"
-    cached.fetched_at = svc._utcnow() - timedelta(hours=3)
+    cached.fetched_at = svc._utcnow() - timedelta(minutes=10)
     cached.days = 6
     cached.forecast_data = json.dumps(_CACHED_DATA)
     mock_db.query.return_value.filter.return_value.first.return_value = cached
@@ -355,6 +356,7 @@ async def test_backup_cache_reused_for_another_horizon(mock_db):
 async def test_7timer_civillight_redirect(mock_db, monkeypatch, safe):
     import httpx
     from app.services import weather_forecast_service as svc
+    monkeypatch.setattr(svc, "_civil_fallback", AsyncMock(return_value=[]))
     from app.services.dhaka_time import dhaka_today
 
     monkeypatch.setattr(svc, "_open_meteo_retry_at", 0.0)
@@ -440,6 +442,7 @@ async def test_mismatched_district_coordinates_do_not_reuse_cache(mock_db, sampl
 
 
 def test_weather_endpoint_exposes_partial_forecast_without_inventing_metrics(mock_db, monkeypatch):
+    monkeypatch.setattr(svc, "_civil_fallback", AsyncMock(return_value=[]))
     import httpx
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
@@ -473,3 +476,47 @@ def test_weather_endpoint_exposes_partial_forecast_without_inventing_metrics(moc
     assert forecast["daily"][0]["temperature_max"] == 24
     assert forecast["daily"][0]["precipitation_mm"] is None
     assert len(requested) == 3
+
+def _civil_payload():
+    return {"init": "2026120918", "dataseries": [
+        {"timepoint": 0, "temp2m": 19, "rh2m": "75%", "wind10m": {"speed": 2}, "prec_amount": 0},
+        {"timepoint": 3, "temp2m": 24, "rh2m": "50%", "wind10m": {"speed": 3}, "prec_amount": 2},
+        {"timepoint": 24, "temp2m": 18, "rh2m": "90%", "wind10m": {"speed": 1}, "prec_amount": 0},
+        {"timepoint": 27, "temp2m": 21, "rh2m": "-9999%", "wind10m": {"speed": -9999}, "prec_amount": -9999},
+    ]}
+
+
+def test_civil_forecast_uses_dhaka_dates_and_truthful_categories():
+    rows = svc._civil_forecast(_civil_payload(), _NOW.date(), 7)
+    assert [row["date"] for row in rows] == ["2026-12-10", "2026-12-11"]
+    a, b = rows
+    assert (a["temperature_min"], a["temperature_max"], a["humidity_mean"]) == (19, 24, 62.5)
+    assert a["wind_band_kmh"] == "12.2–28.8" and a["precipitation_outlook"] == "indicated"
+    assert a["sample_count"] == 2
+    assert a["wind_speed_max"] is None and a["precipitation_mm"] is None and a["precipitation_probability"] is None
+    assert b["humidity_mean"] == 90 and b["precipitation_outlook"] is None
+    assert b["wind_band_kmh"] == "<1.1"
+
+
+@pytest.mark.asyncio
+async def test_429_uses_rich_civil_fallback(mock_db):
+    mock_db.query.return_value.filter.return_value.first.return_value = None
+    with patch.object(svc.httpx, "AsyncClient") as client:
+        call = AsyncMock(side_effect=[MockResponse({}, 429), MockResponse(_civil_payload())])
+        client.return_value.__aenter__.return_value.get = call
+        result = await svc.fetch_weather_forecast("Rangpur", days=7, db=mock_db)
+    assert call.await_count == 2
+    assert call.await_args_list[1].kwargs["params"]["product"] == "civil"
+    assert result["source"] == "7timer-civil" and result["available"]
+    assert result["daily"][0]["humidity_mean"] == 62.5
+    assert mock_db.add.call_args.args[0].source == "7timer-civil"
+
+
+@pytest.mark.asyncio
+async def test_rich_civil_cache_reused(mock_db):
+    cached = _rangpur_cache(hours=2, source="7timer-civil", rows=svc._civil_forecast(_civil_payload(), _NOW.date(), 7))
+    mock_db.query.return_value.filter.return_value.first.return_value = cached
+    with patch.object(svc.httpx, "AsyncClient") as client:
+        result = await svc.fetch_weather_forecast("Rangpur", days=7, db=mock_db)
+    client.assert_not_called()
+    assert result["source"] == "7timer-civil"

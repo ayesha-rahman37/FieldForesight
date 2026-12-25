@@ -9,6 +9,9 @@ export interface WeatherDailyForecast {
   precipitation_probability: number | null;
   humidity_mean: number | null;
   wind_speed_max: number | null;
+  wind_band_kmh?: string | null;
+  precipitation_outlook?: "indicated" | "none_indicated" | null;
+  sample_count?: number | null;
 }
 
 export interface WeatherForecastResponse {
@@ -29,6 +32,7 @@ export const fetchWeatherForecast = async (
   const res = await api.get<WeatherForecastResponse>('/api/weather/forecast', {
     params: { region, days },
     signal,
+    timeout: 60_000,
   });
   return res.data;
 };
