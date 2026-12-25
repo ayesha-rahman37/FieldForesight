@@ -12,7 +12,7 @@ import httpx
 
 from app.data.district_coordinates import CANONICAL_DISTRICT_COORDINATES, normalize_region_name
 from app.models.weather_forecast_cache import WeatherForecastCache
-from app.services.dhaka_time import dhaka_today
+from app.services.dhaka_time import DHAKA_TZ, dhaka_today
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +38,8 @@ REQUEST_TIMEOUT = 5.0
 MAX_RETRIES = 1
 FALLBACK_URL = "https://www.7timer.info/bin/api.pl"
 FALLBACK_SOURCE = "7timer"
+CIVIL_SOURCE = "7timer-civil"
+TEMPERATURE_ONLY_CACHE_HOURS = 0.25
 FALLBACK_CACHE_HOURS = 4
 _open_meteo_retry_at = 0.0
 _fallback_retry_at: dict[str, float] = {}
@@ -190,6 +192,102 @@ def _backoff_seconds(response) -> float:
     return 900.0
 
 
+
+# CIVIL returns three-hour point forecasts, relative humidity, precipitation
+# categories and wind-speed bands. Never convert its codes into fake
+# precipitation probabilities, daily totals or exact wind speeds.
+_CIVIL_WIND_KMH = {
+    1: "<1.1", 2: "1.1–12.2", 3: "12.2–28.8", 4: "28.8–38.9",
+    5: "38.9–61.9", 6: "61.9–88.2", 7: "88.2–117.4", 8: ">117.4",
+}
+
+
+def _civil_forecast(payload, today: date, days: int) -> List[Dict[str, Any]]:
+    if not isinstance(payload, dict) or not isinstance(payload.get("dataseries"), list):
+        return []
+    try:
+        init = datetime.strptime(str(payload["init"]), "%Y%m%d%H").replace(tzinfo=timezone.utc)
+    except (KeyError, ValueError, TypeError):
+        return []
+    groups = {}
+    for item in payload["dataseries"]:
+        if not isinstance(item, dict):
+            continue
+        step = item.get("timepoint")
+        if type(step) is not int or not 0 <= step <= 192 or step % 3:
+            continue
+        local = (init + timedelta(hours=step)).astimezone(DHAKA_TZ)
+        if today <= local.date() < today + timedelta(days=min(days, 7)):
+            groups.setdefault(local.date(), {})[local] = item
+    rows = []
+    for day, points in sorted(groups.items()):
+        samples = list(points.values())
+        temps = [v for item in samples if (v := _bounded(item.get("temp2m"), -76, 60)) is not None]
+        humidities = []
+        winds = []
+        precipitation = []
+        for item in samples:
+            raw = item.get("rh2m")
+            if isinstance(raw, str) and raw.endswith("%"):
+                try:
+                    raw = float(raw[:-1])
+                except ValueError:
+                    raw = None
+            value = _bounded(raw, 0, 100)
+            if value is not None:
+                humidities.append(value)
+            wind = item.get("wind10m")
+            code = wind.get("speed") if isinstance(wind, dict) else None
+            if type(code) is int and code in _CIVIL_WIND_KMH:
+                winds.append(code)
+            amt = item.get("prec_amount")
+            if type(amt) is int and 0 <= amt <= 9:
+                precipitation.append(amt)
+        if not temps:
+            continue
+        outlook = ("indicated" if any(amt > 0 for amt in precipitation) else
+                   "none_indicated" if len(precipitation) == len(samples) else None)
+        rows.append({
+            "date": day.isoformat(),
+            "temperature_max": max(temps), "temperature_min": min(temps),
+            "temperature_mean": round(sum(temps) / len(temps), 1),
+            "precipitation_mm": None, "precipitation_probability": None,
+            "humidity_mean": round(sum(humidities) / len(humidities), 1) if humidities else None,
+            "wind_speed_max": None,
+            "wind_band_kmh": _CIVIL_WIND_KMH[max(winds)] if winds else None,
+            "precipitation_outlook": outlook,
+            "sample_count": len(samples),
+        })
+    return _forecast_window(rows, today, min(days, 7))
+
+
+async def _civil_fallback(region, latitude, longitude, today, days):
+    key = f"civil:{region}"
+    if monotonic() < _fallback_retry_at.get(key, 0.0):
+        return []
+    _fallback_retry_at[key] = monotonic() + 300
+    try:
+        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT) as client:
+            response = await client.get(FALLBACK_URL, params={
+                "lat": round(latitude, 4), "lon": round(longitude, 4),
+                "product": "civil", "output": "json",
+            })
+            if response.status_code in (301, 302, 303, 307, 308):
+                redirect = response.next_request
+                if (redirect is None or redirect.url.scheme != "https"
+                    or redirect.url.netloc != httpx.URL(FALLBACK_URL).netloc
+                    or redirect.url.path != "/bin/civil.php"):
+                    return []
+                response = await client.send(redirect, follow_redirects=False)
+            response.raise_for_status()
+            payload = response.json()
+        return _civil_forecast(payload, today, days)
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError) as exc:
+        logger.warning("Weather CIVIL backup unavailable for %s: %s",
+                       region, getattr(getattr(exc, "response", None), "status_code", type(exc).__name__))
+        return []
+
+
 async def _temperature_fallback(region, latitude, longitude, today):
     # CIVILLIGHT publishes daily min/max; it does not provide reliable rain
     # amounts, humidity, wind speed, or a daily mean for this response.
@@ -297,10 +395,11 @@ async def fetch_weather_forecast(
                 cached_daily = _forecast_window(_deserialize_forecast(cached.forecast_data), today, forecast_days)
             except (ValueError, TypeError):
                 logger.warning("Ignoring invalid cached forecast for %s", canonical_region)
-            is_backup = cached.source == FALLBACK_SOURCE
+            is_backup = cached.source in (FALLBACK_SOURCE, CIVIL_SOURCE)
             # Refresh a primary cache after local midnight if the requested
             # horizon became partial; the remaining dates can still serve on error.
-            max_age = FALLBACK_CACHE_HOURS if is_backup else cache_ttl_hours
+            max_age = (TEMPERATURE_ONLY_CACHE_HOURS if cached.source == FALLBACK_SOURCE
+                       else FALLBACK_CACHE_HOURS if is_backup else cache_ttl_hours)
             primary_window_current = dhaka_today(cached.fetched_at) == today
             if cached_daily and 0 <= age_hours <= max_age and (
                 is_backup or (cached.days >= forecast_days and primary_window_current)
@@ -361,7 +460,17 @@ async def fetch_weather_forecast(
     # Keep the richer, still-usable primary forecast instead of overwriting
     # it with temperature-only fallback data during a brief provider outage.
     cache_usable = cached_daily and 0 <= age_hours <= MAX_STALE_HOURS
-    if cache_usable and cached.source != FALLBACK_SOURCE:
+    if cache_usable and cached.source not in (FALLBACK_SOURCE, CIVIL_SOURCE):
+        return _response(canonical_region, cached_daily, cached.source, cached.fetched_at, stale=True)
+
+    civil = await _civil_fallback(canonical_region, lat, lon, today, forecast_days)
+    if civil:
+        fetched = _utcnow()
+        _save_forecast(db, cached, canonical_region, lat, lon, civil,
+                       CIVIL_SOURCE, len(civil), fetched)
+        return _response(canonical_region, civil, CIVIL_SOURCE, fetched)
+    # Preserve the richer cached CIVIL forecast if its refresh failed.
+    if cache_usable and cached.source == CIVIL_SOURCE:
         return _response(canonical_region, cached_daily, cached.source, cached.fetched_at, stale=True)
 
     fallback = await _temperature_fallback(canonical_region, lat, lon, today)

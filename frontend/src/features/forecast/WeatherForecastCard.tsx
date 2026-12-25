@@ -144,9 +144,10 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
   }
 
   const backupOnly = forecast.source === "7timer";
-  const sourceLabel = backupOnly ? '7Timer!' : forecast.source === 'open-meteo' ? 'Open-Meteo' : forecast.source;
+  const civilBackup = forecast.source === "7timer-civil";
+  const sourceLabel = civilBackup ? '7Timer! CIVIL' : backupOnly ? '7Timer!' : forecast.source === 'open-meteo' ? 'Open-Meteo' : forecast.source;
   const hasHorizonGap = displayDays.length < forecastDays;
-  const missingFields = !backupOnly && displayDays.some((day) => (
+  const missingFields = !backupOnly && !civilBackup && displayDays.some((day) => (
     day.temperature_min == null || day.temperature_max == null || day.precipitation_probability == null
     || day.precipitation_mm == null || day.humidity_mean == null || day.wind_speed_max == null
   ));
@@ -179,6 +180,12 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
              '7Timer! backup: daily high and low only. Rain, humidity and wind are unavailable.')}
         </p>
       )}
+      {civilBackup && (
+        <p className="mb-3 text-xs text-slate-600">
+          {t("7Timer! CIVIL বিকল্প পূর্বাভাস: ৩ ঘণ্টার নমুনা থেকে তাপমাত্রা ও আর্দ্রতা, বাতাসের পরিসর ও বৃষ্টিপাতের সংকেত। সম্ভাবনার শতাংশ বা বৃষ্টির সঠিক মিলিমিটার নেই। আংশিক দিন চিহ্নিত।",
+             "7Timer! CIVIL backup: 3-hour forecast samples for temperature and humidity, wind bands and precipitation outlook. Rain probability and exact totals are unavailable. Partial days are marked.")}
+        </p>
+      )}
       {hasHorizonGap && (
         <p className="mb-3 text-xs text-amber-800">
           {t(
@@ -204,7 +211,7 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
           >
             <div className="w-28 sm:w-36 shrink-0 text-center">
               <div className="text-sm font-bold text-slate-800">{getDisplayDate(day.date)}</div>
-              <div className="text-[11px] text-slate-500">{day.date === today ? t('আজ', 'Today') : ''}</div>
+              <div className="text-[11px] text-slate-500">{day.date === today ? t('আজ', 'Today') : ''}{civilBackup && day.sample_count != null && day.sample_count < 8 ? ` ${t('(আংশিক)', '(partial)')}` : ''}</div>
             </div>
 
             <div className="flex-1 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 text-sm">
@@ -220,8 +227,13 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
               <div className="flex items-center gap-1.5 text-slate-700">
                 <Droplets className="w-4 h-4 text-sky-500" />
                 <span>
-                  {day.precipitation_probability !== null ? `${day.precipitation_probability}%` : '—'}{' '}
-                  {t('বৃষ্টির সম্ভাবনা', 'Chance of rain')}
+                  {civilBackup
+                    ? day.precipitation_outlook === 'indicated'
+                      ? t('বৃষ্টিপাতের সংকেত', 'Precipitation indicated')
+                      : day.precipitation_outlook === 'none_indicated'
+                        ? t('বৃষ্টিপাতের সংকেত নেই', 'No precipitation indicated')
+                        : '—'
+                    : <>{day.precipitation_probability !== null ? `${day.precipitation_probability}%` : '—'}{' '}{t('বৃষ্টির সম্ভাবনা', 'Chance of rain')}</>}
                 </span>
                 {day.precipitation_mm !== null && (
                   <span className="text-[11px] text-sky-600">({day.precipitation_mm}mm)</span>
@@ -239,7 +251,7 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
               <div className="flex items-center gap-1.5 text-slate-700 shrink-0">
                 <Wind className="w-4 h-4 text-violet-500 rotate-90" />
                 <span>
-                  {day.wind_speed_max !== null ? `${day.wind_speed_max}` : '—'}{' '}
+                  {civilBackup ? day.wind_band_kmh ?? '—' : day.wind_speed_max !== null ? `${day.wind_speed_max}` : '—'}{' '}
                   {t('কিমি/ঘণ্টা', 'km/h')}
                 </span>
               </div>
@@ -262,6 +274,7 @@ export const WeatherForecastCard: React.FC<WeatherForecastCardProps> = ({
       </div>
 
       <div className="mt-2 text-[10px] text-slate-400 text-right">
+        {civilBackup && <a className="underline mr-2" href="https://www.7timer.info/doc.php" target="_blank" rel="noreferrer">7Timer! CIVIL</a>}
         {t(
           `উৎস: ${sourceLabel} | জেলা: ${forecast.region}`,
           `Source: ${sourceLabel} | Region: ${forecast.region}`

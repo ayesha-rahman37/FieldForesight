@@ -21,6 +21,9 @@ class WeatherDailyForecast(BaseModel):
     precipitation_probability: Optional[int] = None
     humidity_mean: Optional[float] = None
     wind_speed_max: Optional[float] = None
+    wind_band_kmh: Optional[str] = None
+    precipitation_outlook: Optional[str] = None
+    sample_count: Optional[int] = None
 
 
 class WeatherForecastResponse(BaseModel):
