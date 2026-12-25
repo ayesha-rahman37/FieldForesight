@@ -1,5 +1,5 @@
 # FieldForesight
-> **Current forecast:** Use **Yield Insights → Seasonal Yield** and select a crop, district and season. It uses the private, validated seasonal artifact, never the retired Prophet/Ridge pickle models or their forecast cache. The legacy forecast and dependent simulations return no yield estimate; historical charts use only area-weighted observations from the current private CSV, not the legacy CSVs or demo seed rows. The legacy model descriptions and training steps below are retained for project history only. Do not publish the raw training CSV.
+> **Current forecast:** Select a crop, district and season in **Dashboard** or **Yield Insights → Seasonal Yield**; both use the same selected planning estimate. It uses the private, validated seasonal artifact, never the retired Prophet/Ridge pickle models or their forecast cache. Legacy predictions are archived and not silently substituted for the validated estimate; scenario planning is explicitly hypothetical, not a validated climate-response model; historical charts use only area-weighted observations from the current private CSV, not the legacy CSVs or demo seed rows. The legacy model descriptions and training steps below are retained for project history only. Do not publish the raw training CSV.
 
 ### AI-Powered Agricultural Yield Prediction and Decision Support System
 
@@ -9,18 +9,18 @@ FieldForesight is an academic agricultural decision-support platform that combin
 
 ## Features
 
-- **Crop yield forecasting:** Time-series forecasts generated with Prophet or Ridge Regression models, including a regression fallback when Prophet execution is blocked.
+- **Crop yield forecasting:** Validated seasonal estimates, including the latest-observed baseline selected by held-out MAE and the trained seasonal model shown separately. Prophet/Ridge legacy descriptions are retained for project history.
 - **Crop and region coverage:** Seasonal models per crop + district + season from `app/data/training_data_filtered.csv` (471 trained groups; 23 sparse groups intentionally have no model).
 - **Historical yield records:** Historical agricultural data is loaded and exposed through backend APIs.
 - **Prediction history:** Previously generated prediction records can be viewed in the application.
 - **Agricultural chatbot:** A LangGraph agent uses a Groq-hosted language model (GPT-OSS 120B configured as the primary model) to answer user questions.
 - **RAG-based knowledge retrieval:** ChromaDB stores indexed agricultural knowledge chunks represented using a character n-gram HashingVectorizer.
 - **Web dashboard:** Save a crop plan with the selected crop, district, season, and variety so its sowing date appears in Today's Actions. The warning count opens the corresponding warning details.
-- **Scenario comparison:** When a compatible Dashboard forecast is available, compare the baseline yield with estimates under adjusted rainfall or temperature. Missing model results are shown as unavailable.
+- **Scenario comparison:** Explore hypothetical weather changes and explicitly user-supplied yield assumptions around the selected seasonal estimate. These are planning scenarios, not validated causal weather impacts.
 - **Farmer-friendly chat:** The assistant uses colloquial Bangla and Banglish search hints and asks for clarification when a crop question is ambiguous.
 - **Crop guidance:** When no specific rule matches, the dashboard can show general, sourced crop guidance separately from field warnings and weather-triggered actions.
 - **Listen in Bangla or English:** The advisory reads aloud in the selected interface language when matching advice and a browser voice are available. A local voice is preferred; a browser online voice is used only after the user explicitly chooses it.
-- **Seven-day weather:** Forecast dates and update times use Asia/Dhaka. Partial or stale results are labelled. The 7Timer! fallback shows only the temperature highs and lows it provides; missing rain, humidity and wind are not treated as zero.
+- **Seven-day weather:** Forecast dates and update times use Asia/Dhaka. Partial or stale results are labelled. The 7Timer! CIVIL backup shows available sampled temperature, humidity, wind bands and precipitation outlook; missing rain probability or totals are not treated as zero.
 - **REST API:** FastAPI endpoints with interactive API documentation.
 
 ## Fresh Clone: Bootstrap Seasonal Models
