@@ -1,5 +1,4 @@
 import { PlanningPageHeader } from '../components/layout/PlanningPageHeader';
-import { MarketReferenceCard } from '../features/MarketReferenceCard';
 import { CurrentMarketFeed } from './AgriUpdatesPage'
 import { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
@@ -41,7 +40,6 @@ export function MarketProfitPage() {
     <div className="mx-auto max-w-6xl space-y-5">
       <PlanningPageHeader title={t('বাজারদর ও লাভ', 'Market & Profit')} description={t('বিক্রির কোট, সম্ভাব্য ফলন ও খরচ দিয়ে লাভের আনুমানিক হিসাব করুন।', 'Estimate profit from your own selling quote, expected yield, and costs.')} />
         <CurrentMarketFeed crop={fields.crop} district={fields.district} />
-      <MarketReferenceCard crop={fields.crop} district={fields.district} />
       <form className={box + ' space-y-4'} onSubmit={event => {
         event.preventDefault();
         setSaveState('idle');

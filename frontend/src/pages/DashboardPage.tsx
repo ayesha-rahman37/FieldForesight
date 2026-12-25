@@ -464,8 +464,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <ErrorBoundary featureName={t('স্যাটেলাইট ভেজিটেশন ইনডেক্স', 'Vegetation & Driver')}>
               <VegetationDriverCard
                 region={selectedRegion}
-                crop={selectedCrop}
-                predictionId={null}
+                weather={weather}
               />
             </ErrorBoundary>
           </div>

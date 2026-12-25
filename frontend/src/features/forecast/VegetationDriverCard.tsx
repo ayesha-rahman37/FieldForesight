@@ -4,22 +4,17 @@ import { useMinDelay } from '../../hooks/useMinDelay';
 import { Skeleton } from '../../components/common/SkeletonLoader';
 import { ErrorState } from '../../components/common/ErrorState';
 import { getNDVI } from '../../api/ndvi';
-import { getExplainability } from '../../api/explainability';
+import type { WeatherForecastResponse } from '../../api/weather';
 import type { NDVIResponse } from '../vegetation-health/types';
-import type { ExplainabilityResponse } from '../explainability/types';
 
 interface VegetationDriverCardProps {
   region: string;
-  crop?: string;
-  predictionId: number | null;
-  rainfallAdj?: number;
-  tempAdj?: number;
+  weather?: WeatherForecastResponse | null;
 }
 
 export const VegetationDriverCard: React.FC<VegetationDriverCardProps> = ({
   region,
-  crop = 'Wheat',
-  predictionId,
+  weather,
 }) => {
   const { t } = useLanguage();
 
@@ -27,12 +22,7 @@ export const VegetationDriverCard: React.FC<VegetationDriverCardProps> = ({
   const [rawNdviLoading, setRawNdviLoading] = useState(true);
   const [ndviError, setNdviError] = useState(false);
 
-  const [explainData, setExplainData] = useState<ExplainabilityResponse | null>(null);
-  const [rawExplainLoading, setRawExplainLoading] = useState(true);
-  const [explainError, setExplainError] = useState(false);
-
   const ndviLoading = useMinDelay(rawNdviLoading, 250);
-  const explainLoading = useMinDelay(rawExplainLoading, 250);
 
   const fetchNDVI = async () => {
     if (!region) {
@@ -51,34 +41,12 @@ export const VegetationDriverCard: React.FC<VegetationDriverCardProps> = ({
     }
   };
 
-  const fetchExplainability = async () => {
-    if (!predictionId) {
-      setRawExplainLoading(false);
-      return;
-    }
-    setRawExplainLoading(true);
-    setExplainError(false);
-    try {
-      const res = await getExplainability(predictionId);
-      setExplainData(res);
-    } catch {
-      setExplainError(true);
-    } finally {
-      setRawExplainLoading(false);
-    }
-  };
-
   useEffect(() => {
     void fetchNDVI();
   }, [region]);
 
-  useEffect(() => {
-    if (predictionId) {
-      void fetchExplainability();
-    }
-  }, [predictionId]);
-
-  const ndviValue = ndviData?.ndvi_value ?? null;
+  const regionalNdvi = ndviData?.region.toLowerCase() === region.toLowerCase() ? ndviData : null;
+  const ndviValue = regionalNdvi?.ndvi_value ?? null;
   const normalizedNdvi = ndviValue === null ? 0 : Math.min(1, Math.max(0.12, ndviValue));
   const radius = 23;
   const circumference = 2 * Math.PI * radius;
@@ -88,8 +56,8 @@ export const VegetationDriverCard: React.FC<VegetationDriverCardProps> = ({
   let badgeClass = 'bg-amber-50 border-amber-200 text-amber-800';
   let statusLabel = t('মাঝারি', 'Moderate');
   let statusDesc = t(
-    `${crop} ফসলের মাঝারি ক্যানোপি ঘনত্ব।`,
-    `Normal canopy density for mid-vegetative ${crop.toLowerCase()}.`
+    'আঞ্চলিক সবুজত্ব মাঝারি; নির্দিষ্ট জমির মাপ নয়।',
+    'Moderate regional vegetation greenness; not a crop-specific field measurement.'
   );
 
   if (ndviValue === null) {
@@ -107,50 +75,33 @@ export const VegetationDriverCard: React.FC<VegetationDriverCardProps> = ({
       badgeClass = 'bg-emerald-50 border-emerald-200 text-emerald-800';
       statusLabel = t('উত্তম', 'Healthy');
       statusDesc = t(
-        `${crop} ফসলের শক্তিশালী ও সুস্থ ক্যানোপি ঘনত্ব।`,
-        `Strong canopy vigor for mid-vegetative ${crop.toLowerCase()}.`
+        'আঞ্চলিক সবুজত্ব বেশি; নির্দিষ্ট জমির মাপ নয়।',
+        'High regional vegetation greenness; not a crop-specific field measurement.'
       );
     } else if (sLower.includes('poor') || sLower.includes('খারাপ')) {
       ringColor = '#DC2626';
       badgeClass = 'bg-red-50 border-red-200 text-red-700';
       statusLabel = t('দুর্বল', 'Poor');
       statusDesc = t(
-        `${crop} ফসলের ক্যানোপি ঘনত্ব গড়ের নিচে।`,
-        `Low canopy density detected for ${crop.toLowerCase()}.`
+        'আঞ্চলিক সবুজত্ব কম; নির্দিষ্ট জমির মাপ নয়।',
+        'Low regional vegetation greenness; not a crop-specific field measurement.'
       );
     }
   }
 
-  const driverContributions = explainData?.contributions ?? null;
-  const hasDrivers =
-    !!driverContributions &&
-    ['rainfall', 'soil', 'temperature'].every(
-      (k) => typeof driverContributions[k] === 'number',
-    );
-  const rawRainWeight = hasDrivers ? Number(driverContributions!.rainfall) : 0;
-  const rawSoilWeight = hasDrivers ? Number(driverContributions!.soil) : 0;
-  const rawTempWeight = hasDrivers ? Number(driverContributions!.temperature) : 0;
-  const weightSum = rawRainWeight + rawSoilWeight + rawTempWeight;
-
-  const formattedDrivers = [
-    {
-      key: 'rainfall',
-      label: t('বৃষ্টিপাতের প্রভাব', 'Rainfall Impact'),
-      val: (rawRainWeight / weightSum) * 100,
-      barClass: 'bg-blue-600',
-    },
-    {
-      key: 'soil',
-      label: t('মাটি ও এনডিভিআই অবস্থা', 'Soil & NDVI Status'),
-      val: (rawSoilWeight / weightSum) * 100,
-      barClass: 'bg-[#047857]',
-    },
-    {
-      key: 'temperature',
-      label: t('তাপমাত্রার প্রভাব', 'Temperature Stress'),
-      val: (rawTempWeight / weightSum) * 100,
-      barClass: 'bg-amber-600',
-    },
+  const regionalWeather = weather?.available && weather.region.toLowerCase() === region.toLowerCase() ? weather : null;
+  const firstDay = regionalWeather?.daily[0];
+  const rainValue = firstDay?.precipitation_mm;
+  const rain = typeof rainValue === 'number' && Number.isFinite(rainValue) ? rainValue.toFixed(1) + ' mm'
+    : firstDay?.precipitation_outlook === 'indicated' ? t('বৃষ্টির ইঙ্গিত', 'Rain indicated')
+    : firstDay?.precipitation_outlook === 'none_indicated' ? t('বৃষ্টির ইঙ্গিত নেই', 'No rain indicated')
+    : t('তথ্য নেই', 'Unavailable');
+  const maxTemp = firstDay?.temperature_max;
+  const temperature = typeof maxTemp === 'number' && Number.isFinite(maxTemp) ? maxTemp.toFixed(1) + ' °C' : t('তথ্য নেই', 'Unavailable');
+  const indicators = [
+    { label: t('বৃষ্টিপাত', 'Rainfall forecast'), value: rain, color: 'bg-blue-500' },
+    { label: t('আঞ্চলিক এনডিভিআই', 'Regional NDVI'), value: ndviValue === null ? t('তথ্য নেই', 'Unavailable') : ndviValue.toFixed(2), color: 'bg-emerald-500' },
+    { label: t('সর্বোচ্চ তাপমাত্রা', 'Forecast daily high'), value: temperature, color: 'bg-amber-500' },
   ];
 
   return (
@@ -232,46 +183,21 @@ export const VegetationDriverCard: React.FC<VegetationDriverCardProps> = ({
           {t('ড্রাইভার অ্যাট্রিবিউশন', 'DRIVER ATTRIBUTION')}
         </h4>
 
-        {explainLoading && predictionId ? (
-          <div className="space-y-3">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="space-y-1.5">
-                <div className="flex justify-between">
-                  <Skeleton width="90px" height="12px" borderRadius="4px" />
-                  <Skeleton width="36px" height="12px" borderRadius="4px" />
-                </div>
-                <Skeleton width="100%" height="6px" borderRadius="9999px" />
-              </div>
-            ))}
-          </div>
-        ) : explainError && predictionId ? (
-          <ErrorState
-            message={t('ড্রাইভার অ্যাট্রিবিউশন লোড করা যায়নি', 'Failed to load driver attribution')}
-            featureName={t('ড্রাইভার অ্যাট্রিবিউশন', 'Driver Attribution')}
-            onRetry={fetchExplainability}
-          />
-        ) : !hasDrivers ? (
-          <p className="text-[11px] text-slate-500">
-            {t('ড্রাইভার তথ্য এখন পাওয়া যাচ্ছে না।', 'Driver data is not available right now.')}
-          </p>
-        ) : (
-          <div className="space-y-3">
-            {formattedDrivers.map((driver) => (
-              <div key={driver.key}>
-                <div className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
-                  <span>{driver.label}</span>
-                  <span className="font-bold text-slate-900">{driver.val.toFixed(1)}%</span>
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    className={`h-full rounded-full ${driver.barClass} transition-all duration-500`}
-                    style={{ width: `${Math.min(100, Math.max(4, driver.val))}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        <p className="text-[10px] leading-snug text-slate-500 mb-2">
+          {t('এগুলো পরিবেশের সূচক। মৌসুমি ফলনের মডেলে এই তথ্য ব্যবহার হয়নি, তাই ফলনে এদের অবদান বা শতাংশ নির্ধারণ করা হয়নি।', 'Environmental context only. These inputs are not used by the seasonal model, so their contributions to yield are not quantified.')}
+        </p>
+        <div className="space-y-1.5">
+          {indicators.map((item) => (
+            <div key={item.label} className="flex items-center justify-between gap-2 text-[11px] border-b border-slate-100 py-1">
+              <span className="flex items-center gap-1.5 text-slate-600"><span className={'w-2 h-2 rounded-full ' + item.color} />{item.label}</span>
+              <span className="font-bold text-right text-slate-900">{item.value}</span>
+            </div>
+          ))}
+        </div>
+        <p className="text-[10px] text-slate-500 mt-2">
+          {firstDay ? <>{t('আবহাওয়ার পূর্বাভাস:', 'Weather forecast:')} {firstDay.date} · {regionalWeather?.source}{regionalWeather?.is_stale ? ' · ' + t('পুরোনো ক্যাশ', 'Stale cache') : ''}</> : t('আবহাওয়ার তথ্য পাওয়া যায়নি।', 'Weather data unavailable.')}
+          {' · '}{t('মাটির তথ্য পাওয়া যায়নি; NDVI মাটির মাপ নয়।', 'Soil data unavailable; NDVI is not a soil measurement.')}
+        </p>
       </div>
     </div>
   );
