@@ -1,4 +1,5 @@
 import api from './client';
+import { matchesSeasonalLocation } from './seasonalCoverage';
 
 export type SeasonalForecast = {
   crop: string; season: string; district: string; year: number;
@@ -34,7 +35,7 @@ export function selectionFromSearch(search: string): Partial<PlanningSelection> 
   return {crop: params.get('crop') || undefined, region: params.get('region') || undefined, season: params.get('season') || undefined};
 }
 export function matchingSeasonalForecasts(report: SeasonalReport, crop: string, district: string): SeasonalForecast[] {
-  return report.forecasts.filter(f => f.crop.toLowerCase() === crop.toLowerCase() && f.district.toLowerCase() === district.toLowerCase());
+  return report.forecasts.filter(f => matchesSeasonalLocation(f, crop, district));
 }
 export function findSeasonalForecast(report: SeasonalReport, {crop, region, season}: PlanningSelection): SeasonalForecast | undefined {
   return matchingSeasonalForecasts(report,crop,region).find(f => f.season.toLowerCase() === season.toLowerCase());

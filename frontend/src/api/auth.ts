@@ -58,10 +58,12 @@ export const logoutUser = async (): Promise<void> => {
   }
 };
 
+export const isForecastCrop = (crop: string): boolean => crop.trim().toLowerCase() !== 'jute';
+
 export const fetchCrops = async (): Promise<string[]> => {
   const response = await api.get<any[]>('/api/crops');
   if (Array.isArray(response.data)) {
-    return response.data.map((item) => (typeof item === 'object' ? item.name : String(item)));
+    return response.data.map((item) => (typeof item === 'object' ? item.name : String(item))).filter(isForecastCrop);
   }
   return [];
 };

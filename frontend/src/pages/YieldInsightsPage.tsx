@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { readPlanningSelection, storePlanningSelection } from '../api/seasonalYield';
 import { useLanguage } from '../context/LanguageContext';
-import { fetchCrops, fetchRegions } from '../api/auth';
+import { fetchCrops, fetchRegions, isForecastCrop } from '../api/auth';
 import { fetchPredictionHistory, type PredictionHistoryRaw } from '../api/dataOwnership';
 import { CommunityComparisonCard } from '../features/forecast/CommunityComparisonCard';
 import { Skeleton } from '../components/common/SkeletonLoader';
@@ -42,9 +42,10 @@ export const YieldInsightsPage: React.FC = () => {
   const remembered=readPlanningSelection(user?.id);
 
   const queryParams = new URLSearchParams(location.search);
-  const initialCropQuery = queryParams.get('crop') || remembered.crop || '';
+  const requestedCrop = queryParams.get('crop') || remembered.crop || '';
+  const initialCropQuery = isForecastCrop(requestedCrop) ? requestedCrop : '';
   const initialRegionQuery = queryParams.get('region') || remembered.region || '';
-  const [selectedSeason,setSelectedSeason]=useState(queryParams.get('season') || remembered.season || '');
+  const [selectedSeason,setSelectedSeason]=useState(isForecastCrop(requestedCrop) ? (queryParams.get('season') || remembered.season || '') : '');
 
   // Dropdown lists
   const [crops, setCrops] = useState<string[]>([]);
