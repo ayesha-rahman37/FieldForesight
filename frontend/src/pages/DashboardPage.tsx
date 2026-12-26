@@ -10,7 +10,7 @@ import type { DashboardSection } from '../components/layout/DashboardNav';
 import { fetchSeasonalReport, findSeasonalForecast, planningPath, readPlanningSelection, selectionFromSearch, storePlanningSelection, type SeasonalForecast, type SeasonalReport } from '../api/seasonalYield';
 import type { WeatherForecastResponse } from '../api/weather';
 import type { CropPlanResponse } from '../api/dataOwnership';
-import { fetchCrops, fetchRegions } from '../api/auth';
+import { fetchCrops, fetchRegions, isForecastCrop } from '../api/auth';
 import { MyDataPanel } from '../features/personalization/MyDataPanel';
 import { UserProfile } from '../features/personalization/UserProfile';
 import { AdminPanel } from '../features/admin/AdminPanel';
@@ -42,7 +42,6 @@ const SEASONS_BY_CROP: Record<string, string[]> = {
   Potato: ['Rabi'],
   Mustard: ['Rabi'],
   Lentil: ['Rabi'],
-  Jute: ['Kharif'],
 };
 
 const defaultSeasonFor = (crop: string): string => SEASONS_BY_CROP[crop]?.[0] ?? '';
@@ -74,9 +73,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const [crops, setCrops] = useState<string[]>([]);
   const [regions, setRegions] = useState<string[]>([]);
 
-  const [selectedCrop, setSelectedCrop] = useState(initialCrop || initialSelection.crop || '');
+  const startingCrop = initialCrop || initialSelection.crop || '';
+  const [selectedCrop, setSelectedCrop] = useState(isForecastCrop(startingCrop) ? startingCrop : '');
   const [selectedRegion, setSelectedRegion] = useState(initialRegion || initialSelection.region || '');
-  const [selectedSeason, setSelectedSeason] = useState(initialSelection.season || defaultSeasonFor(initialCrop || initialSelection.crop || ''));
+  const [selectedSeason, setSelectedSeason] = useState(isForecastCrop(startingCrop) ? (initialSelection.season || defaultSeasonFor(startingCrop)) : '');
   const [selectedVariety, setSelectedVariety] = useState('HYV');
   const [selectedCroppingType, setSelectedCroppingType] = useState('single');
   const [baselineKey,setBaselineKey] = useState('');
@@ -154,11 +154,12 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
     return () => {alive=false};
   },[]);
   useEffect(() => {
-    if (initialCrop) setSelectedCrop(initialCrop);
+    if (initialCrop && isForecastCrop(initialCrop)) setSelectedCrop(initialCrop);
     if (initialRegion) setSelectedRegion(initialRegion);
   },[initialCrop,initialRegion]);
 
   const handlePresetSelect = (presetCrop: string, presetRegion: string, presetSeason?: string) => {
+    if (!isForecastCrop(presetCrop)) return;
     setSelectedCrop(presetCrop);
     setSelectedRegion(presetRegion);
     setSelectedSeason(presetSeason || defaultSeasonFor(presetCrop));

@@ -48,7 +48,6 @@ const CROP_LABELS: Record<string, string> = {
   Wheat: 'Wheat (গম) — Triticum aestivum',
   Maize: 'Maize (ভুট্টা) — Zea mays',
   Potato: 'Potato (আলু) — Solanum tuberosum',
-  Jute: 'Jute (পাট) — Corchorus olitorius',
   Mustard: 'Mustard (সরিষা) — Brassica juncea',
   Lentil: 'Lentil (মসুর) — Lens culinaris',
 };
@@ -60,7 +59,6 @@ const SEASONS_BY_CROP: Record<string, string[]> = {
   Potato: ['Rabi'],
   Mustard: ['Rabi'],
   Lentil: ['Rabi'],
-  Jute: ['Kharif'],
 };
 
 const SEASON_LABELS: Record<string, string> = {
